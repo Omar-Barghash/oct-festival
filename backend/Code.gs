@@ -381,16 +381,38 @@ function importQR_() {
   if (iMob < 0 || iPts < 0) throw new Error('QR leaderboard columns changed');
   var people = {};
   rows_('Associates').forEach(function (a) { var m = normMobile_(a.mobile); if (m) people[m] = a; });
-  var n = 0;
+  var list = [];
   v.forEach(function (r) {
     var m = normMobile_(r[iMob]); if (!m) return;
     var p = people[m];
-    ledgerUpsert_({ key: 'qr:' + m, category: 'associate', source: 'qr', team_no: p ? (+p.team_no || '') : '', mobile: m,
+    list.push({ key: 'qr:' + m, category: 'associate', source: 'qr', team_no: p ? (+p.team_no || '') : '', mobile: m,
       name: p ? p.name : String(r[iName] || ''), points: +r[iPts] || 0, max_points: '', by: 'qr-import', note: '' });
-    n++;
   });
+  ledgerUpsertMany_(list);
   bust_();
-  return n;
+  return list.length;
+}
+
+// one read + only changed rows written (the QR import runs every 10 minutes)
+function ledgerUpsertMany_(list) {
+  if (!list.length) return;
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var sh = sheet_('Ledger'), last = sh.getLastRow(), W = TABS.Ledger.length;
+    var cur = last >= 2 ? sh.getRange(2, 1, last - 1, W).getValues() : [];
+    var at = {}; cur.forEach(function (r, i) { at[String(r[0])] = i; });
+    var add = [], now = stamp_();
+    list.forEach(function (o) {
+      var row = [o.key, now, o.category, o.source, o.team_no, o.mobile ? '\'' + o.mobile : '', o.name, o.points, o.max_points, o.by, o.note];
+      var i = at[o.key];
+      if (i == null) { add.push(row); return; }
+      var c = cur[i];
+      if (+c[7] === +o.points && String(c[6]) === String(o.name) && String(c[4]) === String(o.team_no)) return;   // unchanged
+      sh.getRange(i + 2, 1, 1, W).setValues([row]);
+    });
+    if (add.length) sh.getRange(Math.max(last, 1) + 1, 1, add.length, W).setValues(add);
+  } finally { lock.releaseLock(); }
+  delete _cache.Ledger;
 }
 
 function syncTeams_() {
