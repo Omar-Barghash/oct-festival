@@ -1,0 +1,50 @@
+# مهرجان OCT السينمائي · OCT Film Festival app (v1.0.0)
+
+The festival app for the Mars OCT HSE Day (Tue 22 Dec 2026). Built by BGS Group / Evexía (Abkarino).
+One link for everyone: associates register, play «جحيم تحت الماء», and follow the scoreboard;
+station scorers, the poster committee, Got Talent and admins score from the same app with a PIN.
+
+## How it fits together
+
+```
+Phone (GitHub Pages, this repo)  ──POST──>  Apps Script web app (backend/Code.gs)
+                                              │
+                                              ▼
+                     Google Sheet «OCT Film Festival_Score Center_v1» (Omar's Drive)
+                     Ledger = every point in the festival, one row per key (no double counting)
+                              ▲                         ▲
+     every 10 min: QR Quest Results › Leaderboard   Team Registration responses › Teams
+```
+
+| Source | Who enters it | Ledger key | Counts for |
+|---|---|---|---|
+| «جحيم تحت الماء» online game | the server, after replaying every move and timing it | `game:huw:<mobile>` (best run only) | the person + their team |
+| QR frames | imported from the QR Quest Results sheet | `qr:<mobile>` | the person + their team |
+| Activity stations (7 films) | station scorer (PIN) | `station:<id>:<team>` | team |
+| Poster committee | each committee member (PIN), 4 criteria → /100, averaged | `poster:<team>:<member>` | team |
+| OCT Got Talent | head of panel / admin, final /100 | `gt:<team>` | team |
+| Bonus / penalty | admin | `bonus:<team>:<time>` | team |
+
+**Best team** = weighted mix of 0–100 parts (weights in the sheet's Settings tab):
+stations 40 · Got Talent 30 · posters 10 · team members' own points 20, plus any bonus.
+**Best associate** = the person's own points (QR + games).
+
+Phone numbers never leave the sheet: the public scoreboard shows names and the last 3 digits only.
+
+## Files
+- `index.html`, `css/`, `js/`, `assets/`, `fonts/` — the app (static, GitHub Pages).
+- `js/config.js` — the only line to change: `API_URL` = the Apps Script web-app URL. Empty = demo mode.
+- `backend/Code.gs`, `backend/appsscript.json` — the API. Run `setup()` once, then deploy as a web app.
+- `tests/` — `node tests/rules.test.js`, `node tests/backend.test.js`, `python3 tests/ui.test.py` (serve the folder on port 8765 first).
+
+## Run it on the day — troubleshooting
+- **Scoreboard not moving** → open the sheet › Log tab for errors; admin can press «سحب نقط الـQR» and «تحديث تاب Scoreboard».
+- **A scorer lost their PIN** → sheet › Staff tab (column pin). Set `active` to FALSE to block a PIN.
+- **Close the game / hide the board / stop scoring** → sheet › Settings: `huw_open`, `board_public`, `scoring_open`.
+- **Change weights or game points** → sheet › Settings. The board updates within 30 seconds.
+- **Someone picked the wrong team** → sheet › Associates, change `team_no`.
+- **Internet down at a station** → paper score sheet, admin enters it later (it overwrites by key, nothing doubles).
+
+## Release
+Version in `js/config.js`, `css` / `js` query strings and `sw.js` cache name. Work on a branch, run the tests, then merge.
+Fonts: Cairo, Aref Ruqaa, Oswald (SIL Open Font License).

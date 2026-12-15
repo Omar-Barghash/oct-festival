@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مهرجان OCT السينمائي · OCT Film Festival</title>
+<meta name="description" content="أبلكيشن مهرجان OCT السينمائي: سجّل، العب، واجمع نقط لنفسك ولفريقك.">
+<meta name="theme-color" content="#0a1228">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/fonts.css?v=1.0.0">
+<link rel="stylesheet" href="css/app.css?v=1.0.0">
+</head>
+<body>
+<div class="curt l"></div><div class="curt r"></div>
+<div class="bulbs"></div>
+<main>
+
+<!-- ================= HOME ================= -->
+<section class="view" id="v-home">
+  <div class="hero">
+    <img src="assets/lockup-horizontal.png" alt="مهرجان OCT السينمائي · OCT Film Festival">
+    <div class="tagline">كل يوم فيلم.. ونهايته سعيدة</div>
+    <div class="sub">الثلاثاء 22 ديسمبر · بطولة جماعية</div>
+  </div>
+  <div id="meCard"></div>
+  <div class="tiles">
+    <div class="tile big" data-go="huw">
+      <span class="tag">العب واكسب نقط</span>
+      <span class="ico">🚣</span>
+      <b class="ruqaa" style="font-size:30px;color:var(--gold)">جحيم تحت الماء</b>
+      <small>وصّل الشخصيات الست للضفة التانية من غير ما المية تختل.</small>
+    </div>
+    <div class="tile" data-go="board"><span class="ico">🏆</span><b>السكوربورد</b><small>أحسن فريق وأحسن أسوشيت</small></div>
+    <div class="tile" data-go="how"><span class="ico">⭐</span><b>النقط بتيجي منين؟</b><small>الكوادر، الألعاب، المحطات</small></div>
+  </div>
+  <div class="foot">
+    <div class="brand"><img src="assets/mars-evexia.png" alt="Mars Snacking · Evexía"></div><br>
+    <a href="#staff">دخول الحكام والمحطات</a>
+  </div>
+</section>
+
+<!-- ================= REGISTER ================= -->
+<section class="view" id="v-register">
+  <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
+  <div class="ticket">
+    <div class="en" style="font-size:11px;color:var(--gold)">ADMIT ONE · تذكرة دخول</div>
+    <h3 style="margin:4px 0 2px">سجّل مرة واحدة</h3>
+    <div class="sub">نقطك في الألعاب وكوادر الـQR بتتحسب ليك ولفريقك.</div>
+  </div>
+  <form class="card" id="regForm" autocomplete="on">
+    <label for="rName">اسمك</label>
+    <input id="rName" name="name" maxlength="40" autocomplete="name" required placeholder="الاسم الأول واسم العيلة">
+    <label for="rMobile">رقم الموبايل</label>
+    <input id="rMobile" name="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="16" required placeholder="01xxxxxxxxx">
+    <div class="hint">نفس الرقم اللي بتجاوب بيه على كوادر الـQR، عشان النقط تتجمع في مكان واحد. الرقم مش بيظهر لحد.</div>
+    <label for="rTeam">فريقك</label>
+    <select id="rTeam" name="team"></select>
+    <div class="err" id="regErr"></div>
+    <button class="btn" type="submit" id="regBtn">🎟️ سجّلني</button>
+  </form>
+</section>
+
+<!-- ================= HOW ================= -->
+<section class="view" id="v-how">
+  <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
+  <div class="card">
+    <h3 style="color:var(--gold)">نقطك إنت (أحسن أسوشيت)</h3>
+    <ul class="rules">
+      <li><b>كوادر الـQR</b> المتعلّقة في المصنع: كل كادر بنقط، والكادر الذهبي بـ20.</li>
+      <li><b>«جحيم تحت الماء»</b> أونلاين: <span id="howHuw">20 نقطة للحل + بونص للحل المثالي والسرعة</span>. أحسن محاولة بس اللي بتتحسب.</li>
+    </ul>
+    <h3 style="color:var(--gold);margin-top:14px">نقط فريقك (أحسن فريق)</h3>
+    <ul class="rules" id="howTeam"></ul>
+  </div>
+</section>
+
+<!-- ================= GAME: HELL UNDER WATER ================= -->
+<section class="view" id="v-huw">
+  <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
+  <div id="huwIntro">
+    <div class="titlecard">
+      <div class="film">FILM 03 · ONLINE PREMIERE</div>
+      <h1>جحيم تحت الماء</h1>
+      <h2>تحدي ميزان المياه</h2>
+      <div class="en" style="font-size:12px;color:var(--mute);margin-top:4px">Hell Under Water · The Water Balance Challenge</div>
+      <div class="credits">إخراج عمر برغش · إنتاج محمد رشاد · تأليف زينب</div>
+    </div>
+    <div class="card">
+      <ul class="rules">
+        <li>6 شخصيات على الضفة اليمين مع القارب: <b>3 مدخلات</b> (مياه الأمطار، المياه السطحية، المياه الجوفية) و<b>3 مخرجات</b> (بخار الماء، المياه في المنتج، مياه الصرف). وصّلهم كلهم للضفة الشمال.</li>
+        <li>القارب بيشيل شخصية أو اتنين. دوس على الشخصية تنط فيه، ودوس تاني ترجع.</li>
+        <li>القارب مايبحرش فاضي.</li>
+        <li>على أي ضفة، المخرجات ماينفعش تبقى أكتر من المدخلات (لو فيه مدخلات). لو حصل… OCT تواجه الجفاف وتبدأ من الأول!</li>
+      </ul>
+      <div class="legend"><span class="i">💧 مدخلات · Inputs</span><span class="o">🟤 مخرجات · Outputs</span></div>
+      <div id="huwBest" class="sub" style="text-align:center;margin-top:10px"></div>
+      <div class="err" id="huwErr" style="text-align:center"></div>
+      <button class="btn" id="huwPlay" style="margin-top:8px">🎬 أكشن! ابدأ الوقت</button>
+      <div class="sub" style="text-align:center;margin-top:8px;font-size:12px">الوقت الرسمي بيتحسب على السيرفر من لحظة «أكشن» لحد الحل.</div>
+    </div>
+  </div>
+  <div id="huwGame" style="display:none">
+    <div class="hud">
+      <div>الوقت<b id="tm">00:00</b></div>
+      <div>الرحلات<b id="tp">0</b></div>
+      <div>أحسن حل<b>11</b></div>
+    </div>
+    <div id="sc">
+      <div class="bank r" id="bankR"><span><i>البداية</i></span></div>
+      <div class="bank l" id="bankL"><span><i>الوصول 🏁</i></span></div>
+      <div id="boat"></div>
+    </div>
+    <div id="msg" class="good"></div>
+    <button class="btn" id="mv">⛵ أبحر للضفة التانية</button>
+    <div class="row2"><button class="btn o" id="rs">↻ ابدأ من الأول</button></div>
+  </div>
+</section>
+
+<!-- ================= BOARD ================= -->
+<section class="view" id="v-board">
+  <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
+  <div class="tabs" id="bTabs">
+    <button data-t="teams" class="on">الفرق</button><button data-t="people">الأسوشيتس</button><button data-t="game">جحيم تحت الماء</button>
+  </div>
+  <div class="card" style="padding:8px 10px">
+    <div id="bBody"><div class="empty">جاري التحميل…</div></div>
+  </div>
+  <div class="sub" style="text-align:center;margin-top:8px;font-size:12px" id="bAt"></div>
+</section>
+
+<!-- ================= STAFF ================= -->
+<section class="view" id="v-staff">
+  <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
+  <div id="staffLogin" class="card">
+    <h3 style="color:var(--gold)">دخول الحكام والمحطات</h3>
+    <label for="pin">الرقم السري (PIN)</label>
+    <input id="pin" inputmode="numeric" maxlength="8" dir="ltr" placeholder="••••••" autocomplete="one-time-code">
+    <div class="err" id="pinErr"></div>
+    <button class="btn g" id="pinBtn">دخول</button>
+  </div>
+  <div id="staffPanel" style="display:none">
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div><b id="stName"></b><div class="sub" id="stRole"></div></div>
+      <button class="btn o" id="stOut">خروج</button>
+    </div>
+    <div class="card" id="stKindBox" style="display:none">
+      <label for="stKind">بتسجّل إيه؟</label>
+      <select id="stKind"></select>
+    </div>
+    <div class="card">
+      <label>اختار الفريق</label>
+      <div class="teamgrid" id="stTeams"></div>
+    </div>
+    <div class="card" id="stForm" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center"><h3 id="stTeamTitle" style="color:var(--gold)"></h3><span class="pill" id="stPrev"></span></div>
+      <div id="stInputs"></div>
+      <label for="stNote">ملاحظة (اختياري)</label>
+      <input id="stNote" maxlength="200">
+      <div class="err" id="stErr"></div>
+      <button class="btn" id="stSave">💾 حفظ السكور</button>
+    </div>
+    <div class="card" id="stAdmin" style="display:none">
+      <h3 style="color:var(--gold)">أدوات الأدمن</h3>
+      <div class="adminbtns">
+        <button class="btn o" data-admin="importQR">سحب نقط الـQR</button>
+        <button class="btn o" data-admin="syncTeams">تحديث الفرق</button>
+        <button class="btn o" data-admin="recompute">تحديث تاب Scoreboard</button>
+        <button class="btn o" data-go="board">السكوربورد</button>
+      </div>
+      <div class="sub" id="adminOut" style="margin-top:8px"></div>
+    </div>
+  </div>
+</section>
+</main>
+<div class="bulbs" style="margin-top:6px"></div>
+
+<div id="leader"><div class="ring"><b id="leaderN">3</b></div></div>
+<div class="ov" id="lose"><div class="inner">
+  <div class="big">🏜️</div><h2>OCT تواجه الجفاف</h2><p id="lr"></p>
+  <button class="btn" id="ta" style="margin-top:14px">🎬 إعادة المشهد</button>
+</div></div>
+<div class="ov" id="win"><div class="inner">
+  <div class="big">🏆</div>
+  <h2>النهاية السعيدة!</h2>
+  <p id="wn"></p>
+  <div class="time" id="wt">00:00.0</div>
+  <p id="wtr"></p>
+  <div class="pts" id="wpts" style="display:none"></div>
+  <p id="wst" style="color:#7fe3f0;font-weight:700"></p>
+  <div class="card" style="text-align:start;padding:8px 10px"><h3 style="color:var(--gold);text-align:center;font-size:15px">🏆 أسرع 10 في «جحيم تحت الماء»</h3><ol class="lb" id="wTop"></ol></div>
+  <p style="color:#7fe3f0;font-weight:700;margin-top:12px">قلّل · أعد الاستخدام · جدّد — كل قطرة بتفرق</p>
+  <div class="row2"><button class="btn o" id="pa">↻ العب تاني</button><button class="btn o" data-go="board">السكوربورد</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script src="js/config.js?v=1.0.0"></script>
+<script src="js/huw-rules.js?v=1.0.0"></script>
+<script src="js/api.js?v=1.0.0"></script>
+<script src="js/huw.js?v=1.0.0"></script>
+<script src="js/app.js?v=1.0.0"></script>
+</body>
+</html>

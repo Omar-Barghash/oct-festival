@@ -1,0 +1,569 @@
+/**
+ * OCT Film Festival — Score Center API (v1)
+ * BGS Group · Abkarino · 2026-12-15
+ *
+ * One Google Sheet is the single source of truth for every point in the festival.
+ * Every point is ONE row in the "Ledger" tab with a unique key, so re-sending or
+ * re-importing never double-counts (rows are upserted by key).
+ *
+ * Sources that write to the Ledger:
+ *   game:huw      — «جحيم تحت الماء» online game (server-verified moves + server time)
+ *   qr            — QR quest points, imported from the QR Quest Results sheet (read-only)
+ *   station:<id>  — activity station score per team (station scorer, PIN)
+ *   poster        — poster committee score per team per committee member (PIN)
+ *   gt            — OCT Got Talent final score per team (0–100, head of panel / admin)
+ *   bonus         — manual bonus/penalty (admin)
+ *
+ * Deploy: Extensions-free standalone project → Deploy → New deployment → Web app,
+ * Execute as: Me, Who has access: Anyone. Run setup() once first.
+ */
+
+var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
+var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
+var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
+var TZ = 'Africa/Cairo';
+var VERSION = '1.0.0';
+
+var TABS = {
+  Settings: ['key', 'value', 'notes'],
+  Teams: ['team_no', 'studio', 'film', 'director', 'members', 'active'],
+  Stations: ['id', 'name_ar', 'name_en', 'max_points', 'active'],
+  Staff: ['name', 'role', 'scope', 'pin', 'active'],
+  Associates: ['mobile', 'name', 'team_no', 'registered_at', 'token_hash', 'source'],
+  Ledger: ['key', 'updated_at', 'category', 'source', 'team_no', 'mobile', 'name', 'points', 'max_points', 'by', 'note'],
+  Plays: ['time', 'mobile', 'name', 'team_no', 'game', 'ms', 'trips', 'valid', 'points', 'reason'],
+  Scoreboard: [],
+  Log: ['time', 'action', 'who', 'detail']
+};
+
+var DEFAULT_SETTINGS = [
+  ['weight_stations', 40, 'وزن المحطات في ترتيب الفرق (%)'],
+  ['weight_gt', 30, 'وزن OCT Got Talent (%)'],
+  ['weight_posters', 10, 'وزن تقييم لجنة البوسترات (%)'],
+  ['weight_associates', 20, 'وزن نقط أفراد الفريق (QR + ألعاب) (%)'],
+  ['huw_open', 'TRUE', 'اللعبة مفتوحة للتسجيل؟ TRUE / FALSE'],
+  ['huw_points_finish', 20, 'نقط إنهاء «جحيم تحت الماء»'],
+  ['huw_points_perfect', 5, 'بونص الحل المثالي (11 رحلة)'],
+  ['huw_fast_sec', 120, 'لو الوقت أقل من أو يساوي ده (ثانية)…'],
+  ['huw_points_fast', 5, '…ياخد البونص ده'],
+  ['huw_good_sec', 240, 'لو الوقت أقل من أو يساوي ده (ثانية)…'],
+  ['huw_points_good', 3, '…ياخد البونص ده'],
+  ['huw_min_sec', 20, 'أي حل أسرع من كده يترفض (غش)'],
+  ['qr_import', 'TRUE', 'سحب نقط كوادر الـQR أوتوماتيك؟'],
+  ['board_public', 'TRUE', 'السكوربورد ظاهر للناس؟'],
+  ['scoring_open', 'TRUE', 'الحكام والمحطات يقدروا يسجلوا؟']
+];
+
+var DEFAULT_STATIONS = [
+  ['kenz', 'فيلم الكنز', 'The Treasure', 100, 'TRUE'],
+  ['rahina', 'الرهينة', 'The Hostage', 100, 'TRUE'],
+  ['lemby', 'اللمبي 8 كيلووات', 'El Lemby 8 kW', 100, 'TRUE'],
+  ['dawarly', 'دورلي شكراً', 'Please Recycle', 100, 'TRUE'],
+  ['ww3', 'الحرب العالمية التالتة', 'World War III', 100, 'TRUE'],
+  ['haram', 'الهرم الرابع', 'The Fourth Pyramid', 100, 'TRUE'],
+  ['nazer', 'الناظر', 'El Nazer', 100, 'TRUE']
+];
+
+// ===================== HTTP =====================
+function doGet(e) { return handle_(e && e.parameter ? e.parameter : {}); }
+function doPost(e) {
+  var body = {};
+  try { body = JSON.parse(e.postData.contents || '{}'); } catch (err) { return out_({ ok: false, error: 'bad_json' }); }
+  return handle_(body);
+}
+
+function handle_(p) {
+  var a = p.action || 'ping';
+  try {
+    var fn = API[a];
+    if (!fn) return out_({ ok: false, error: 'unknown_action' });
+    var res = fn(p);
+    res.ok = res.ok !== false;
+    return out_(res);
+  } catch (err) {
+    log_('error', a, String(err && err.stack || err));
+    return out_({ ok: false, error: String(err && err.message || err) });
+  }
+}
+
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ===================== API =====================
+var API = {
+  ping: function () { return { version: VERSION, now: Date.now() }; },
+
+  config: function () {
+    var s = settings_();
+    return {
+      version: VERSION,
+      teams: rows_('Teams').filter(function (t) { return truthy_(t.active); })
+        .map(function (t) { return { no: +t.team_no, studio: String(t.studio || ''), film: String(t.film || '') }; })
+        .sort(function (a, b) { return a.no - b.no; }),
+      stations: rows_('Stations').filter(function (x) { return truthy_(x.active); })
+        .map(function (x) { return { id: x.id, name: x.name_ar, en: x.name_en, max: +x.max_points }; }),
+      huw: { open: truthy_(s.huw_open), finish: +s.huw_points_finish, perfect: +s.huw_points_perfect,
+             fastSec: +s.huw_fast_sec, fast: +s.huw_points_fast, goodSec: +s.huw_good_sec, good: +s.huw_points_good },
+      boardPublic: truthy_(s.board_public)
+    };
+  },
+
+  // ---- associates ----
+  register: function (p) {
+    var mobile = normMobile_(p.mobile);
+    var name = cleanName_(p.name);
+    var team = +p.team || 0;
+    if (!mobile) return { ok: false, error: 'bad_mobile' };
+    if (!name) return { ok: false, error: 'bad_name' };
+    if (team && !teamExists_(team)) return { ok: false, error: 'bad_team' };
+    var token = Utilities.getUuid();
+    var lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      var sh = sheet_('Associates');
+      var found = findRow_(sh, 1, mobile);
+      var now = stamp_();
+      if (found) {
+        // same mobile on a new phone: keep the original team (changing team needs the admin)
+        var cur = sh.getRange(found, 1, 1, 6).getValues()[0];
+        var keepTeam = +cur[2] || team;
+        sh.getRange(found, 2, 1, 5).setValues([[name, keepTeam || '', cur[3] || now, hash_(token), cur[5] || 'app']]);
+        team = keepTeam;
+      } else {
+        sh.appendRow(['\'' + mobile, name, team || '', now, hash_(token), 'app']);
+      }
+    } finally { lock.releaseLock(); }
+    // keep the name on the person's QR / game ledger rows in step
+    log_('register', mobile, name + ' · team ' + team);
+    return { token: token, me: me_(mobile) };
+  },
+
+  me: function (p) {
+    var who = auth_(p);
+    return { me: me_(who.mobile) };
+  },
+
+  // ---- game: «جحيم تحت الماء» ----
+  gameStart: function (p) {
+    var who = auth_(p);
+    var s = settings_();
+    if (!truthy_(s.huw_open)) return { ok: false, error: 'game_closed' };
+    var runId = Utilities.getUuid();
+    CacheService.getScriptCache().put('run_' + runId, JSON.stringify({ m: who.mobile, t0: Date.now() }), 21600);
+    return { runId: runId };
+  },
+
+  gameFinish: function (p) {
+    var who = auth_(p);
+    var cache = CacheService.getScriptCache();
+    var raw = cache.get('run_' + p.runId);
+    if (!raw) return { ok: false, error: 'run_expired' };
+    var run = JSON.parse(raw);
+    if (run.m !== who.mobile) return { ok: false, error: 'run_mismatch' };
+    cache.remove('run_' + p.runId);                     // one finish per run
+    var ms = Date.now() - run.t0;
+    var s = settings_();
+    var check = HUW.replay(p.moves);
+    var reason = check.ok ? '' : check.error;
+    if (check.ok && ms < (+s.huw_min_sec) * 1000) { check.ok = false; reason = 'too_fast'; }
+    var pts = check.ok ? HUW.points(ms, check.trips, s) : 0;
+    var person = associate_(who.mobile);
+    sheet_('Plays').appendRow([stamp_(), '\'' + who.mobile, person.name, person.team || '', 'huw', ms, check.trips || 0, check.ok, pts, reason]);
+    if (!check.ok) return { ok: false, error: reason };
+
+    // only the best result counts: more points, then faster
+    var key = 'game:huw:' + who.mobile;
+    var prev = ledgerGet_(key);
+    var prevMs = prev ? +String(prev.note).replace(/[^0-9]/g, '') : Infinity;
+    var improved = !prev || pts > +prev.points || (pts === +prev.points && ms < prevMs);
+    if (improved) {
+      ledgerUpsert_({ key: key, category: 'associate', source: 'game:huw', team_no: person.team || '', mobile: who.mobile,
+        name: person.name, points: pts, max_points: HUW.maxPoints(s), by: 'game', note: 'ms=' + ms + ' trips=' + check.trips });
+      bust_();
+    }
+    return { ms: ms, trips: check.trips, points: pts, best: improved, bestMs: improved ? ms : prevMs,
+             top: gameTop_(10), me: me_(who.mobile) };
+  },
+
+  gameBoard: function () { return { top: gameTop_(10) }; },
+
+  // ---- scoreboard ----
+  board: function () {
+    var s = settings_();
+    if (!truthy_(s.board_public)) return { ok: false, error: 'board_hidden' };
+    var c = CacheService.getScriptCache().get('board');
+    if (c) return JSON.parse(c);
+    var b = computeBoard_();
+    var res = { teams: b.teams, associates: b.associates.slice(0, 20).map(stripMobile_), game: gameTop_(10), weights: b.weights, at: Date.now() };
+    CacheService.getScriptCache().put('board', JSON.stringify(res), 30);
+    return res;
+  },
+
+  // ---- staff ----
+  staffLogin: function (p) {
+    var st = staffByPin_(p.pin);
+    if (!st) return { ok: false, error: 'bad_pin' };
+    var tok = Utilities.getUuid();
+    CacheService.getScriptCache().put('staff_' + tok, JSON.stringify(st), 21600);
+    log_('staffLogin', st.name, st.role + ' ' + st.scope);
+    return { staffToken: tok, staff: st, existing: staffScores_(st) };
+  },
+
+  // station / poster / gt score for one team
+  score: function (p) {
+    var st = staff_(p);
+    var s = settings_();
+    if (!truthy_(s.scoring_open) && st.role !== 'admin') return { ok: false, error: 'scoring_closed' };
+    var team = +p.team;
+    if (!teamExists_(team)) return { ok: false, error: 'bad_team' };
+    var kind = String(p.kind || st.role);
+    var pts = Number(p.points);
+    var key, source, max, cat = 'team';
+    if (kind === 'station') {
+      var stationId = st.role === 'admin' ? String(p.scope) : st.scope;
+      var stn = rows_('Stations').filter(function (x) { return x.id === stationId; })[0];
+      if (!stn) return { ok: false, error: 'bad_station' };
+      max = +stn.max_points; key = 'station:' + stationId + ':' + team; source = 'station:' + stationId;
+    } else if (kind === 'poster') {
+      if (st.role !== 'poster' && st.role !== 'admin') return { ok: false, error: 'forbidden' };
+      max = 100; key = 'poster:' + team + ':' + st.name; source = 'poster';
+    } else if (kind === 'gt') {
+      if (st.role !== 'gt' && st.role !== 'admin') return { ok: false, error: 'forbidden' };
+      max = 100; key = 'gt:' + team; source = 'gt';
+    } else if (kind === 'bonus') {
+      if (st.role !== 'admin') return { ok: false, error: 'forbidden' };
+      max = 0; key = 'bonus:' + team + ':' + Date.now(); source = 'bonus';
+    } else return { ok: false, error: 'bad_kind' };
+    if (kind !== 'station' && st.role === 'station') return { ok: false, error: 'forbidden' };
+    if (!isFinite(pts) || (max && (pts < 0 || pts > max))) return { ok: false, error: 'bad_points' };
+    ledgerUpsert_({ key: key, category: cat, source: source, team_no: team, mobile: '', name: '', points: pts,
+      max_points: max, by: st.name, note: String(p.note || '').slice(0, 300) });
+    bust_();
+    log_('score', st.name, key + ' = ' + pts);
+    return { saved: key, points: pts, existing: staffScores_(st) };
+  },
+
+  // ---- admin ----
+  importQR: function (p) { staffAdmin_(p); return { imported: importQR_() }; },
+  syncTeams: function (p) { staffAdmin_(p); return { teams: syncTeams_() }; },
+  recompute: function (p) { staffAdmin_(p); writeScoreboard_(); bust_(); return { done: true }; }
+};
+
+// ===================== «جحيم تحت الماء» rules =====================
+var HUW = {
+  KIND: { R: 1, S: 1, G: 1 },      // inputs: rain, surface, ground
+  ALL: ['R', 'S', 'G', 'V', 'P', 'W'],
+  bad: function (arr) {
+    var a = 0, b = 0;
+    arr.forEach(function (k) { if (HUW.KIND[k]) a++; else b++; });
+    return a > 0 && b > a;          // outputs outnumber inputs on a bank where inputs exist
+  },
+  replay: function (moves) {
+    if (!Array.isArray(moves) || moves.length < 1 || moves.length > 200) return { ok: false, error: 'bad_moves' };
+    var pos = {}; HUW.ALL.forEach(function (k) { pos[k] = 'L'; });
+    var boat = 'L';
+    for (var i = 0; i < moves.length; i++) {
+      var m = moves[i];
+      if (!Array.isArray(m) || m.length < 1 || m.length > 2) return { ok: false, error: 'bad_trip_' + (i + 1) };
+      if (m.length === 2 && m[0] === m[1]) return { ok: false, error: 'dup_' + (i + 1) };
+      var to = boat === 'L' ? 'R' : 'L';
+      for (var j = 0; j < m.length; j++) {
+        if (!(m[j] in pos) || pos[m[j]] !== boat) return { ok: false, error: 'not_on_bank_' + (i + 1) };
+        pos[m[j]] = to;
+      }
+      boat = to;
+      var l = [], r = [];
+      HUW.ALL.forEach(function (k) { (pos[k] === 'L' ? l : r).push(k); });
+      if (HUW.bad(l) || HUW.bad(r)) return { ok: false, error: 'rule4_trip_' + (i + 1) };
+    }
+    var done = HUW.ALL.every(function (k) { return pos[k] === 'R'; });
+    return done ? { ok: true, trips: moves.length } : { ok: false, error: 'not_finished' };
+  },
+  points: function (ms, trips, s) {
+    var p = +s.huw_points_finish;
+    if (trips === 11) p += +s.huw_points_perfect;
+    if (ms <= +s.huw_fast_sec * 1000) p += +s.huw_points_fast;
+    else if (ms <= +s.huw_good_sec * 1000) p += +s.huw_points_good;
+    return p;
+  },
+  maxPoints: function (s) { return +s.huw_points_finish + +s.huw_points_perfect + +s.huw_points_fast; }
+};
+
+// ===================== scoring model =====================
+function computeBoard_() {
+  var s = settings_();
+  var w = { stations: +s.weight_stations || 0, gt: +s.weight_gt || 0, posters: +s.weight_posters || 0, associates: +s.weight_associates || 0 };
+  var wSum = w.stations + w.gt + w.posters + w.associates || 1;
+  var teams = {};
+  rows_('Teams').filter(function (t) { return truthy_(t.active); }).forEach(function (t) {
+    teams[+t.team_no] = { no: +t.team_no, studio: String(t.studio || ''), film: String(t.film || ''),
+      st: 0, stMax: 0, stDone: 0, gt: null, posters: [], assoc: 0, bonus: 0, members: 0 };
+  });
+  var stations = rows_('Stations').filter(function (x) { return truthy_(x.active); });
+  var stationMaxTotal = stations.reduce(function (a, x) { return a + (+x.max_points || 0); }, 0) || 1;
+  var people = {};
+  rows_('Associates').forEach(function (a) {
+    var m = normMobile_(a.mobile); if (!m) return;
+    people[m] = { mobile: m, name: String(a.name || ''), team: +a.team_no || 0, pts: 0, qr: 0, games: 0 };
+  });
+  rows_('Ledger').forEach(function (r) {
+    var pts = +r.points || 0, team = +r.team_no || 0, src = String(r.source);
+    if (r.category === 'associate') {
+      var m = normMobile_(r.mobile); if (!m) return;
+      var pr = people[m] || (people[m] = { mobile: m, name: String(r.name || ''), team: team, pts: 0, qr: 0, games: 0 });
+      pr.pts += pts;
+      if (src === 'qr') pr.qr += pts; else pr.games += pts;
+      return;
+    }
+    var t = teams[team]; if (!t) return;
+    if (src.indexOf('station:') === 0) { t.st += pts; t.stDone++; }
+    else if (src === 'gt') t.gt = pts;
+    else if (src === 'poster') t.posters.push(pts);
+    else if (src === 'bonus') t.bonus += pts;
+  });
+  Object.keys(people).forEach(function (m) {
+    var pr = people[m]; var t = teams[pr.team];
+    if (t && pr.pts > 0) { t.assoc += pr.pts; t.members++; }
+  });
+  var list = Object.keys(teams).map(function (k) { return teams[k]; });
+  var maxAssoc = list.reduce(function (a, t) { return Math.max(a, t.assoc); }, 0) || 1;
+  list.forEach(function (t) {
+    var stN = t.st / stationMaxTotal * 100;
+    var gtN = t.gt == null ? 0 : t.gt;
+    var poN = t.posters.length ? t.posters.reduce(function (a, b) { return a + b; }, 0) / t.posters.length : 0;
+    var asN = t.assoc / maxAssoc * 100;
+    t.parts = { stations: r1_(stN), gt: r1_(gtN), posters: r1_(poN), associates: r1_(asN) };
+    t.total = r1_((stN * w.stations + gtN * w.gt + poN * w.posters + asN * w.associates) / wSum + t.bonus);
+    t.raw = { stations: t.st, stationsDone: t.stDone, stationsCount: stations.length, gt: t.gt, posterVotes: t.posters.length, associatesPts: t.assoc, activeMembers: t.members, bonus: t.bonus };
+    delete t.st; delete t.stMax; delete t.stDone; delete t.posters; delete t.assoc; delete t.members; delete t.gt; delete t.bonus;
+  });
+  list.sort(function (a, b) { return b.total - a.total || a.no - b.no; });
+  var teamName = {}; list.forEach(function (t) { teamName[t.no] = t.studio; });
+  var assoc = Object.keys(people).map(function (m) { return people[m]; }).filter(function (p) { return p.pts > 0; })
+    .sort(function (a, b) { return b.pts - a.pts; })
+    .map(function (p, i) { return { rank: i + 1, name: p.name, team: p.team, studio: teamName[p.team] || '', pts: p.pts, qr: p.qr, games: p.games, tail: p.mobile.slice(-3), mobile: p.mobile }; });
+  return { teams: list, associates: assoc, weights: w };
+}
+
+function me_(mobile) {
+  var p = associate_(mobile);
+  var b = computeBoard_();
+  var mine = b.associates.filter(function (a) { return a.mobile === mobile; })[0];
+  var teamRow = b.teams.filter(function (t) { return t.no === p.team; })[0];
+  var bestGame = ledgerGet_('game:huw:' + mobile);
+  return {
+    name: p.name, team: p.team, studio: teamRow ? teamRow.studio : '', tail: mobile.slice(-3),
+    points: mine ? mine.pts : 0, qr: mine ? mine.qr : 0, games: mine ? mine.games : 0,
+    rank: mine ? mine.rank : null, of: b.associates.length,
+    teamRank: teamRow ? b.teams.indexOf(teamRow) + 1 : null,
+    huwBestMs: bestGame ? +String(bestGame.note).replace(/^ms=(\d+).*/, '$1') : null,
+    huwBestPts: bestGame ? +bestGame.points : null
+  };
+}
+
+function gameTop_(n) {
+  var teamName = {};
+  rows_('Teams').forEach(function (t) { teamName[+t.team_no] = String(t.studio || ''); });
+  return rows_('Ledger').filter(function (r) { return r.source === 'game:huw'; })
+    .map(function (r) { var ms = +String(r.note).replace(/^ms=(\d+).*/, '$1'); return { name: String(r.name), team: +r.team_no || 0, studio: teamName[+r.team_no] || '', ms: ms, pts: +r.points, tail: String(r.mobile).slice(-3), trips: +String(r.note).replace(/.*trips=(\d+).*/, '$1') }; })
+    .sort(function (a, b) { return b.pts - a.pts || a.ms - b.ms; }).slice(0, n);
+}
+
+// ===================== imports =====================
+function importQR_() {
+  var s = settings_();
+  if (!truthy_(s.qr_import)) return 0;
+  var src = SpreadsheetApp.openById(QR_RESULTS_ID).getSheetByName('Leaderboard');
+  if (!src) return 0;
+  var v = src.getDataRange().getValues();
+  var head = v.shift().map(String);
+  var iName = head.indexOf('الاسم'), iMob = head.indexOf('الموبايل'), iPts = head.indexOf('النقط');
+  if (iMob < 0 || iPts < 0) throw new Error('QR leaderboard columns changed');
+  var people = {};
+  rows_('Associates').forEach(function (a) { var m = normMobile_(a.mobile); if (m) people[m] = a; });
+  var n = 0;
+  v.forEach(function (r) {
+    var m = normMobile_(r[iMob]); if (!m) return;
+    var p = people[m];
+    ledgerUpsert_({ key: 'qr:' + m, category: 'associate', source: 'qr', team_no: p ? (+p.team_no || '') : '', mobile: m,
+      name: p ? p.name : String(r[iName] || ''), points: +r[iPts] || 0, max_points: '', by: 'qr-import', note: '' });
+    n++;
+  });
+  bust_();
+  return n;
+}
+
+function syncTeams_() {
+  var src = SpreadsheetApp.openById(TEAM_REG_ID).getSheets()[0].getDataRange().getValues();
+  var head = src.shift().map(String);
+  var iNo = head.indexOf('رقم الفريق'), iStudio = head.indexOf('اسم الستوديو');
+  var iFilm = head.findIndex ? head.findIndex(function (h) { return h.indexOf('اسم الفيلم') === 0; }) : 3;
+  var iDir = head.indexOf('اسم المخرج بالكامل');
+  var stars = head.map(function (h, i) { return h.indexOf('النجم') === 0 ? i : -1; }).filter(function (i) { return i >= 0; });
+  var sh = sheet_('Teams');
+  var existing = rows_('Teams');
+  var byNo = {}; existing.forEach(function (t) { byNo[+t.team_no] = t; });
+  src.forEach(function (r) {
+    var no = +r[iNo]; if (!no) return;
+    var members = 1 + stars.filter(function (i) { return String(r[i]).trim(); }).length;
+    byNo[no] = { team_no: no, studio: String(r[iStudio]).trim(), film: String(r[iFilm]).trim(), director: String(r[iDir]).trim(),
+      members: members, active: byNo[no] ? byNo[no].active : 'TRUE' };
+  });
+  var list = Object.keys(byNo).map(function (k) { return byNo[k]; }).sort(function (a, b) { return a.team_no - b.team_no; });
+  sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 6).clearContent();
+  if (list.length) sh.getRange(2, 1, list.length, 6).setValues(list.map(function (t) { return [t.team_no, t.studio, t.film, t.director, t.members, t.active]; }));
+  bust_();
+  return list.length;
+}
+
+// ===================== Scoreboard tab (for Omar in the sheet) =====================
+function writeScoreboard_() {
+  var b = computeBoard_();
+  var sh = sheet_('Scoreboard');
+  sh.clear();
+  var rows = [['ترتيب الفرق', '', '', '', '', '', '', '', 'آخر تحديث: ' + stamp_()],
+    ['#', 'رقم الفريق', 'الستوديو', 'المجموع', 'المحطات /100', 'Got Talent /100', 'البوسترات /100', 'نقط الأفراد /100', 'محطات اتلعبت']];
+  b.teams.forEach(function (t, i) { rows.push([i + 1, t.no, t.studio, t.total, t.parts.stations, t.parts.gt, t.parts.posters, t.parts.associates, t.raw.stationsDone + ' / ' + t.raw.stationsCount]); });
+  rows.push(['', '', '', '', '', '', '', '', '']);
+  rows.push(['أحسن أسوشيت', '', '', '', '', '', '', '', '']);
+  rows.push(['#', 'الاسم', 'الفريق', 'النقط', 'QR', 'ألعاب', 'آخر 3 أرقام', '', '']);
+  b.associates.slice(0, 50).forEach(function (a) { rows.push([a.rank, a.name, a.team ? a.team + ' · ' + a.studio : '—', a.pts, a.qr, a.games, a.tail, '', '']); });
+  sh.getRange(1, 1, rows.length, 9).setValues(rows);
+  sh.setRightToLeft(true);
+}
+
+// every 10 min (setup() installs it)
+function cron() {
+  try { importQR_(); } catch (e) { log_('error', 'cron.importQR', String(e)); }
+  try { writeScoreboard_(); } catch (e) { log_('error', 'cron.scoreboard', String(e)); }
+}
+
+// ===================== setup (run once by Omar) =====================
+function setup() {
+  var ss = SpreadsheetApp.openById(SHEET_ID);
+  ss.setSpreadsheetTimeZone(TZ);
+  Object.keys(TABS).forEach(function (name) {
+    var sh = ss.getSheetByName(name) || ss.insertSheet(name);
+    var head = TABS[name];
+    if (head.length && sh.getLastRow() === 0) {
+      sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground('#0a1228').setFontColor('#ffd24a');
+      sh.setFrozenRows(1);
+    }
+    sh.setRightToLeft(true);
+  });
+  ['Associates', 'Ledger', 'Plays'].forEach(function (n) {
+    var sh = ss.getSheetByName(n); var col = TABS[n].indexOf('mobile') + 1;
+    sh.getRange(1, col, sh.getMaxRows(), 1).setNumberFormat('@');
+  });
+  ss.getSheetByName('Ledger').getRange('A:A').setNumberFormat('@');
+  var set = ss.getSheetByName('Settings');
+  if (set.getLastRow() < 2) set.getRange(2, 1, DEFAULT_SETTINGS.length, 3).setValues(DEFAULT_SETTINGS);
+  var stn = ss.getSheetByName('Stations');
+  if (stn.getLastRow() < 2) stn.getRange(2, 1, DEFAULT_STATIONS.length, 5).setValues(DEFAULT_STATIONS);
+  var staff = ss.getSheetByName('Staff');
+  if (staff.getLastRow() < 2) {
+    var pin = function () { return String(Math.floor(100000 + Math.random() * 900000)); };
+    var rows = [['عمر برغش', 'admin', 'all', pin(), 'TRUE'], ['فريدة', 'admin', 'all', pin(), 'TRUE'],
+      ['عمر مسعود', 'gt', 'gt', pin(), 'TRUE'], ['لجنة البوسترات 1', 'poster', 'poster', pin(), 'TRUE'],
+      ['لجنة البوسترات 2', 'poster', 'poster', pin(), 'TRUE'], ['لجنة البوسترات 3', 'poster', 'poster', pin(), 'TRUE']];
+    DEFAULT_STATIONS.forEach(function (x) { rows.push(['محطة ' + x[1], 'station', x[0], pin(), 'TRUE']); });
+    staff.getRange(2, 1, rows.length, 5).setValues(rows);
+    staff.getRange('D:D').setNumberFormat('@');
+  }
+  var def = ss.getSheetByName('Sheet1'); if (def && ss.getSheets().length > 1 && def.getLastRow() === 0) ss.deleteSheet(def);
+  syncTeams_();
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'cron') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('cron').timeBased().everyMinutes(10).create();
+  cron();
+  log_('setup', 'owner', VERSION);
+}
+
+// ===================== helpers =====================
+var _ss = null, _cache = {};
+function ss_() { return _ss || (_ss = SpreadsheetApp.openById(SHEET_ID)); }
+function sheet_(n) { return ss_().getSheetByName(n); }
+function rows_(n) {
+  if (_cache[n]) return _cache[n];
+  var v = sheet_(n).getDataRange().getValues();
+  var head = v.shift().map(String);
+  return (_cache[n] = v.filter(function (r) { return r.join('') !== ''; }).map(function (r) {
+    var o = {}; head.forEach(function (h, i) { o[h] = r[i]; }); return o;
+  }));
+}
+function settings_() {
+  var o = {}; DEFAULT_SETTINGS.forEach(function (r) { o[r[0]] = r[1]; });
+  rows_('Settings').forEach(function (r) { if (r.key) o[r.key] = r.value; });
+  return o;
+}
+function truthy_(v) { return v === true || String(v).toUpperCase() === 'TRUE' || v === 1 || v === '1'; }
+function r1_(x) { return Math.round(x * 10) / 10; }
+function stamp_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss'); }
+function stripMobile_(a) { var o = {}; Object.keys(a).forEach(function (k) { if (k !== 'mobile') o[k] = a[k]; }); return o; }
+function hash_(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s)).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+function normMobile_(v) {
+  var s = String(v == null ? '' : v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); })
+    .replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }).replace(/\D/g, '');
+  if (s.indexOf('0020') === 0) s = s.slice(3);
+  else if (s.indexOf('20') === 0 && s.length === 12) s = '0' + s.slice(2);
+  if (s.length === 10 && s[0] === '1') s = '0' + s;
+  return /^01[0125]\d{8}$/.test(s) ? s : '';
+}
+function cleanName_(v) { return String(v || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40); }
+function teamExists_(no) { return rows_('Teams').some(function (t) { return +t.team_no === +no && truthy_(t.active); }); }
+function findRow_(sh, col, value) {
+  var last = sh.getLastRow(); if (last < 2) return 0;
+  var v = sh.getRange(2, col, last - 1, 1).getValues();
+  for (var i = 0; i < v.length; i++) { if (normMobile_(v[i][0]) === value || String(v[i][0]) === value) return i + 2; }
+  return 0;
+}
+function associate_(mobile) {
+  var a = rows_('Associates').filter(function (r) { return normMobile_(r.mobile) === mobile; })[0];
+  return a ? { name: String(a.name), team: +a.team_no || 0, token_hash: String(a.token_hash) } : { name: '', team: 0, token_hash: '' };
+}
+function auth_(p) {
+  var mobile = normMobile_(p.mobile);
+  if (!mobile || !p.token) throw new Error('not_registered');
+  var a = associate_(mobile);
+  if (!a.token_hash || a.token_hash !== hash_(p.token)) throw new Error('not_registered');
+  return { mobile: mobile, name: a.name, team: a.team };
+}
+function staffByPin_(pin) {
+  pin = String(pin || '').trim(); if (pin.length < 4) return null;
+  var r = rows_('Staff').filter(function (x) { return String(x.pin).trim() === pin && truthy_(x.active); })[0];
+  return r ? { name: String(r.name), role: String(r.role), scope: String(r.scope) } : null;
+}
+function staff_(p) {
+  var raw = CacheService.getScriptCache().get('staff_' + p.staffToken);
+  if (!raw) throw new Error('staff_login_expired');
+  return JSON.parse(raw);
+}
+function staffAdmin_(p) { var st = staff_(p); if (st.role !== 'admin') throw new Error('forbidden'); return st; }
+function staffScores_(st) {
+  return rows_('Ledger').filter(function (r) {
+    if (st.role === 'station') return r.source === 'station:' + st.scope;
+    if (st.role === 'poster') return r.source === 'poster' && r.by === st.name;
+    if (st.role === 'gt') return r.source === 'gt';
+    return r.category === 'team';
+  }).map(function (r) { return { key: r.key, source: r.source, team: +r.team_no, points: +r.points, by: r.by, at: String(r.updated_at), note: String(r.note || '') }; });
+}
+function ledgerGet_(key) { return rows_('Ledger').filter(function (r) { return r.key === key; })[0] || null; }
+function ledgerUpsert_(o) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = sheet_('Ledger');
+    var row = [o.key, stamp_(), o.category, o.source, o.team_no, o.mobile ? '\'' + o.mobile : '', o.name, o.points, o.max_points, o.by, o.note];
+    var last = sh.getLastRow(), at = 0;
+    if (last >= 2) {
+      var keys = sh.getRange(2, 1, last - 1, 1).getValues();
+      for (var i = 0; i < keys.length; i++) if (String(keys[i][0]) === o.key) { at = i + 2; break; }
+    }
+    if (at) sh.getRange(at, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+  } finally { lock.releaseLock(); }
+  delete _cache.Ledger;
+}
+function bust_() { CacheService.getScriptCache().remove('board'); delete _cache.Ledger; delete _cache.Associates; }
+function log_(action, who, detail) {
+  try { sheet_('Log').appendRow([stamp_(), action, String(who || ''), String(detail || '').slice(0, 500)]); } catch (e) {}
+}
