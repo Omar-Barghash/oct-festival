@@ -1,4 +1,4 @@
-# مهرجان OCT السينمائي · OCT Film Festival app (v1.0.0)
+# مهرجان OCT السينمائي · OCT Film Festival app (v1.1.0)
 
 The festival app for the Mars OCT HSE Day (Tue 22 Dec 2026). Built by BGS Group / Evexía (Abkarino).
 One link for everyone: associates register, play «جحيم تحت الماء», and follow the scoreboard;
@@ -22,7 +22,7 @@ Phone (GitHub Pages, this repo)  ──POST──>  Apps Script web app (backend
 | QR frames | imported from the QR Quest Results sheet | `qr:<mobile>` | the person + their team |
 | Activity stations (7 films) | station scorer (PIN) | `station:<id>:<team>` | team |
 | Poster committee | each committee member (PIN), 4 criteria → /100, averaged | `poster:<team>:<member>` | team |
-| OCT Got Talent | head of panel / admin, final /100 | `gt:<team>` | team |
+| OCT Got Talent | 3 judges score each act (message 40 · creativity 30 · participation 20 · stage 10), audience votes 5 min after «انهِ الفقرة»; Best Performance = 50/50; shown after «إعلان النتايج» (tabs RunningOrder, GTScores, GTVotes). Plan B: admin types a final /100 | `gt:<team>` (manual) | team |
 | Bonus / penalty | admin | `bonus:<team>:<time>` | team |
 
 **Best team** = weighted mix of 0–100 parts (weights in the sheet's Settings tab):
