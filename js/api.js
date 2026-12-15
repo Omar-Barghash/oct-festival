@@ -40,7 +40,7 @@ var API = (function () {
     var W = { stations: 40, gt: 30, posters: 10, associates: 20 };
     var STATIONS = [['kenz', 'فيلم الكنز'], ['rahina', 'الرهينة'], ['lemby', 'اللمبي 8 كيلووات'], ['dawarly', 'دورلي شكراً'], ['ww3', 'الحرب العالمية التالتة'], ['haram', 'الهرم الرابع'], ['nazer', 'الناظر']];
     var TEAMS = []; for (var i = 1; i <= 18; i++) TEAMS.push({ no: i, studio: 'ستوديو ' + i, film: '' });
-    var PINS = { '000000': { name: 'عمر برغش (تجربة)', role: 'admin', scope: 'all' }, '111111': { name: 'محطة فيلم الكنز', role: 'station', scope: 'kenz' },
+    var PINS = { '444444': { name: 'حكم 1 (رئيس اللجنة)', role: 'gthead', scope: 'gt' }, '555555': { name: 'حكم 2', role: 'judge', scope: 'gt' }, '000000': { name: 'عمر برغش (تجربة)', role: 'admin', scope: 'all' }, '111111': { name: 'محطة فيلم الكنز', role: 'station', scope: 'kenz' },
       '222222': { name: 'لجنة البوسترات 1', role: 'poster', scope: 'poster' }, '333333': { name: 'عمر مسعود', role: 'gt', scope: 'gt' } };
     function norm(v) {
       var s = String(v == null ? '' : v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/\D/g, '');
@@ -90,6 +90,67 @@ var API = (function () {
       return Object.keys(d.ledger).map(function (k) { var r = d.ledger[k]; return { key: k, source: r.source, team: r.team, points: r.points, by: r.by, note: r.note || '' }; })
         .filter(function (r) { return st.role === 'station' ? r.source === 'station:' + st.scope : st.role === 'poster' ? (r.source === 'poster' && r.by === st.name) : st.role === 'gt' ? r.source === 'gt' : r.source !== 'qr' && r.source !== 'game:huw'; });
     }
+
+    // ---- OCT Got Talent (demo) ----
+    function gtInit(d) { if (!d.gt) { d.gt = { acts: TEAMS.map(function (t, i) { return { team: t.no, order: i + 1, half: i < 9 ? 1 : 2, status: 'waiting', startedAt: null, endedAt: null, duration: 0, voteClosesAt: null, waived: false, note: '' }; }), scores: {}, votes: [], announced: false }; } return d.gt; }
+    function gtRes(g) {
+      var list = g.acts.map(function (a) {
+        var js = Object.keys(g.scores).map(function (k) { return g.scores[k]; }).filter(function (x) { return x.team === a.team; }).map(function (x) { return x.total; });
+        var vs = g.votes.filter(function (v) { return v.team === a.team; }).map(function (v) { return v.score; });
+        var avg = function (x) { return x.length ? x.reduce(function (p, q) { return p + q; }, 0) / x.length : null; };
+        var panel = avg(js); if (panel != null && a.duration > 660 && !a.waived) panel -= 5; var aud = avg(vs);
+        var best = panel == null ? null : aud == null ? panel : (panel + aud) / 2, r1 = function (x) { return x == null ? null : Math.round(x * 10) / 10; };
+        return { team: a.team, studio: 'ستوديو ' + a.team, film: 'فيلم ' + a.team, status: a.status, judges: js.length, votes: vs.length, panel: r1(panel), audience: r1(aud), best: r1(best), overtime: a.duration > 660 && !a.waived, choiceEligible: vs.length >= 10 };
+      });
+      var best = list.filter(function (t) { return t.best != null; }).sort(function (a, b) { return b.best - a.best; });
+      var choice = list.filter(function (t) { return t.choiceEligible; }).sort(function (a, b) { return b.audience - a.audience; })[0] || null;
+      return { list: list, best: best, choice: choice };
+    }
+    function gtHandle(d, p) {
+      var g = gtInit(d), a = p.action, now = Date.now();
+      var acts = g.acts.slice().sort(function (x, y) { return x.order - y.order; });
+      var act = acts.filter(function (x) { return x.team === +p.team; })[0];
+      if (a === 'gtState') {
+        var view = acts.map(function (x) { return { order: x.order, half: x.half, team: x.team, studio: 'ستوديو ' + x.team, film: 'فيلم ' + x.team, status: x.status, startedAt: x.startedAt, endedAt: x.endedAt, voteClosesAt: x.voteClosesAt }; });
+        var live = view.filter(function (x) { return x.status === 'live'; })[0] || null;
+        var vote = view.filter(function (x) { return x.voteClosesAt && x.voteClosesAt > now; })[0] || null;
+        var last = view.filter(function (x) { return x.status === 'ended'; }).sort(function (x, y) { return y.endedAt - x.endedAt; })[0] || null;
+        var r = { acts: view, live: live, vote: vote, onStage: live || last, next: view.filter(function (x) { return x.status === 'waiting'; })[0] || null, announced: g.announced, voteMinutes: 5, now: now };
+        if (g.announced) { var rr = gtRes(g); r.results = { best: rr.best, choice: rr.choice }; }
+        return r;
+      }
+      if (a === 'gtVote') {
+        if (!act || !(act.voteClosesAt > now)) fail('vote_closed');
+        if (g.votes.some(function (v) { return v.team === act.team && v.device === p.device; })) fail('already_voted');
+        if (p.mobile && d.assoc[norm(p.mobile)] && d.assoc[norm(p.mobile)].team === act.team) fail('own_team');
+        g.votes.push({ team: act.team, device: p.device, score: Math.round((p.message * 4 + p.creativity * 3) / 70 * 1000) / 10 }); save(d); return { voted: act.team };
+      }
+      var st = d.staff[p.staffToken]; if (!st) fail('staff_login_expired');
+      var mine = function () { return Object.keys(g.scores).map(function (k) { return g.scores[k]; }).filter(function (x) { return x.judge === st.name; }); };
+      if (a === 'gtMine') return { mine: mine() };
+      if (a === 'gtScore') {
+        if (!act || act.status === 'waiting' || act.status === 'absent') fail('act_not_started'); if (act.status === 'closed') fail('act_closed');
+        var tot = p.message * 4 + p.creativity * 3 + p.participation * 2 + p.stage * 1;
+        g.scores[act.team + ':' + st.name] = { team: act.team, judge: st.name, message: p.message, creativity: p.creativity, participation: p.participation, stage: p.stage, total: tot, note: p.note || '', safety: !!p.safety }; save(d);
+        return { total: tot, mine: mine() };
+      }
+      if (a === 'gtPanel') {
+        return { acts: acts.map(function (x) { var js = Object.keys(g.scores).map(function (k) { return g.scores[k]; }).filter(function (s) { return s.team === x.team; }); return { team: x.team, order: x.order, half: x.half, status: x.status, duration: x.duration, waived: x.waived, judges: js.map(function (s) { return s.judge; }), votes: g.votes.filter(function (v) { return v.team === x.team; }).length, safety: js.filter(function (s) { return s.safety; }).map(function (s) { return s.judge; }), voteClosesAt: x.voteClosesAt, note: x.note }; }), required: 3, overtime: 660, announced: g.announced, now: now };
+      }
+      if (a === 'gtControl') {
+        var op = p.op;
+        if (op === 'announce') { g.announced = !!p.value; save(d); return { done: op }; }
+        if (op === 'start') { if (acts.some(function (x) { return x.status === 'live'; })) fail('another_live'); act.status = 'live'; act.startedAt = now; }
+        else if (op === 'end') { act.status = 'ended'; act.endedAt = now; act.duration = Math.round((now - act.startedAt) / 1000); act.voteClosesAt = now + 5 * 60000; }
+        else if (op === 'closeVote') act.voteClosesAt = now;
+        else if (op === 'close') { var n = Object.keys(g.scores).filter(function (k) { return g.scores[k].team === act.team; }).length; if (n < 3 && !p.reason) fail('judges_missing'); act.status = 'closed'; if (p.reason) act.note = p.reason; }
+        else if (op === 'reopen') act.status = act.endedAt ? 'ended' : 'waiting';
+        else if (op === 'absent') act.status = 'absent';
+        else if (op === 'waive') act.waived = !!p.value;
+        else if (op === 'move') { var i = acts.indexOf(act), j = p.dir === 'up' ? i - 1 : p.dir === 'down' ? i + 1 : acts.length - 1; if (j >= 0 && j < acts.length) { acts.splice(i, 1); acts.splice(j, 0, act); acts.forEach(function (x, k) { x.order = k + 1; }); } }
+        save(d); return { done: op };
+      }
+    }
     function handle(p) {
       var d = db(), a = p.action, res;
       if (a === 'config') res = { version: 'demo', demo: true, teams: TEAMS, stations: STATIONS.map(function (s) { return { id: s[0], name: s[1], max: 100 }; }), huw: { open: true, finish: S.finish, perfect: S.perfect, fastSec: S.fastSec, fast: S.fast, goodSec: S.goodSec, good: S.good }, boardPublic: true };
@@ -120,7 +181,8 @@ var API = (function () {
         if (!isFinite(pts2) || (kind !== 'bonus' && (pts2 < 0 || pts2 > 100))) fail('bad_points');
         d.ledger[key2] = { category: 'team', source: src, team: team, points: pts2, by: s2.name, note: p.note || '' }; save(d);
         res = { saved: key2, points: pts2, existing: scoresFor(d, s2) };
-      } else if (a === 'importQR' || a === 'syncTeams' || a === 'recompute') res = { demo: true };
+      } else if (a.indexOf('gt') === 0) res = gtHandle(d, p);
+      else if (a === 'importQR' || a === 'syncTeams' || a === 'recompute') res = { demo: true };
       else fail('unknown_action');
       res.ok = true; return res;
     }

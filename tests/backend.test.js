@@ -8,6 +8,7 @@ function mkSheet(name) {
   const range = (r, c, nr, nc) => ({
     getValues: () => { ensure(r + nr - 1, c + nc - 1); return s.d.slice(r - 1, r - 1 + nr).map(row => row.slice(c - 1, c - 1 + nc)); },
     setValues: v => { ensure(r + v.length - 1, c + v[0].length - 1); v.forEach((row, i) => row.forEach((x, j) => s.d[r - 1 + i][c - 1 + j] = norm(x))); return range(r, c, nr, nc); },
+    setValue: x => { ensure(r, c); s.d[r - 1][c - 1] = norm(x); },
     clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) if (s.d[r - 1 + i]) s.d[r - 1 + i][c - 1 + j] = ''; },
     setNumberFormat: () => range(r, c, nr, nc), setFontWeight: () => range(r, c, nr, nc), setBackground: () => range(r, c, nr, nc), setFontColor: () => range(r, c, nr, nc)
   });
@@ -96,4 +97,46 @@ assert.strictEqual(t1.total, 24.9, JSON.stringify(t1)); assert.strictEqual(t2.to
 assert.strictEqual(b.teams[0].no, 2);
 assert(call({ action: 'recompute', staffToken: ad.staffToken }).ok);
 assert(main.getSheetByName('Scoreboard').d.length > 4);
+
+// ---- OCT Got Talent ----
+staff.push(['حكم 1', 'gthead', 'gt', '700001', 'TRUE'], ['حكم 2', 'judge', 'gt', '700002', 'TRUE'], ['حكم 3', 'judge', 'gt', '700003', 'TRUE']);
+let g = call({ action: 'gtState' }); assert(g.ok && g.acts.length === 2 && g.acts[0].status === 'waiting', JSON.stringify(g));
+const h = call({ action: 'staffLogin', pin: '700001' }), j2 = call({ action: 'staffLogin', pin: '700002' }), j3 = call({ action: 'staffLogin', pin: '700003' });
+assert.strictEqual(call({ action: 'gtControl', staffToken: j2.staffToken, op: 'start', team: 1 }).error, 'forbidden');
+assert.strictEqual(call({ action: 'gtScore', staffToken: j2.staffToken, team: 1, message: 8, creativity: 7, participation: 9, stage: 6 }).error, 'act_not_started');
+assert(call({ action: 'gtControl', staffToken: h.staffToken, op: 'move', team: 2, dir: 'up' }).ok);
+g = call({ action: 'gtState' }); assert.strictEqual(g.acts[0].team, 2, 'reordered');
+assert(call({ action: 'gtControl', staffToken: h.staffToken, op: 'start', team: 2 }).ok);
+assert.strictEqual(call({ action: 'gtControl', staffToken: h.staffToken, op: 'start', team: 1 }).error, 'another_live');
+assert.strictEqual(call({ action: 'gtVote', team: 2, device: 'devAAAAAAAA', message: 9, creativity: 9 }).error, 'vote_closed');
+clock += 12 * 60000;   // 12 minutes on stage → overtime
+assert(call({ action: 'gtControl', staffToken: h.staffToken, op: 'end', team: 2 }).ok);
+g = call({ action: 'gtState' }); assert(g.vote && g.vote.team === 2 && g.onStage.team === 2);
+[h, j2, j3].forEach((x, i) => assert.strictEqual(call({ action: 'gtScore', staffToken: x.staffToken, team: 2, message: 8, creativity: 7, participation: 9, stage: 6 + i }).total, 32 + 21 + 18 + 6 + i));
+assert(call({ action: 'gtScore', staffToken: j2.staffToken, team: 2, message: 9, creativity: 7, participation: 9, stage: 7 }).ok, 'judge edits before close');
+for (let i = 0; i < 12; i++) assert(call({ action: 'gtVote', team: 2, device: 'device' + 'X'.repeat(4) + i, message: 10, creativity: 9 }).ok);
+assert.strictEqual(call({ action: 'gtVote', team: 2, device: 'deviceXXXX0', message: 10, creativity: 9 }).error, 'already_voted');
+assert.strictEqual(call({ action: 'gtVote', team: 2, mobile: '01225181610', token: tok, device: 'omarphone123', message: 1, creativity: 1 }).ok, true, 'other team ok');
+clock += 6 * 60000;
+assert.strictEqual(call({ action: 'gtVote', team: 2, device: 'lateDevice99', message: 5, creativity: 5 }).error, 'vote_closed');
+assert(call({ action: 'gtControl', staffToken: h.staffToken, op: 'close', team: 2 }).ok);
+assert.strictEqual(call({ action: 'gtScore', staffToken: j2.staffToken, team: 2, message: 1, creativity: 1, participation: 1, stage: 1 }).error, 'act_closed');
+// team 1: start/end quickly, own-team vote blocked (Omar is team 1)
+assert(call({ action: 'gtControl', staffToken: h.staffToken, op: 'start', team: 1 }).ok); clock += 9 * 60000;
+assert(call({ action: 'gtControl', staffToken: h.staffToken, op: 'end', team: 1 }).ok);
+assert.strictEqual(call({ action: 'gtVote', team: 1, mobile: '01225181610', token: tok, device: 'omarphone123', message: 10, creativity: 10 }).error, 'own_team');
+assert.strictEqual(call({ action: 'gtControl', staffToken: h.staffToken, op: 'close', team: 1 }).error, 'judges_missing');
+assert(call({ action: 'gtScore', staffToken: h.staffToken, team: 1, message: 10, creativity: 10, participation: 10, stage: 10 }).ok);
+assert(call({ action: 'gtControl', staffToken: h.staffToken, op: 'close', team: 1, reason: 'جهازين وقعوا' }).ok);
+g = call({ action: 'gtState' }); assert(!g.results, 'hidden before announce');
+let bb = call({ action: 'board' }); assert.strictEqual(bb.teams.find(t => t.no === 2).raw.gt, 90, 'manual gt ledger still wins before announce');
+const panel = call({ action: 'gtPanel', staffToken: h.staffToken }); assert(!panel.results && panel.acts.find(a => a.team === 2).votes === 13);
+assert(call({ action: 'gtControl', staffToken: h.staffToken, op: 'announce', value: true }).ok);
+g = call({ action: 'gtState' });
+const r2 = g.results.best.find(x => x.team === 2), r1 = g.results.best.find(x => x.team === 1);
+// team 2 panel: (77 + 80 + 78)/3 = 78.33 − 5 overtime = 73.3 ; audience 12×(40+27)/70*100=95.7 and 1×10 → (12*95.7+10)/13=89.1 ; best (73.3+89.1)/2=81.2
+assert.strictEqual(r2.panel, 74.3, JSON.stringify(r2)); assert.strictEqual(r2.audience, 89.1, JSON.stringify(r2)); assert.strictEqual(r2.best, 81.7);
+assert.strictEqual(r1.best, 100); assert.strictEqual(g.results.choice.team, 2);
+bb = call({ action: 'board' }); assert.strictEqual(bb.teams.find(t => t.no === 1).raw.gt, 100, 'announced GT feeds best team');
+console.log('gt OK');
 console.log('backend OK · board:', JSON.stringify(b.teams.map(t => [t.no, t.total, t.parts])));

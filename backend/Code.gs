@@ -22,7 +22,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.0.0';
+var VERSION = '1.1.0';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -321,6 +321,9 @@ function computeBoard_() {
     else if (src === 'poster') t.posters.push(pts);
     else if (src === 'bonus') t.bonus += pts;
   });
+  try {
+    if (truthy_(gtSettings_().gt_announced)) gtResults_().best.forEach(function (r) { var t = teams[r.team]; if (t && t.gt == null) t.gt = r.best; });
+  } catch (e) {}
   Object.keys(people).forEach(function (m) {
     var pr = people[m]; var t = teams[pr.team];
     if (t && pr.pts > 0) { t.assoc += pr.pts; t.members++; }
@@ -567,6 +570,7 @@ function staffScores_(st) {
     if (st.role === 'station') return r.source === 'station:' + st.scope;
     if (st.role === 'poster') return r.source === 'poster' && r.by === st.name;
     if (st.role === 'gt') return r.source === 'gt';
+    if (st.role !== 'admin') return false;
     return r.category === 'team';
   }).map(function (r) { return { key: r.key, source: r.source, team: +r.team_no, points: +r.points, by: r.by, at: String(r.updated_at), note: String(r.note || '') }; });
 }
@@ -589,3 +593,197 @@ function bust_() { CacheService.getScriptCache().remove('board'); delete _cache.
 function log_(action, who, detail) {
   try { sheet_('Log').appendRow([stamp_(), action, String(who || ''), String(detail || '').slice(0, 500)]); } catch (e) {}
 }
+
+// ===================== OCT Got Talent (judges + head of panel + audience vote) =====================
+// Follows «OCT Got Talent Judge App_Content and Requirements_v3»: 3 judges score Message/Creativity/
+// Participation/Stage 1–10 (×4/×3/×2/×1 → /100); −5 over 11:00; audience rates Message+Creativity
+// for 5 minutes after «انهِ الفقرة»; Best Performance = 50% panel + 50% audience;
+// Audience Choice needs ≥10 ratings; nothing is shown before «إعلان النتايج».
+var GT_TABS = {
+  RunningOrder: ['order', 'half', 'team_no', 'status', 'started_at', 'ended_at', 'duration_s', 'waived', 'vote_closes_at', 'note'],
+  GTScores: ['key', 'time', 'team_no', 'judge', 'message', 'creativity', 'participation', 'stage', 'total', 'note', 'safety'],
+  GTVotes: ['time', 'team_no', 'device', 'mobile', 'message', 'creativity', 'score']
+};
+var GT_DEFAULTS = { gt_vote_minutes: 5, gt_overtime_sec: 660, gt_penalty: 5, gt_min_votes_choice: 10, gt_judges_required: 3, gt_announced: 'FALSE' };
+var GT_CTRL = { gthead: 1, gt: 1, admin: 1 }, GT_JUDGE = { judge: 1, gthead: 1, admin: 1 };
+
+function ensureGT_() {
+  var ss = ss_(), made = false;
+  Object.keys(GT_TABS).forEach(function (n) {
+    if (ss.getSheetByName(n)) return;
+    var sh = ss.insertSheet(n); made = true;
+    sh.getRange(1, 1, 1, GT_TABS[n].length).setValues([GT_TABS[n]]).setFontWeight('bold').setBackground('#0a1228').setFontColor('#ffd24a');
+    sh.setFrozenRows(1); sh.setRightToLeft(true);
+    if (n === 'GTVotes') sh.getRange('D:D').setNumberFormat('@');
+  });
+  var ro = ss.getSheetByName('RunningOrder');
+  if (ro.getLastRow() < 2) {
+    var teams = rows_('Teams').filter(function (t) { return truthy_(t.active); }).map(function (t) { return +t.team_no; }).sort(function (a, b) { return a - b; });
+    if (teams.length) ro.getRange(2, 1, teams.length, 10).setValues(teams.map(function (no, i) { return [i + 1, i < Math.ceil(teams.length / 2) ? 1 : 2, no, 'waiting', '', '', '', 'FALSE', '', '']; }));
+    made = true;
+  }
+  var set = ss.getSheetByName('Settings'), have = {};
+  rows_('Settings').forEach(function (r) { have[r.key] = 1; });
+  var add = Object.keys(GT_DEFAULTS).filter(function (k) { return !have[k]; }).map(function (k) { return [k, GT_DEFAULTS[k], 'OCT Got Talent']; });
+  if (add.length) { set.getRange(set.getLastRow() + 1, 1, add.length, 3).setValues(add); delete _cache.Settings; }
+  if (made) { delete _cache.RunningOrder; }
+}
+function gtSettings_() { var s = settings_(), o = {}; Object.keys(GT_DEFAULTS).forEach(function (k) { o[k] = s[k] == null ? GT_DEFAULTS[k] : s[k]; }); return o; }
+function gtOrder_() {
+  ensureGT_();
+  return rows_('RunningOrder').map(function (r, i) { r._row = i + 2; return r; }).sort(function (a, b) { return a.order - b.order; });
+}
+function gtWrite_(r) {
+  sheet_('RunningOrder').getRange(r._row, 1, 1, 10).setValues([[r.order, r.half, r.team_no, r.status, r.started_at, r.ended_at, r.duration_s, r.waived, r.vote_closes_at, r.note]]);
+  delete _cache.RunningOrder; CacheService.getScriptCache().remove('gtState');
+}
+function gtResults_() {
+  var s = gtSettings_(), teamName = {};
+  rows_('Teams').forEach(function (t) { teamName[+t.team_no] = { studio: String(t.studio || ''), film: String(t.film || '') }; });
+  ensureGT_();
+  var res = {};
+  gtOrder_().forEach(function (a) { res[+a.team_no] = { team: +a.team_no, studio: (teamName[+a.team_no] || {}).studio || '', film: (teamName[+a.team_no] || {}).film || '', status: a.status, judges: [], votes: [], over: +a.duration_s > +s.gt_overtime_sec && !truthy_(a.waived), duration: +a.duration_s || 0 }; });
+  rows_('GTScores').forEach(function (r) { var t = res[+r.team_no]; if (t) t.judges.push(+r.total); });
+  rows_('GTVotes').forEach(function (r) { var t = res[+r.team_no]; if (t) t.votes.push(+r.score); });
+  var list = Object.keys(res).map(function (k) {
+    var t = res[k], avg = function (a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; };
+    var panel = avg(t.judges); if (panel != null && t.over) panel = Math.max(0, panel - +s.gt_penalty);
+    var aud = avg(t.votes);
+    var best = panel == null ? null : (aud == null ? panel : (panel + aud) / 2);
+    return { team: t.team, studio: t.studio, film: t.film, status: t.status, judges: t.judges.length, votes: t.votes.length,
+      panel: panel == null ? null : r1_(panel), audience: aud == null ? null : r1_(aud), best: best == null ? null : r1_(best),
+      overtime: t.over, choiceEligible: t.votes.length >= +s.gt_min_votes_choice };
+  });
+  var bestList = list.filter(function (t) { return t.best != null && t.status !== 'absent'; }).sort(function (a, b) { return b.best - a.best; });
+  var choice = list.filter(function (t) { return t.choiceEligible && t.status !== 'absent'; }).sort(function (a, b) { return b.audience - a.audience; })[0] || null;
+  return { list: list, best: bestList, choice: choice };
+}
+
+API.gtState = function (p) {
+  var c = CacheService.getScriptCache().get('gtState');
+  var st;
+  if (c) st = JSON.parse(c);
+  else {
+    var s = gtSettings_(), teamName = {};
+    rows_('Teams').forEach(function (t) { teamName[+t.team_no] = { studio: String(t.studio || ''), film: String(t.film || '') }; });
+    var acts = gtOrder_().map(function (a) { var tn = teamName[+a.team_no] || {}; return { order: +a.order, half: +a.half, team: +a.team_no, studio: tn.studio || '', film: tn.film || '', status: String(a.status), startedAt: +a.started_at || null, endedAt: +a.ended_at || null, voteClosesAt: +a.vote_closes_at || null }; });
+    var live = acts.filter(function (a) { return a.status === 'live'; })[0] || null;
+    var vote = acts.filter(function (a) { return a.voteClosesAt && a.voteClosesAt > Date.now(); }).sort(function (a, b) { return b.voteClosesAt - a.voteClosesAt; })[0] || null;
+    var lastEnded = acts.filter(function (a) { return a.status === 'ended'; }).sort(function (a, b) { return b.endedAt - a.endedAt; })[0] || null;
+    var next = acts.filter(function (a) { return a.status === 'waiting'; })[0] || null;
+    st = { acts: acts, live: live, vote: vote, onStage: live || lastEnded, next: next, announced: truthy_(s.gt_announced), voteMinutes: +s.gt_vote_minutes };
+    if (st.announced) { var r = gtResults_(); st.results = { best: r.best.slice(0, 18), choice: r.choice }; }
+    CacheService.getScriptCache().put('gtState', JSON.stringify(st), 4);
+  }
+  st.now = Date.now();
+  return st;
+};
+
+API.gtScore = function (p) {
+  var st = staff_(p);
+  if (!GT_JUDGE[st.role]) return { ok: false, error: 'forbidden' };
+  var team = +p.team, act = gtOrder_().filter(function (a) { return +a.team_no === team; })[0];
+  if (!act) return { ok: false, error: 'bad_team' };
+  if (act.status === 'waiting' || act.status === 'absent') return { ok: false, error: 'act_not_started' };
+  if (act.status === 'closed' && st.role !== 'admin') return { ok: false, error: 'act_closed' };
+  var c = [p.message, p.creativity, p.participation, p.stage].map(Number);
+  if (c.some(function (x) { return !(x >= 1 && x <= 10 && x === Math.round(x)); })) return { ok: false, error: 'bad_points' };
+  var total = c[0] * 4 + c[1] * 3 + c[2] * 2 + c[3];
+  var key = team + ':' + st.name;
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = sheet_('GTScores'), last = sh.getLastRow(), at = 0;
+    if (last >= 2) { var keys = sh.getRange(2, 1, last - 1, 1).getValues(); for (var i = 0; i < keys.length; i++) if (String(keys[i][0]) === key) { at = i + 2; break; } }
+    var row = [key, stamp_(), team, st.name, c[0], c[1], c[2], c[3], total, String(p.note || '').slice(0, 200), p.safety ? 'TRUE' : ''];
+    if (at) sh.getRange(at, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+  } finally { lock.releaseLock(); }
+  delete _cache.GTScores; bust_();
+  return { saved: key, total: total, mine: gtMine_(st) };
+};
+function gtMine_(st) {
+  ensureGT_();
+  return rows_('GTScores').filter(function (r) { return r.judge === st.name; }).map(function (r) { return { team: +r.team_no, message: +r.message, creativity: +r.creativity, participation: +r.participation, stage: +r.stage, total: +r.total, note: String(r.note || ''), safety: truthy_(r.safety) }; });
+}
+API.gtMine = function (p) { var st = staff_(p); return { mine: gtMine_(st) }; };
+
+API.gtPanel = function (p) {
+  var st = staff_(p);
+  if (!GT_CTRL[st.role]) return { ok: false, error: 'forbidden' };
+  ensureGT_();
+  var judges = {}, votes = {}, safety = {};
+  rows_('GTScores').forEach(function (r) { (judges[+r.team_no] = judges[+r.team_no] || []).push(String(r.judge)); if (truthy_(r.safety)) (safety[+r.team_no] = safety[+r.team_no] || []).push(String(r.judge) + (r.note ? ': ' + r.note : '')); });
+  rows_('GTVotes').forEach(function (r) { votes[+r.team_no] = (votes[+r.team_no] || 0) + 1; });
+  var s = gtSettings_();
+  var res = { acts: gtOrder_().map(function (a) { return { team: +a.team_no, order: +a.order, half: +a.half, status: String(a.status), duration: +a.duration_s || 0, waived: truthy_(a.waived), judges: judges[+a.team_no] || [], votes: votes[+a.team_no] || 0, safety: safety[+a.team_no] || [], voteClosesAt: +a.vote_closes_at || null, note: String(a.note || '') }; }),
+    required: +s.gt_judges_required, overtime: +s.gt_overtime_sec, announced: truthy_(s.gt_announced), now: Date.now() };
+  if (st.role === 'admin' || truthy_(s.gt_announced)) res.results = gtResults_();
+  return res;
+};
+
+API.gtControl = function (p) {
+  var st = staff_(p);
+  if (!GT_CTRL[st.role]) return { ok: false, error: 'forbidden' };
+  var op = String(p.op), team = +p.team, s = gtSettings_();
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (op === 'announce') {
+      var set = sheet_('Settings'), v = set.getDataRange().getValues();
+      for (var i = 1; i < v.length; i++) if (v[i][0] === 'gt_announced') set.getRange(i + 1, 2).setValue(p.value ? 'TRUE' : 'FALSE');
+      delete _cache.Settings; CacheService.getScriptCache().remove('gtState'); bust_();
+      log_('gt', st.name, 'announce ' + !!p.value);
+      return { done: op };
+    }
+    var acts = gtOrder_(), act = acts.filter(function (a) { return +a.team_no === team; })[0];
+    if (!act) return { ok: false, error: 'bad_team' };
+    var now = Date.now();
+    if (op === 'start') {
+      if (acts.some(function (a) { return a.status === 'live' && +a.team_no !== team; })) return { ok: false, error: 'another_live' };
+      act.status = 'live'; act.started_at = now; act.ended_at = ''; act.duration_s = '';
+    } else if (op === 'end') {
+      if (act.status !== 'live') return { ok: false, error: 'not_live' };
+      act.status = 'ended'; act.ended_at = now; act.duration_s = Math.round((now - +act.started_at) / 1000);
+      act.vote_closes_at = now + (+s.gt_vote_minutes) * 60000;
+    } else if (op === 'closeVote') { act.vote_closes_at = now; }
+    else if (op === 'close') {
+      var n = rows_('GTScores').filter(function (r) { return +r.team_no === team; }).length;
+      if (n < +s.gt_judges_required && !p.reason) return { ok: false, error: 'judges_missing', have: n };
+      act.status = 'closed'; if (p.reason) act.note = String(p.reason).slice(0, 200);
+    } else if (op === 'reopen') { act.status = act.ended_at ? 'ended' : 'waiting'; }
+    else if (op === 'absent') { act.status = 'absent'; act.note = String(p.reason || 'غياب'); }
+    else if (op === 'waive') { act.waived = p.value ? 'TRUE' : 'FALSE'; }
+    else if (op === 'move') {
+      if (act.status !== 'waiting') return { ok: false, error: 'already_started' };
+      var idx = acts.indexOf(act), j = p.dir === 'up' ? idx - 1 : p.dir === 'down' ? idx + 1 : acts.length - 1;
+      if (j < 0 || j >= acts.length || j === idx) return { done: op };
+      var moved = acts.splice(idx, 1)[0]; acts.splice(j, 0, moved);
+      acts.forEach(function (a, k) { a.order = k + 1; });
+      var sh = sheet_('RunningOrder');
+      sh.getRange(2, 1, acts.length, 10).setValues(acts.map(function (a) { return [a.order, a.half, a.team_no, a.status, a.started_at, a.ended_at, a.duration_s, a.waived, a.vote_closes_at, a.note]; }));
+      delete _cache.RunningOrder; CacheService.getScriptCache().remove('gtState');
+      return { done: op };
+    } else return { ok: false, error: 'bad_op' };
+    gtWrite_(act);
+  } finally { lock.releaseLock(); }
+  log_('gt', st.name, op + ' ' + team);
+  bust_();
+  return { done: op };
+};
+
+API.gtVote = function (p) {
+  var team = +p.team, m = +p.message, c = +p.creativity;
+  if (!(m >= 1 && m <= 10 && c >= 1 && c <= 10)) return { ok: false, error: 'bad_points' };
+  var device = String(p.device || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+  if (device.length < 8) return { ok: false, error: 'bad_device' };
+  var act = gtOrder_().filter(function (a) { return +a.team_no === team; })[0];
+  if (!act || !(+act.vote_closes_at > Date.now())) return { ok: false, error: 'vote_closed' };
+  var mobile = '';
+  if (p.mobile && p.token) { try { var who = auth_(p); mobile = who.mobile; if (who.team && +who.team === team) return { ok: false, error: 'own_team' }; } catch (e) {} }
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var dup = rows_('GTVotes').some(function (r) { return +r.team_no === team && (String(r.device) === device || (mobile && normMobile_(r.mobile) === mobile)); });
+    if (dup) return { ok: false, error: 'already_voted' };
+    sheet_('GTVotes').appendRow([stamp_(), team, device, mobile ? '\'' + mobile : '', m, c, r1_((m * 4 + c * 3) / 70 * 100)]);
+  } finally { lock.releaseLock(); }
+  delete _cache.GTVotes;
+  return { voted: team };
+};

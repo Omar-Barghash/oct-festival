@@ -33,6 +33,7 @@
       <b class="ruqaa" style="font-size:30px;color:var(--gold)">جحيم تحت الماء</b>
       <small>وصّل الشخصيات الست للضفة التانية من غير ما المية تختل.</small>
     </div>
+    <div class="tile big gt" data-go="vote"><span class="tag" id="voteTag">OCT Got Talent</span><span class="ico">🎭</span><b class="ruqaa" style="font-size:28px;color:var(--gold)">صوّت لزمايلك</b><small>بعد كل فقرة على المسرح بيفتح التصويت 5 دقايق.</small></div>
     <div class="tile" data-go="board"><span class="ico">🏆</span><b>السكوربورد</b><small>أحسن فريق وأحسن أسوشيت</small></div>
     <div class="tile" data-go="how"><span class="ico">⭐</span><b>النقط بتيجي منين؟</b><small>الكوادر، الألعاب، المحطات</small></div>
   </div>
@@ -119,11 +120,27 @@
   </div>
 </section>
 
+<!-- ================= VOTE (OCT Got Talent audience) ================= -->
+<section class="view" id="v-vote">
+  <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
+  <div class="titlecard gtcard">
+    <div class="film">OCT GOT TALENT · تصويت الجمهور</div>
+    <div id="vStage"><h2>جاري التحميل…</h2></div>
+  </div>
+  <div class="card" id="vBox" style="display:none">
+    <div class="vq"><b>الرسالة</b><span>رسالة السلامة أو الاستدامة واضحة وهتفضل في دماغك؟</span><div class="nums" data-k="message"></div></div>
+    <div class="vq"><b>الإبداع</b><span>الفكرة جديدة؟ فيها مفاجأة أو كوميديا أو لمسة سينما؟</span><div class="nums" data-k="creativity"></div></div>
+    <div class="err" id="vErr"></div>
+    <button class="btn" id="vSend" disabled>🎬 ابعت تقييمي</button>
+  </div>
+  <div class="sub" style="text-align:center;margin-top:10px;font-size:12px">تقييم واحد لكل فقرة. ماحدش يقدر يشوف التقييمات قبل إعلان النتايج.</div>
+</section>
+
 <!-- ================= BOARD ================= -->
 <section class="view" id="v-board">
   <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
   <div class="tabs" id="bTabs">
-    <button data-t="teams" class="on">الفرق</button><button data-t="people">الأسوشيتس</button><button data-t="game">جحيم تحت الماء</button>
+    <button data-t="teams" class="on">الفرق</button><button data-t="people">الأسوشيتس</button><button data-t="game">جحيم تحت الماء</button><button data-t="gt">Got Talent</button>
   </div>
   <div class="card" style="padding:8px 10px">
     <div id="bBody"><div class="empty">جاري التحميل…</div></div>
@@ -146,11 +163,30 @@
       <div><b id="stName"></b><div class="sub" id="stRole"></div></div>
       <button class="btn o" id="stOut">خروج</button>
     </div>
+    <div id="gtJudge" style="display:none">
+      <div class="titlecard gtcard"><div class="film">على المسرح الآن · ON STAGE</div><div id="jStage"></div></div>
+      <div class="card" id="jForm" style="display:none">
+        <div id="jCrit"></div>
+        <label for="jNote">ملاحظة (تظهر للجنة بس)</label><input id="jNote" maxlength="200">
+        <label class="safe"><input type="checkbox" id="jSafe"> ⚠ ملاحظة سلامة (تصرف غير آمن اتعرض على إنه صح)</label>
+        <div style="text-align:center;margin-top:10px">الدرجة: <b id="jTotal" style="font-family:Oswald;font-size:30px;color:var(--gold)">—</b> / 100</div>
+        <div class="err" id="jErr"></div>
+        <button class="btn" id="jSend" disabled>✓ سلّم التقييم</button>
+      </div>
+      <div class="card"><h3 style="color:var(--gold);font-size:15px">الفقرات اللي قيّمتها</h3><ol class="lb" id="jMine"></ol><div class="sub" id="jOutbox"></div></div>
+    </div>
+    <div class="card" id="gtCtrl" style="display:none">
+      <h3 style="color:var(--gold)">لوحة رئيس اللجنة</h3>
+      <div class="sub">ابدأ الفقرة ← انهِ الفقرة (بيفتح تصويت الجمهور 5 دقايق) ← اقفل الفقرة لما الحكام يسلّموا.</div>
+      <ol class="lb ctrl" id="cList"></ol>
+      <div class="adminbtns"><button class="btn o" id="cAnnounce">📣 إعلان النتايج</button><button class="btn o" id="cRefresh">↻ تحديث</button></div>
+      <div class="sub" id="cOut"></div>
+    </div>
     <div class="card" id="stKindBox" style="display:none">
       <label for="stKind">بتسجّل إيه؟</label>
       <select id="stKind"></select>
     </div>
-    <div class="card">
+    <div class="card" id="stTeamBox">
       <label>اختار الفريق</label>
       <div class="teamgrid" id="stTeams"></div>
     </div>

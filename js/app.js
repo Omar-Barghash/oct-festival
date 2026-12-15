@@ -1,12 +1,14 @@
 // OCT Film Festival app — screens and flow.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
+  var voteTimer = null, judgeTimer = null, GT = null, VOTE = {}, JUDGE = {};
   var LS = 'octMe_v1', CFG = null, ME = null, PENDING = null, AFTER_REG = null, STAFF = null, boardTab = 'teams', boardTimer = null, curTeam = null;
   var ERR = {
     bad_mobile: 'رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 01.', bad_name: 'اكتب اسمك.', bad_team: 'اختار فريقك من القايمة.',
     not_registered: 'محتاج تسجّل الأول.', game_closed: 'اللعبة مقفولة دلوقتي.', run_expired: 'المحاولة دي خلص وقتها، ابدأ تاني.',
     too_fast: 'الحل ده أسرع من الطبيعي، ماتسجلش.', bad_pin: 'الرقم السري غلط.', staff_login_expired: 'ادخل بالرقم السري تاني.',
-    scoring_closed: 'التسجيل مقفول دلوقتي.', bad_points: 'السكور برّه الحدود المسموحة.', forbidden: 'مش مسموح لك تسجّل ده.', board_hidden: 'السكوربورد هيظهر قريب 🎬'
+    scoring_closed: 'التسجيل مقفول دلوقتي.', vote_closed: 'التصويت على الفقرة دي اتقفل.', already_voted: 'إنت صوّت للفقرة دي قبل كده ✓', own_team: 'ماينفعش تصوّت لفريقك 😉',
+    act_not_started: 'الفقرة لسه مابدأتش.', act_closed: 'الفقرة اتقفلت، اطلب من رئيس اللجنة يفتحها.', another_live: 'فيه فقرة تانية شغالة، انهيها الأول.', not_live: 'الفقرة مش شغالة.', judges_missing: 'لسه مش كل الحكام سلّموا.', already_started: 'الفقرة بدأت، ماينفعش تتحرك.', bad_device: 'افتح الصفحة من المتصفح العادي.', bad_points: 'السكور برّه الحدود المسموحة.', forbidden: 'مش مسموح لك تسجّل ده.', board_hidden: 'السكوربورد هيظهر قريب 🎬'
   };
   function err(e) { var c = e && (e.code || e.message); return ERR[c] || (/fetch|network|http_/i.test(String(c)) ? 'مفيش اتصال. اتأكد من النت وجرّب تاني.' : 'حصلت مشكلة: ' + c); }
   function toast(t) { var x = $('toast'); x.textContent = t; x.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { x.classList.remove('on'); }, 2600); }
@@ -22,7 +24,7 @@
     if (!$('v-' + v)) v = 'home';
     if (v === 'huw' && !ME) { AFTER_REG = 'huw'; v = 'register'; }
     document.querySelectorAll('.view').forEach(function (s) { s.classList.toggle('on', s.id === 'v-' + v); });
-    clearInterval(boardTimer);
+    clearInterval(boardTimer); clearInterval(voteTimer); clearInterval(judgeTimer);
     window.scrollTo(0, 0);
     if (v === 'home') renderHome();
     if (v === 'register') renderRegister();
@@ -30,6 +32,7 @@
     if (v === 'board') { renderBoard(); boardTimer = setInterval(renderBoard, 30000); }
     if (v === 'how') renderHow();
     if (v === 'staff') renderStaff();
+    if (v === 'vote') renderVote();
   }
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-go]'); if (!t) return;
@@ -190,6 +193,15 @@
           var me = a.tail === myTail && a.name === myName;
           return '<li class="' + (me ? 'me ' : '') + (i === 0 ? 'top1' : '') + '"><span class="n">' + (['🥇', '🥈', '🥉'][i] || a.rank) + '</span><span class="who"><b>' + esc(a.name) + '</b><small>' + (a.team ? 'فريق ' + a.team + ' · ' + esc(a.studio) : '') + ' · كوادر ' + a.qr + ' · ألعاب ' + a.games + '</small></span><span class="sc">' + a.pts + '</span></li>';
         }).join('') + '</ol>';
+      } else if (boardTab === 'gt') {
+        return API.call('gtState').then(function (g) {
+          if (!g.announced || !g.results) { $('bBody').innerHTML = '<div class="empty">نتايج OCT Got Talent هتظهر هنا بعد «إعلان النتايج» على المسرح 🎭</div>'; return; }
+          var c = g.results.choice;
+          $('bBody').innerHTML = (c ? '<div class="ticket" style="margin:6px 0 10px"><div class="k">🎟️ اختيار الجمهور · Audience Choice</div><h3>فريق ' + c.team + ' · ' + esc(c.studio) + '</h3><div class="sub">«' + esc(c.film) + '» · ' + c.audience + ' من 100 · ' + c.votes + ' تقييم</div></div>' : '') +
+            '<div class="keyrow"><span style="--c:#ffd24a">أحسن أداء = 50% لجنة التحكيم + 50% الجمهور</span></div><ol class="lb">' + g.results.best.map(function (t, i) {
+              return '<li class="' + (i === 0 ? 'top1' : '') + '"><span class="n">' + (['🥇', '🥈', '🥉'][i] || i + 1) + '</span><span class="who"><b>فريق ' + t.team + ' · ' + esc(t.studio) + '</b><small>«' + esc(t.film) + '» · اللجنة ' + t.panel + (t.audience != null ? ' · الجمهور ' + t.audience : '') + (t.overtime ? ' · خصم وقت' : '') + '</small></span><span class="sc">' + t.best + '</span></li>';
+            }).join('') + '</ol>';
+        });
       } else h = '<ol class="lb">' + gameList(b.game) + '</ol>';
       $('bBody').innerHTML = h;
       $('bAt').textContent = 'آخر تحديث ' + new Date(b.at || Date.now()).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + ' · بيتحدّث كل 30 ثانية' + (API.demo ? ' · وضع تجربة' : '');
@@ -201,7 +213,7 @@
   });
 
   // ---------------- staff ----------------
-  var ROLE = { admin: 'أدمن', station: 'محطة', poster: 'لجنة البوسترات', gt: 'OCT Got Talent' };
+  var ROLE = { admin: 'أدمن', station: 'محطة', poster: 'لجنة البوسترات', gt: 'مسؤول OCT Got Talent', judge: 'حكم OCT Got Talent', gthead: 'رئيس لجنة التحكيم' };
   var POSTER_CRIT = [['الرسالة (HSE / الاستدامة)', 40], ['الفكرة والإبداع', 30], ['جودة التصميم', 20], ['روح المهرجان', 10]];
   function renderStaff() {
     try { STAFF = JSON.parse(sessionStorage.getItem('octStaff') || 'null'); } catch (e) { STAFF = null; }
@@ -214,7 +226,7 @@
       STAFF = { token: r.staffToken, staff: r.staff, existing: r.existing }; sessionStorage.setItem('octStaff', JSON.stringify(STAFF)); $('pin').value = ''; renderStaff();
     }).catch(function (e) { $('pinErr').textContent = err(e); }).then(function () { $('pinBtn').disabled = false; });
   };
-  $('stOut').onclick = function () { sessionStorage.removeItem('octStaff'); STAFF = null; curTeam = null; renderStaff(); };
+  $('stOut').onclick = function () { clearInterval(judgeTimer); sessionStorage.removeItem('octStaff'); STAFF = null; curTeam = null; renderStaff(); };
   function kinds() {
     var st = STAFF.staff;
     if (st.role !== 'admin') return [[st.role, st.role === 'station' ? st.scope : st.role]];
@@ -227,7 +239,13 @@
       var st = STAFF.staff, ks = kinds();
       var stationName = st.role === 'station' ? (CFG.stations.filter(function (s) { return s.id === st.scope; })[0] || {}).name : '';
       $('stName').textContent = st.name; $('stRole').textContent = ROLE[st.role] + (stationName ? ' · «' + stationName + '»' : '');
+      var isJudge = st.role === 'judge' || st.role === 'gthead', isCtrl = st.role === 'gthead' || st.role === 'gt' || st.role === 'admin';
       $('stKindBox').style.display = st.role === 'admin' ? '' : 'none'; $('stAdmin').style.display = st.role === 'admin' ? '' : 'none';
+      $('stTeamBox').style.display = isJudge ? 'none' : ''; if (isJudge) $('stForm').style.display = 'none';
+      $('gtJudge').style.display = isJudge ? '' : 'none'; $('gtCtrl').style.display = isCtrl ? '' : 'none';
+      clearInterval(judgeTimer);
+      if (isJudge || isCtrl) { gtRefreshStaff(); judgeTimer = setInterval(gtRefreshStaff, 5000); }
+      if (isJudge) return;
       if (st.role === 'admin' && !$('stKind').options.length) $('stKind').innerHTML = ks.map(function (k) { return '<option value="' + k[0] + '|' + k[1] + '">' + esc(k[2]) + '</option>'; }).join('');
       drawTeams();
     }).catch(function (e) { toast(err(e)); });
@@ -293,6 +311,147 @@
       if (b.dataset.admin === 'syncTeams') CFG = null;
     }).catch(function (e2) { $('adminOut').textContent = err(e2); });
   });
+
+
+  // ---------------- OCT Got Talent: audience vote ----------------
+  function device() {
+    var d; try { d = localStorage.getItem('octDev'); } catch (e) {}
+    if (!d) { d = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); try { localStorage.setItem('octDev', d); } catch (e) {} }
+    return d;
+  }
+  function votedKey(team) { return 'octVoted_' + team; }
+  function hasVoted(team) { try { return !!localStorage.getItem(votedKey(team)); } catch (e) { return false; } }
+  function mmss(ms) { ms = Math.max(0, ms); var s = Math.ceil(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+  function nums(el, k, store) {
+    el.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<button type="button" data-n="' + n + '"' + (store[k] === n ? ' class="on"' : '') + '>' + n + '</button>'; }).join('');
+    el.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; store[k] = +b.dataset.n; el.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); el.dispatchEvent(new Event('pick', { bubbles: true })); };
+  }
+  function renderVote() {
+    var skew = 0, tick = null;
+    function paint(g) {
+      skew = g.now - Date.now(); GT = g;
+      var v = g.vote, st = g.onStage;
+      if (v && !hasVoted(v.team)) {
+        if (VOTE.team !== v.team) { VOTE = { team: v.team }; nums(document.querySelector('#vBox [data-k=message]'), 'message', VOTE); nums(document.querySelector('#vBox [data-k=creativity]'), 'creativity', VOTE); $('vErr').textContent = ''; }
+        $('vStage').innerHTML = '<h2>' + esc(v.film || v.studio) + '</h2><div class="film2">فريق ' + v.team + ' · ' + esc(v.studio) + '</div><div class="clock" id="vClock"></div><div class="sub">التصويت بيقفل بعد</div>';
+        $('vBox').style.display = ''; checkSend();
+        clearInterval(tick); tick = setInterval(function () { var left = v.voteClosesAt - (Date.now() + skew); var c = $('vClock'); if (c) c.textContent = mmss(left); if (left <= 0) { clearInterval(tick); load(); } }, 250);
+      } else {
+        clearInterval(tick); $('vBox').style.display = 'none';
+        var msg = v && hasVoted(v.team) ? '✓ صوتك وصل لفريق ' + v.team + '. استنى الفقرة الجاية!' : 'التصويت بيفتح أول ما الفقرة تخلص.';
+        $('vStage').innerHTML = (st ? '<div class="sub">على المسرح دلوقتي</div><h2>' + esc(st.film || st.studio) + '</h2><div class="film2">فريق ' + st.team + ' · ' + esc(st.studio) + '</div>' : g.next ? '<div class="sub">الفقرة الجاية</div><h2>' + esc(g.next.film || g.next.studio) + '</h2><div class="film2">فريق ' + g.next.team + ' · ' + esc(g.next.studio) + '</div>' : '<h2>OCT Got Talent</h2>') + '<p class="sub" style="margin-top:8px">' + msg + '</p>';
+      }
+    }
+    function load() { API.call('gtState').then(paint).catch(function (e) { $('vStage').innerHTML = '<h2>OCT Got Talent</h2><p class="sub">' + esc(err(e)) + '</p>'; }); }
+    load(); voteTimer = setInterval(function () { if ($('vBox').style.display === 'none') load(); }, 12000);
+  }
+  function checkSend() { $('vSend').disabled = !(VOTE.message && VOTE.creativity); }
+  document.getElementById('vBox').addEventListener('pick', checkSend);
+  $('vSend').onclick = function () {
+    var t = VOTE.team; $('vSend').disabled = true; $('vErr').textContent = '';
+    var p = { team: t, message: VOTE.message, creativity: VOTE.creativity, device: device() };
+    if (ME) { p.mobile = ME.mobile; p.token = ME.token; }
+    API.call('gtVote', p).then(function () { try { localStorage.setItem(votedKey(t), '1'); } catch (e) {} toast('✓ صوتك وصل! شكراً 🎬'); VOTE = {}; renderVoteRefresh(); })
+      .catch(function (e) { var c = e.code || e.message; if (c === 'already_voted' || c === 'own_team') { try { localStorage.setItem(votedKey(t), '1'); } catch (x) {} } $('vErr').textContent = err(e); $('vSend').disabled = false; if (c === 'vote_closed' || c === 'already_voted' || c === 'own_team') setTimeout(renderVoteRefresh, 1500); });
+  };
+  function renderVoteRefresh() { clearInterval(voteTimer); renderVote(); }
+
+  // ---------------- OCT Got Talent: judges + head of panel ----------------
+  var CRIT = [['message', 'الرسالة', 40, 'رسالة السلامة / الاستدامة واضحة وصحيحة حسب معايير Mars؟', '1–3 مش واضحة · 4–6 عامة · 7–8 واضحة وصحيحة · 9–10 مؤثرة'],
+    ['creativity', 'الإبداع', 30, 'الفكرة جديدة؟ فيها مفاجأة أو كوميديا أو لمسة سينما؟', '1–3 مكررة · 4–6 فيها لمسة · 7–8 حلوة ومتنفذة · 9–10 مختلفة تمامًا'],
+    ['participation', 'مشاركة الفريق', 20, 'كام واحد من الفريق شارك فعلًا؟', '1–3 أقل من 5 · 4–6 من 5 لـ 9 · 7–8 من 10 لـ 13 · 9–10 الفريق كله'],
+    ['stage', 'الأداء على المسرح', 10, 'الصوت والتوقيت والحركة والأزياء والتفاعل', '1–3 متلخبط · 4–6 مقبول · 7–8 مضبوط · 9–10 احترافي']];
+  var OUTBOX = 'octJudgeOutbox';
+  function outbox() { try { return JSON.parse(localStorage.getItem(OUTBOX) || '[]'); } catch (e) { return []; } }
+  function setOutbox(a) { try { localStorage.setItem(OUTBOX, JSON.stringify(a)); } catch (e) {} }
+  function flushOutbox() {
+    var q = outbox(); if (!q.length || !STAFF) return Promise.resolve();
+    var item = q[0];
+    return API.call('gtScore', Object.assign({ staffToken: STAFF.token }, item)).then(function (r) { setOutbox(outbox().slice(1)); JUDGE.mine = r.mine; return flushOutbox(); })
+      .catch(function (e) { var c = e.code || e.message; if (!/fetch|network|http_/i.test(String(c))) { setOutbox(outbox().slice(1)); toast(err(e)); } });
+  }
+  function gtRefreshStaff() {
+    var st = STAFF && STAFF.staff; if (!st) return;
+    var isJudge = st.role === 'judge' || st.role === 'gthead', isCtrl = st.role === 'gthead' || st.role === 'gt' || st.role === 'admin';
+    flushOutbox().then(function () {
+      var jobs = [API.call('gtState')];
+      if (isJudge) jobs.push(API.call('gtMine', { staffToken: STAFF.token })); else jobs.push(null);
+      if (isCtrl) jobs.push(API.call('gtPanel', { staffToken: STAFF.token })); else jobs.push(null);
+      return Promise.all(jobs);
+    }).then(function (r) {
+      GT = r[0]; if (r[1]) JUDGE.mine = r[1].mine;
+      if (isJudge) drawJudge();
+      if (isCtrl && r[2]) drawCtrl(r[2]);
+      var q = outbox().length; $('jOutbox').textContent = q ? '⏳ ' + q + ' تقييم مستني النت، هيتبعت لوحده.' : '';
+    }).catch(function (e) { var c = e.code || e.message; if (c === 'staff_login_expired') { sessionStorage.removeItem('octStaff'); renderStaff(); } else $('jOutbox').textContent = '⚠ ' + err(e); });
+  }
+  function judgeTarget() {
+    if (!GT) return null;
+    var open = GT.acts.filter(function (a) { return a.status === 'live' || a.status === 'ended'; });
+    if (JUDGE.pick) { var p = open.filter(function (a) { return a.team === JUDGE.pick; })[0]; if (p) return p; }
+    return GT.onStage && (GT.onStage.status === 'live' || GT.onStage.status === 'ended') ? GT.onStage : null;
+  }
+  function drawJudge() {
+    var a = judgeTarget(), mine = JUDGE.mine || [];
+    if (!a) { $('jStage').innerHTML = '<h2>استنى الفقرة الجاية</h2>' + (GT && GT.next ? '<div class="film2">الجاية: فريق ' + GT.next.team + ' · ' + esc(GT.next.studio) + '</div>' : ''); $('jForm').style.display = 'none'; JUDGE.team = null; }
+    else {
+      $('jStage').innerHTML = '<h2>' + esc(a.film || a.studio) + '</h2><div class="film2">فريق ' + a.team + ' · ' + esc(a.studio) + ' <span class="chip ' + a.status + '">' + (a.status === 'live' ? 'على المسرح' : 'خلصت') + '</span></div>';
+      if (JUDGE.team !== a.team) {
+        JUDGE.team = a.team; var ex = mine.filter(function (m) { return m.team === a.team; })[0] || {};
+        JUDGE.v = { message: ex.message, creativity: ex.creativity, participation: ex.participation, stage: ex.stage };
+        $('jCrit').innerHTML = CRIT.map(function (c) { return '<div class="crow"><b>' + c[1] + ' <span class="pill">' + c[2] + '%</span></b><small>' + c[3] + '</small><small>' + c[4] + '</small><div class="nums" data-k="' + c[0] + '"></div></div>'; }).join('');
+        CRIT.forEach(function (c) { nums($('jCrit').querySelector('[data-k=' + c[0] + ']'), c[0], JUDGE.v); });
+        $('jNote').value = ex.note || ''; $('jSafe').checked = !!ex.safety; $('jErr').textContent = ''; jTotal();
+        $('jSend').textContent = ex.total ? '✓ عدّل التقييم' : '✓ سلّم التقييم';
+      }
+      $('jForm').style.display = '';
+    }
+    $('jMine').innerHTML = mine.length ? mine.map(function (m) { var t = (CFG && CFG.teams.filter(function (x) { return x.no === m.team; })[0]) || {}; var act = GT && GT.acts.filter(function (x) { return x.team === m.team; })[0]; var canEdit = act && (act.status === 'live' || act.status === 'ended');
+      return '<li><span class="n">' + m.team + '</span><span class="who"><b>' + esc(t.studio || '') + '</b><small>' + (m.safety ? '⚠ ' : '') + (canEdit ? 'تقدر تعدّل لحد ما الفقرة تتقفل' : 'اتقفلت') + '</small></span><span class="sc">' + m.total + '</span>' + (canEdit ? '<button class="btn o" data-edit="' + m.team + '" style="padding:4px 10px;font-size:12px">عدّل</button>' : '') + '</li>'; }).join('') : '<div class="empty">لسه ماقيّمتش فقرات.</div>';
+  }
+  $('jMine').addEventListener('click', function (e) { var b = e.target.closest('[data-edit]'); if (!b) return; JUDGE.pick = +b.dataset.edit; JUDGE.team = null; drawJudge(); $('jForm').scrollIntoView({ behavior: 'smooth' }); });
+  function jTotal() { var v = JUDGE.v || {}, ok = CRIT.every(function (c) { return v[c[0]]; }); $('jTotal').textContent = ok ? v.message * 4 + v.creativity * 3 + v.participation * 2 + v.stage : '—'; $('jSend').disabled = !ok; }
+  $('jCrit').addEventListener('pick', jTotal);
+  $('jSend').onclick = function () {
+    var item = Object.assign({ team: JUDGE.team, note: $('jNote').value.trim(), safety: $('jSafe').checked }, JUDGE.v);
+    $('jSend').disabled = true;
+    API.call('gtScore', Object.assign({ staffToken: STAFF.token }, item)).then(function (r) { JUDGE.mine = r.mine; JUDGE.pick = null; toast('✓ اتسجّل ' + r.total + ' لفريق ' + item.team); JUDGE.team = null; drawJudge(); })
+      .catch(function (e) { var c = e.code || e.message; if (/fetch|network|http_/i.test(String(c))) { var q = outbox().filter(function (x) { return x.team !== item.team; }); q.push(item); setOutbox(q); toast('⏳ مفيش نت، التقييم محفوظ وهيتبعت لوحده'); gtRefreshStaff(); } else $('jErr').textContent = err(e); })
+      .then(function () { $('jSend').disabled = false; });
+  };
+  var ST_AR = { waiting: 'مستنية', live: 'على المسرح', ended: 'خلصت', closed: 'اتقفلت', absent: 'غايب' };
+  function drawCtrl(p) {
+    var names = {}; (CFG ? CFG.teams : []).forEach(function (t) { names[t.no] = t.studio; });
+    var now = Date.now() + ((p.now || Date.now()) - Date.now());
+    var half = 0;
+    $('cList').innerHTML = p.acts.map(function (a, i) {
+      var h = a.half !== half ? '<li style="justify-content:center;color:var(--gold);font-weight:800">النص ' + (half = a.half) + '</li>' : '';
+      var b = [];
+      if (a.status === 'waiting') b.push('<button class="go" data-op="start">▶ ابدأ الفقرة</button>', '<button data-op="move" data-dir="up">▲</button>', '<button data-op="move" data-dir="down">▼</button>', '<button data-op="move" data-dir="last">أجّل للآخر</button>', '<button data-op="absent">غياب</button>');
+      if (a.status === 'live') b.push('<button class="go" data-op="end">■ انهِ الفقرة (يفتح التصويت)</button>');
+      if (a.status === 'ended') { if (a.voteClosesAt && a.voteClosesAt > now) b.push('<button data-op="closeVote">اقفل التصويت بدري</button>'); b.push('<button class="ok" data-op="close">✓ اقفل الفقرة</button>'); }
+      if (a.status === 'closed' || a.status === 'absent') b.push('<button data-op="reopen">افتحها تاني</button>');
+      if (a.duration > p.overtime) b.push('<button data-op="waive" data-v="' + (a.waived ? '' : '1') + '">' + (a.waived ? 'رجّع خصم الوقت' : 'إلغاء خصم الوقت') + '</button>');
+      var info = 'حكام ' + a.judges.length + '/' + p.required + ' · أصوات ' + a.votes + (a.duration ? ' · ' + mmss(a.duration * 1000) + (a.duration > p.overtime && !a.waived ? ' (−5)' : '') : '') + (a.voteClosesAt && a.voteClosesAt > now ? ' · التصويت مفتوح' : '');
+      return h + '<li data-team="' + a.team + '"><span class="n">' + a.team + '</span><span class="who"><b>' + esc(names[a.team] || '') + '<span class="chip ' + a.status + '">' + ST_AR[a.status] + '</span></b><small>' + info + (a.safety.length ? '<br>⚠ ' + esc(a.safety.join(' · ')) : '') + (a.note ? '<br>' + esc(a.note) : '') + '</small></span><div class="acts">' + b.join('') + '</div></li>';
+    }).join('');
+    $('cAnnounce').textContent = p.announced ? '🙈 إخفاء النتايج' : '📣 إعلان النتايج'; $('cAnnounce').dataset.v = p.announced ? '' : '1';
+  }
+  $('cList').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-op]'); if (!b) return;
+    var team = +b.closest('li').dataset.team, op = b.dataset.op, extra = {};
+    if (op === 'move') extra.dir = b.dataset.dir;
+    if (op === 'waive') extra.value = !!b.dataset.v;
+    if (op === 'absent') extra.reason = 'غياب';
+    b.disabled = true; $('cOut').textContent = '…';
+    var send = function (x) { return API.call('gtControl', Object.assign({ staffToken: STAFF.token, op: op, team: team }, extra, x || {})); };
+    send().catch(function (e2) {
+      if ((e2.code || e2.message) === 'judges_missing') { $('cOut').innerHTML = 'لسه مش كل الحكام سلّموا. <button class="btn o" id="forceClose" style="padding:4px 10px;font-size:12px">اقفلها بالموجود</button>'; $('forceClose').onclick = function () { send({ reason: 'اتقفلت بأقل من 3 حكام (رئيس اللجنة)' }).then(function () { $('cOut').textContent = '✓'; gtRefreshStaff(); }).catch(function (x) { $('cOut').textContent = err(x); }); }; throw null; }
+      throw e2;
+    }).then(function () { $('cOut').textContent = '✓ تم'; gtRefreshStaff(); }).catch(function (e3) { if (e3) $('cOut').textContent = err(e3); b.disabled = false; });
+  });
+  $('cAnnounce').onclick = function () { var v = !!this.dataset.v; API.call('gtControl', { staffToken: STAFF.token, op: 'announce', value: v }).then(function () { toast(v ? '📣 النتايج ظهرت في السكوربورد' : 'النتايج اتخفت'); gtRefreshStaff(); }).catch(function (e) { $('cOut').textContent = err(e); }); };
+  $('cRefresh').onclick = gtRefreshStaff;
 
   // ---------------- start ----------------
   if (API.demo) { var d = document.createElement('div'); d.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:60;background:#e63946;color:#fff;font-size:11px;font-weight:800;padding:2px 10px;border-radius:20px'; d.textContent = 'وضع تجربة · DEMO'; document.body.appendChild(d); }
