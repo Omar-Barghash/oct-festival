@@ -37,6 +37,12 @@ var API = (function () {
     }
     function save(d) { try { localStorage.setItem(K, JSON.stringify(d)); } catch (e) {} }
     var S = { finish: 20, perfect: 5, fastSec: 120, fast: 5, goodSec: 240, good: 3, minSec: 20 };
+    var ZS = { open: true, timeSec: 180, finish: 20, clean: 5, fastSec: 90, fast: 5, goodSec: 130, good: 3, minSec: 25 };
+    function zbTop(d) {
+      return Object.keys(d.ledger).map(function (k) { return d.ledger[k]; }).filter(function (r) { return r.source === 'game:zb'; })
+        .map(function (r) { return { name: r.name, team: r.team, studio: 'ستوديو ' + r.team, ms: r.ms, pts: r.points, mistakes: r.mistakes, attempts: r.attempts, tail: r.mobile.slice(-3) }; })
+        .sort(function (a, b) { return b.pts - a.pts || (a.attempts || 99) - (b.attempts || 99) || a.ms - b.ms; }).slice(0, 10);
+    }
     var W = { stations: 40, gt: 30, posters: 10, associates: 20 };
     var STATIONS = [['kenz', 'فيلم الكنز'], ['rahina', 'الرهينة'], ['lemby', 'اللمبي 8 كيلووات'], ['dawarly', 'دورلي شكراً'], ['ww3', 'الحرب العالمية التالتة'], ['haram', 'الهرم الرابع'], ['nazer', 'الناظر']];
     var TEAMS = []; for (var i = 1; i <= 18; i++) TEAMS.push({ no: i, studio: 'ستوديو ' + i, film: '' });
@@ -81,14 +87,15 @@ var API = (function () {
         .sort(function (a, b) { return b.pts - a.pts || (a.attempts || 99) - (b.attempts || 99) || a.ms - b.ms; }).slice(0, 10);
     }
     function me(d, m) {
-      var a = d.assoc[m], b = board(d), mine = b.associates.filter(function (x) { return x.mobile === m; })[0], best = d.ledger['game:huw:' + m];
+      var a = d.assoc[m], b = board(d), mine = b.associates.filter(function (x) { return x.mobile === m; })[0], best = d.ledger['game:huw:' + m], zb = d.ledger['game:zb:' + m];
       var tr = b.teams.filter(function (t) { return t.no === a.team; })[0];
       return { name: a.name, team: a.team, studio: a.team ? 'ستوديو ' + a.team : '', tail: m.slice(-3), points: mine ? mine.pts : 0, qr: mine ? mine.qr : 0, games: mine ? mine.games : 0,
-        rank: mine ? mine.rank : null, of: b.associates.length, teamRank: tr ? b.teams.indexOf(tr) + 1 : null, huwBestMs: best ? best.ms : null, huwBestPts: best ? best.points : null, huwAttempts: best ? best.attempts : null };
+        rank: mine ? mine.rank : null, of: b.associates.length, teamRank: tr ? b.teams.indexOf(tr) + 1 : null, huwBestMs: best ? best.ms : null, huwBestPts: best ? best.points : null, huwAttempts: best ? best.attempts : null,
+        zbBestMs: zb ? zb.ms : null, zbBestPts: zb ? zb.points : null, zbMistakes: zb ? zb.mistakes : null, zbAttempts: zb ? zb.attempts : null };
     }
     function scoresFor(d, st) {
       return Object.keys(d.ledger).map(function (k) { var r = d.ledger[k]; return { key: k, source: r.source, team: r.team, points: r.points, by: r.by, note: r.note || '' }; })
-        .filter(function (r) { return st.role === 'station' ? r.source === 'station:' + st.scope : st.role === 'poster' ? (r.source === 'poster' && r.by === st.name) : st.role === 'gt' ? r.source === 'gt' : r.source !== 'qr' && r.source !== 'game:huw'; });
+        .filter(function (r) { return st.role === 'station' ? r.source === 'station:' + st.scope : st.role === 'poster' ? (r.source === 'poster' && r.by === st.name) : st.role === 'gt' ? r.source === 'gt' : r.source !== 'qr' && r.source.indexOf('game:') !== 0; });
     }
 
     // ---- OCT Got Talent (demo) ----
@@ -153,7 +160,7 @@ var API = (function () {
     }
     function handle(p) {
       var d = db(), a = p.action, res;
-      if (a === 'config') res = { version: 'demo', demo: true, teams: TEAMS, stations: STATIONS.map(function (s) { return { id: s[0], name: s[1], max: 100 }; }), huw: { open: true, finish: S.finish, perfect: S.perfect, fastSec: S.fastSec, fast: S.fast, goodSec: S.goodSec, good: S.good }, boardPublic: true };
+      if (a === 'config') res = { version: 'demo', demo: true, teams: TEAMS, stations: STATIONS.map(function (s) { return { id: s[0], name: s[1], max: 100 }; }), huw: { open: true, finish: S.finish, perfect: S.perfect, fastSec: S.fastSec, fast: S.fast, goodSec: S.goodSec, good: S.good }, zb: ZS, boardPublic: true };
       else if (a === 'register') {
         var m = norm(p.mobile); if (!m) fail('bad_mobile'); var n = String(p.name || '').trim(); if (!n) fail('bad_name');
         var tok = 't' + Math.random().toString(36).slice(2); var keep = d.assoc[m] ? d.assoc[m].team : +p.team || 0;
@@ -170,7 +177,18 @@ var API = (function () {
         d.ledger[key] = { category: 'associate', source: 'game:huw', team: d.assoc[m3].team, mobile: m3, name: d.assoc[m3].name, points: pts, ms: ms, trips: chk.trips, attempts: (d.att || {})[m3] || 1 };
         save(d); res = { ms: ms, trips: chk.trips, points: pts, attempts: d.ledger[key].attempts, best: true, bestMs: ms, done: true, top: gameTop(d), me: me(d, m3) };
       } else if (a === 'gameBoard') res = { top: gameTop(d) };
-      else if (a === 'board') { var b = board(d); res = { teams: b.teams, associates: b.associates.slice(0, 20), game: gameTop(d), weights: W, at: Date.now() }; }
+      else if (a === 'zbStart') { var z1 = auth(d, p); if (d.ledger['game:zb:' + z1]) fail('zb_done'); d.zatt = d.zatt || {}; d.zatt[z1] = (d.zatt[z1] || 0) + 1; var zid = 'z' + Date.now(); d.runs[zid] = { m: z1, t0: Date.now() }; save(d); res = { runId: zid, attempt: d.zatt[z1], timeSec: ZS.timeSec }; }
+      else if (a === 'zbFinish') {
+        var z2 = auth(d, p), zr = d.runs[p.runId]; if (!zr || zr.m !== z2) fail('run_expired'); delete d.runs[p.runId];
+        var zms = Date.now() - zr.t0, zc = ZBRULES.replay(p.log, zms);
+        if (zc.ok && zms < ZS.minSec * 1000) zc = { ok: false, error: 'too_fast' };
+        if (!zc.ok) { save(d); fail(zc.error); }
+        var zk = 'game:zb:' + z2; if (d.ledger[zk]) { save(d); fail('zb_done'); }
+        var zp = ZBRULES.points(zms, zc.mistakes, ZS);
+        d.ledger[zk] = { category: 'associate', source: 'game:zb', team: d.assoc[z2].team, mobile: z2, name: d.assoc[z2].name, points: zp, ms: zms, mistakes: zc.mistakes, attempts: (d.zatt || {})[z2] || 1 };
+        save(d); res = { ms: zms, mistakes: zc.mistakes, points: zp, attempts: d.ledger[zk].attempts, done: true, top: zbTop(d), me: me(d, z2) };
+      } else if (a === 'zbBoard') res = { top: zbTop(d) };
+      else if (a === 'board') { var b = board(d); res = { teams: b.teams, associates: b.associates.slice(0, 20), game: gameTop(d), zb: zbTop(d), weights: W, at: Date.now() }; }
       else if (a === 'staffLogin') { var st = PINS[String(p.pin)]; if (!st) fail('bad_pin'); var t = 's' + Date.now(); d.staff[t] = st; save(d); res = { staffToken: t, staff: st, existing: scoresFor(d, st) }; }
       else if (a === 'score') {
         var s2 = d.staff[p.staffToken]; if (!s2) fail('staff_login_expired'); var kind = p.kind || s2.role, team = +p.team, pts2 = +p.points, key2, src;

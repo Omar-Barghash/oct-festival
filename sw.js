@@ -1,6 +1,6 @@
 // Network first, cache as fallback, so new releases show up immediately.
-var CACHE = 'oct-festival-v1.3.0';
-var SHELL = ['./', 'index.html', 'css/fonts.css?v=1.3.0', 'css/app.css?v=1.3.0', 'js/config.js?v=1.3.0', 'js/huw-rules.js?v=1.3.0', 'js/api.js?v=1.3.0', 'js/huw.js?v=1.3.0', 'js/app.js?v=1.3.0',
+var CACHE = 'oct-festival-v1.5.0';
+var SHELL = ['./', 'index.html', 'css/fonts.css?v=1.5.0', 'css/app.css?v=1.5.0', 'js/config.js?v=1.5.0', 'js/huw-rules.js?v=1.5.0', 'js/api.js?v=1.5.0', 'js/huw.js?v=1.5.0', 'js/zb-rules.js?v=1.5.0', 'js/zb.js?v=1.5.0', 'js/app.js?v=1.5.0',
   'assets/lockup-horizontal.png', 'assets/huw-river.jpg', 'assets/huw-bank-left.jpg', 'assets/huw-bank-right.jpg', 'assets/mars-evexia.png', 'assets/icon-192.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });

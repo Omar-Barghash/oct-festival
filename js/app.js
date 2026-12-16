@@ -5,7 +5,7 @@
   var LS = 'octMe_v1', CFG = null, ME = null, PENDING = null, AFTER_REG = null, STAFF = null, boardTab = 'teams', boardTimer = null, curTeam = null;
   var ERR = {
     bad_mobile: 'رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 01.', bad_name: 'اكتب اسمك.', bad_team: 'اختار فريقك من القايمة.',
-    not_registered: 'محتاج تسجّل الأول.', game_closed: 'اللعبة مقفولة دلوقتي.', huw_done: 'إنت حليتها خلاص ونقطك اتحسبت — كل واحد ليه حل صح واحد بس.', run_expired: 'المحاولة دي خلص وقتها، ابدأ تاني.',
+    not_registered: 'محتاج تسجّل الأول.', game_closed: 'اللعبة مقفولة دلوقتي.', huw_done: 'إنت حليتها خلاص ونقطك اتحسبت — كل واحد ليه حل صح واحد بس.', zb_done: 'إنت خلّصتها خلاص ونقطك اتحسبت — كل واحد ليه مرة واحدة محسوبة.', time_up: 'الوقت كان خلص، ماتسجلش.', run_expired: 'المحاولة دي خلص وقتها، ابدأ تاني.',
     too_fast: 'الحل ده أسرع من الطبيعي، ماتسجلش.', bad_pin: 'الرقم السري غلط.', staff_login_expired: 'ادخل بالرقم السري تاني.',
     scoring_closed: 'التسجيل مقفول دلوقتي.', vote_closed: 'التصويت على الفقرة دي اتقفل.', already_voted: 'إنت صوّت للفقرة دي قبل كده ✓', own_team: 'ماينفعش تصوّت لفريقك 😉',
     act_not_started: 'الفقرة لسه مابدأتش.', act_closed: 'الفقرة اتقفلت، اطلب من رئيس اللجنة يفتحها.', another_live: 'فيه فقرة تانية شغالة، انهيها الأول.', not_live: 'الفقرة مش شغالة.', judges_missing: 'لسه مش كل الحكام سلّموا.', already_started: 'الفقرة بدأت، ماينفعش تتحرك.', bad_device: 'افتح الصفحة من المتصفح العادي.', bad_points: 'السكور برّه الحدود المسموحة.', forbidden: 'مش مسموح لك تسجّل ده.', board_hidden: 'السكوربورد هيظهر قريب 🎬'
@@ -29,12 +29,16 @@
     if ((v === 'board' || v === 'how') && !isAdmin()) v = 'home';
     markAdmin(); ['win', 'lose'].forEach(function (i) { $(i).classList.remove('on'); });
     if (v === 'huw' && !ME) { AFTER_REG = 'huw'; v = 'register'; }
+    if (v === 'zb' && !ME) { AFTER_REG = 'zb'; v = 'register'; }
+    ['zbWin', 'zbLose'].forEach(function (i) { $(i).classList.remove('on'); });
+    if (v !== 'zb' && window.ZBG) ZBG.stop();
     document.querySelectorAll('.view').forEach(function (s) { s.classList.toggle('on', s.id === 'v-' + v); });
     clearInterval(boardTimer); clearInterval(voteTimer); clearInterval(judgeTimer);
     window.scrollTo(0, 0);
     if (v === 'home') renderHome();
     if (v === 'register') renderRegister();
     if (v === 'huw') renderHuwIntro();
+    if (v === 'zb') renderZbIntro();
     if (v === 'board') { renderBoard(); boardTimer = setInterval(renderBoard, 30000); }
     if (v === 'how') renderHow();
     if (v === 'staff') renderStaff();
@@ -42,7 +46,7 @@
   }
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-go]'); if (!t) return;
-    e.preventDefault(); ['win', 'lose'].forEach(function (i) { $(i).classList.remove('on'); }); go(t.dataset.go);
+    e.preventDefault(); ['win', 'lose', 'zbWin', 'zbLose'].forEach(function (i) { $(i).classList.remove('on'); }); go(t.dataset.go);
   });
   window.addEventListener('hashchange', route);
   if (/[?&]screen=1/.test(location.search)) document.body.classList.add('screen');
@@ -98,6 +102,7 @@
   // ---------------- how ----------------
   function renderHow() {
     config().then(function (c) {
+      var z = c.zb; if (z) $('howZb').textContent = z.finish + ' نقطة لفرز الـ30 قطعة + ' + z.clean + ' من غير ولا غلطة + ' + z.fast + ' لو في ' + z.fastSec + ' ثانية أو أقل (أو ' + z.good + ' لو في ' + z.goodSec + ' ثانية).';
       var h = c.huw; $('howHuw').textContent = h.finish + ' نقطة للحل + ' + h.perfect + ' لو حليتها في 11 رحلة + ' + h.fast + ' لو في دقيقتين أو أقل (أو ' + h.good + ' لو في 4 دقايق أو أقل).';
       $('howTeam').innerHTML = '<li><b>محطات الأفلام</b> يوم المهرجان (' + c.stations.map(function (s) { return '«' + esc(s.name) + '»'; }).join('، ') + ').</li>' +
         '<li><b>OCT Got Talent</b>: لجنة التحكيم + تصويت الجمهور.</li><li><b>بوستر الفريق</b>: لجنة البوسترات بتقيّمه.</li><li><b>نقط أفراد الفريق</b>: مجموع نقط كل واحد في الفريق من الكوادر والألعاب.</li>';
@@ -110,6 +115,7 @@
     if (!ME) return;
     API.call('me', { mobile: ME.mobile, token: ME.token }).then(function (r) {
       ME.me = r.me; store(ME); if ($('huwIntro').style.display !== 'none') { var e = $('huwErr').textContent; renderHuwIntro(true); $('huwErr').textContent = e; }
+      if ($('v-zb').classList.contains('on') && $('zbIntro').style.display !== 'none') { var e2 = $('zbErr').textContent; renderZbIntro(true); $('zbErr').textContent = e2; }
     }).catch(function () {});
   }
   function renderHuwIntro(noFetch) {
@@ -187,6 +193,85 @@
   $('ta').onclick = function () { $('lose').classList.remove('on'); play(); };
   $('pa').onclick = function () { $('win').classList.remove('on'); renderHuwIntro(); };
 
+  // ---------------- game: «ازاي تخنق زينب؟» ----------------
+  var ZPENDING = null;
+  function renderZbIntro(noFetch) {
+    if (!noFetch) refreshMe();
+    ZBG.preload();
+    $('zbIntro').style.display = ''; $('zbGame').style.display = 'none'; $('zbErr').textContent = '';
+    var m = ME && ME.me, done = !!(m && m.zbBestMs);
+    $('zbBest').innerHTML = done ? '✓ خلّصتها في <b style="color:var(--gold)">' + ZBG.fmtP(m.zbBestMs) + '</b> · ' + (m.zbMistakes != null ? m.zbMistakes + ' غلطة · ' : '') + attTxt(m.zbAttempts) + m.zbBestPts + ' نقطة اتحسبت ليك<br>كل واحد ليه مرة واحدة محسوبة، فاللعبة اتقفلت عليك.' : 'لاعب: <b>' + esc(m ? m.name : '') + '</b> · لو خسرت تعيد، وأول مرة تخلّص فيها هي اللي بتتحسب.';
+    $('zbPlay').style.display = done ? 'none' : '';
+    config().then(function (c) {
+      var z = c.zb; if (!z) return;
+      $('zbLimit').textContent = Math.round(z.timeSec / 60 * 10) / 10 + ' دقايق';
+      $('zbPts').textContent = z.finish + ' نقطة لو فرزت الـ30 + ' + z.clean + ' لو من غير ولا غلطة + ' + z.fast + ' لو في ' + z.fastSec + ' ثانية أو أقل (أو ' + z.good + ' لو في ' + z.goodSec + ' ثانية أو أقل).';
+    }).catch(function () {});
+  }
+  function zbPlay() {
+    $('zbErr').textContent = ''; $('zbPlay').disabled = true;
+    ['zbWin', 'zbLose'].forEach(function (i) { $(i).classList.remove('on'); });
+    ZBG.preload();
+    countdown(function () {
+      $('zbLoadT').textContent = 'جاري تجهيز المطبخ… الوقت لسه مابدأش'; $('zbLoad').classList.add('on');
+      var slow = setTimeout(function () { $('zbLoadT').textContent = 'النت بطيء شوية… ثواني والمشهد يبدأ'; }, 8000);
+      API.call('zbStart', { mobile: ME.mobile, token: ME.token }).then(function (r) { clearTimeout(slow); if (r.attempt) toast('المحاولة رقم ' + r.attempt + ' 🎬'); ZBG.preload(function () { zbLaunch(r.runId, r.timeSec); }); })
+        .catch(function (e) {
+          clearTimeout(slow); $('zbLoad').classList.remove('on');
+          var c = e.code || e.message;
+          if (c === 'not_registered') { ME = null; store(null); AFTER_REG = 'zb'; go('register'); return; }
+          if (c === 'zb_done') { refreshMe(); $('zbErr').textContent = err(e); $('zbPlay').style.display = 'none'; $('zbPlay').disabled = false; return; }
+          if (c === 'game_closed') { $('zbErr').textContent = err(e); $('zbPlay').disabled = false; return; }
+          toast('مفيش اتصال: هتلعب تمرين من غير تسجيل'); ZBG.preload(function () { zbLaunch(null, 180); });
+        });
+    });
+  }
+  function zbLaunch(runId, timeSec) {
+    $('zbPlay').disabled = false;
+    $('zbIntro').style.display = 'none'; $('zbGame').style.display = '';
+    ZBG.start({ runId: runId, timeSec: timeSec || (CFG && CFG.zb ? CFG.zb.timeSec : 180), onWin: zbWon, onLose: zbLost });
+    $('zbLoad').classList.remove('on');
+    $('zbGame').scrollIntoView({ block: 'start' });
+  }
+  function zbLost(reason) { $('zbLr').innerHTML = esc(reason) + '<br>المشهد هيتعاد من الأول والوقت هيبدأ من جديد.'; $('zbLose').classList.add('on'); }
+  function zbWon(res) {
+    ZPENDING = res;
+    $('zbWn').textContent = ME && ME.me ? ME.me.name : '';
+    $('zbWt').textContent = ZBG.fmtP(res.clientMs);
+    $('zbWtr').textContent = res.mistakes ? res.mistakes + ' غلطة' : 'من غير ولا غلطة! 🌟';
+    $('zbWpts').style.display = 'none'; $('zbWst').textContent = res.practice ? 'ده كان تمرين، ماتسجلش.' : 'بنسجّل نتيجتك الرسمية…';
+    $('zbTop').innerHTML = ''; $('zbPa').style.display = res.practice ? '' : 'none';
+    $('zbWin').classList.add('on'); confetti();
+    if (!res.practice) zbSubmit();
+  }
+  function zbSubmit() {
+    var res = ZPENDING; if (!res) return;
+    API.call('zbFinish', { mobile: ME.mobile, token: ME.token, runId: res.runId, log: res.log }).then(function (r) {
+      ZPENDING = null; ME.me = r.me; store(ME);
+      $('zbWt').textContent = ZBG.fmtP(r.ms);
+      $('zbWpts').textContent = '+' + r.points + ' نقطة'; $('zbWpts').style.display = 'inline-block';
+      $('zbWtr').textContent = (r.mistakes ? r.mistakes + ' غلطة' : 'من غير ولا غلطة! 🌟') + (r.attempts ? ' · ' + (r.attempts === 1 ? 'من أول محاولة' : 'في ' + r.attempts + ' محاولات') : '');
+      $('zbWst').textContent = '✓ اتسجّل في نقطك — ودي المرة المحسوبة ليك، واللعبة اتقفلت عليك.'; $('zbPa').style.display = 'none';
+      $('zbTop').innerHTML = zbList(r.top);
+    }).catch(function (e) {
+      if ((e.code || e.message) === 'zb_done') refreshMe();
+      $('zbWst').innerHTML = esc(err(e)) + (/اتصال/.test(err(e)) ? ' <button class="btn o" id="zbRetry" style="margin-top:6px">إعادة الإرسال</button>' : '');
+      var b = $('zbRetry'); if (b) b.onclick = function () { $('zbWst').textContent = 'بنجرّب تاني…'; zbSubmit(); };
+    });
+  }
+  function zbList(top) {
+    if (!top || !top.length) return '<div class="empty">كن أول واحد على اللوحة! 🎬</div>';
+    var myTail = ME && ME.me ? ME.me.tail : null, myName = ME && ME.me ? ME.me.name : null;
+    return top.map(function (r, i) {
+      var me = r.tail === myTail && r.name === myName;
+      return '<li class="' + (me ? 'me ' : '') + (i === 0 ? 'top1' : '') + '"><span class="n">' + (['🥇', '🥈', '🥉'][i] || i + 1) + '</span><span class="who"><b>' + esc(r.name) + '</b><small>' + (r.team ? 'فريق ' + r.team + ' · ' + esc(r.studio) : '') + ' · ' + r.mistakes + ' غلطة · ' + (r.attempts ? r.attempts + ' محاولة · ' : '') + r.pts + ' نقطة</small></span><span class="sc">' + ZBG.fmtP(r.ms) + '</span></li>';
+    }).join('');
+  }
+  $('zbPlay').onclick = zbPlay;
+  $('zbRs').onclick = function () { ZBG.stop(); zbPlay(); };
+  $('zbTa').onclick = function () { $('zbLose').classList.remove('on'); zbPlay(); };
+  $('zbPa').onclick = function () { $('zbWin').classList.remove('on'); renderZbIntro(); };
+
   // ---------------- boards ----------------
   function gameList(top) {
     if (!top || !top.length) return '<div class="empty">كن أول واحد على اللوحة! 🎬</div>';
@@ -225,7 +310,8 @@
               return '<li class="' + (i === 0 ? 'top1' : '') + '"><span class="n">' + (['🥇', '🥈', '🥉'][i] || i + 1) + '</span><span class="who"><b>فريق ' + t.team + ' · ' + esc(t.studio) + '</b><small>«' + esc(t.film) + '» · اللجنة ' + t.panel + (t.audience != null ? ' · الجمهور ' + t.audience : '') + (t.overtime ? ' · خصم وقت' : '') + '</small></span><span class="sc">' + t.best + '</span></li>';
             }).join('') + '</ol>';
         });
-      } else h = '<ol class="lb">' + gameList(b.game) + '</ol>';
+      } else if (boardTab === 'zb') h = '<ol class="lb">' + zbList(b.zb) + '</ol>';
+      else h = '<ol class="lb">' + gameList(b.game) + '</ol>';
       $('bBody').innerHTML = h;
       $('bAt').textContent = 'آخر تحديث ' + new Date(b.at || Date.now()).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) + ' · بيتحدّث كل 30 ثانية' + (API.demo ? ' · وضع تجربة' : '');
     }).catch(function (e) { $('bBody').innerHTML = '<div class="empty">' + esc(err(e)) + '</div>'; });

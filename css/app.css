@@ -186,3 +186,38 @@ body.is-admin .publiconly{display:none!important}
 #huwLoad .drops i:nth-child(2){animation-delay:.15s}#huwLoad .drops i:nth-child(3){animation-delay:.3s}
 #huwLoad p{color:#cfe8f0;margin:12px 0 0;font-weight:700}
 @keyframes huwDrop{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-10px);opacity:1}}
+/* ===== «ازاي تخنق زينب؟» ===== */
+.tile.big.zbtile{background:linear-gradient(90deg,#1b0c06f0 30%,#1b0c0655),url(../assets/zb/tile.jpg) center/cover;min-height:170px}
+.zbtile .zbthumb{position:absolute;top:12px;left:12px;width:74px;height:74px;border-radius:50%;border:3px solid var(--gold);object-fit:cover;box-shadow:0 4px 14px #0008}
+.zbposter{position:relative;border-radius:18px;overflow:hidden;border:2px solid var(--gold)}
+.zbposter img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.zbposter .zbtitle{position:absolute;inset:auto 0 0 0;padding:34px 14px 12px;background:linear-gradient(transparent,#1b0c06f2 55%);text-align:center}
+.zbposter .zbtitle b{display:block;font-size:clamp(34px,9vw,48px);color:var(--gold);text-shadow:0 3px 0 #7a3b12,0 0 18px #000}
+.zbposter .zbtitle span{color:#ffe9c0;font-size:13px}
+.zbbins{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+.zbbins span{border:2px solid var(--c);background:color-mix(in srgb,var(--c) 30%,transparent);border-radius:20px;padding:2px 10px;font-weight:800;font-size:13px}
+#zbGame{margin-top:4px}
+.zbhud{display:flex;align-items:center;gap:6px;justify-content:space-between;background:linear-gradient(#3a2314,#24150b);border:1.5px solid #c9964a;border-radius:14px 14px 0 0;padding:6px 8px;font-weight:800;font-size:14px}
+.zbhud b{font-family:Oswald,Cairo,sans-serif;margin-inline-start:4px;font-variant-numeric:tabular-nums;color:var(--gold)}
+.zbz{display:flex;align-items:center;gap:6px}
+.zbz img{width:44px;height:44px;border-radius:50%;border:2.5px solid #c9964a;object-fit:cover;background:#5a3b22;transition:transform .15s}
+.zbz img.mad{border-color:#e63946;animation:zshake .25s infinite}
+@keyframes zshake{25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+.zbz span{font-size:12px;color:#ffe9c0}
+.zbsnd{background:none;border:0;font-size:20px;cursor:pointer;padding:0 4px}
+#zbCv{display:block;width:100%;aspect-ratio:4/3;background:#4a2e1c;border:1.5px solid #c9964a;border-top:0;border-radius:0 0 14px 14px;touch-action:none;cursor:pointer}
+.zbctl{display:flex;gap:10px;justify-content:center;margin-top:10px;direction:ltr}
+.zbctl button{width:76px;height:64px;border-radius:18px;font-size:28px;border:2px solid var(--gold2);background:#ffffff14;color:#fff;touch-action:none;cursor:pointer;user-select:none}
+.zbctl button.act{width:110px;background:linear-gradient(#ffd77a,#e0a030);color:#3a1e08;border-color:#7a4a1a}
+.zbctl button:active{transform:translateY(2px)}
+#zbLoad{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:radial-gradient(#3a2314,#120804 70%)}
+#zbLoad.on{display:flex}
+#zbLoad .box{text-align:center;padding:20px}
+#zbLoad img{width:120px;height:120px;border-radius:50%;border:4px solid var(--gold);object-fit:cover;animation:zshake .5s infinite}
+#zbLoad .k{font-family:Oswald,sans-serif;letter-spacing:.14em;font-size:11px;color:var(--gold);margin-top:12px}
+#zbLoad b{display:block;font-size:40px;color:var(--gold)}
+#zbLoad p{color:#ffe9c0}
+.ov .zbface{width:110px;height:110px;border-radius:50%;border:4px solid var(--gold);object-fit:cover;display:block;margin:0 auto 6px}
+.zbhud b.low{color:#ff6b6b;animation:bl 1s steps(2) infinite}
+.zbhud{font-size:13px}
+#zbLives{font-size:12px;letter-spacing:-2px}
