@@ -105,6 +105,7 @@
   }
 
   // ---------------- game ----------------
+  function attTxt(n) { return n ? (n === 1 ? 'من أول محاولة 🌟 · ' : 'في ' + n + ' محاولات · ') : ''; }
   function refreshMe() {
     if (!ME) return;
     API.call('me', { mobile: ME.mobile, token: ME.token }).then(function (r) {
@@ -116,7 +117,7 @@
     $('huwIntro').style.display = ''; $('huwGame').style.display = 'none'; $('huwErr').textContent = '';
     var m = ME && ME.me;
     var done = !!(m && m.huwBestMs);   // one correct solve per person: after it the game is locked
-    $('huwBest').innerHTML = done ? '✓ حليتها في <b style="color:var(--gold)">' + HUW.fmtP(m.huwBestMs) + '</b> · ' + m.huwBestPts + ' نقطة اتحسبت ليك<br>كل واحد ليه حل صح واحد بس، فاللعبة اتقفلت عليك.' : 'لاعب: <b>' + esc(m ? m.name : '') + '</b> · لو غلطت تعيد، وأول حل صح هو اللي بيتحسب.';
+    $('huwBest').innerHTML = done ? '✓ حليتها في <b style="color:var(--gold)">' + HUW.fmtP(m.huwBestMs) + '</b> · ' + attTxt(m.huwAttempts) + m.huwBestPts + ' نقطة اتحسبت ليك<br>كل واحد ليه حل صح واحد بس، فاللعبة اتقفلت عليك.' : 'لاعب: <b>' + esc(m ? m.name : '') + '</b> · لو غلطت تعيد، وأول حل صح هو اللي بيتحسب.';
     $('huwPlay').style.display = done ? 'none' : '';
   }
   function countdown(cb) {
@@ -135,7 +136,7 @@
       // cover the screen with the game art while the server starts the official timer (it can take a few seconds)
       $('huwLoadT').textContent = 'جاري تجهيز المشهد… الوقت لسه مابدأش'; $('huwLoad').classList.add('on');
       var slow = setTimeout(function () { $('huwLoadT').textContent = 'النت بطيء شوية… ثواني والمشهد يبدأ'; }, 8000);
-      API.call('gameStart', { mobile: ME.mobile, token: ME.token }).then(function (r) { clearTimeout(slow); launch(r.runId); })
+      API.call('gameStart', { mobile: ME.mobile, token: ME.token }).then(function (r) { clearTimeout(slow); if (r.attempt) toast('المحاولة رقم ' + r.attempt + ' 🎬'); launch(r.runId); })
         .catch(function (e) {
           clearTimeout(slow); $('huwLoad').classList.remove('on');
           var c = e.code || e.message;
@@ -172,7 +173,7 @@
       PENDING = null; ME.me = r.me; store(ME);
       $('wt').textContent = HUW.fmtP(r.ms);
       $('wpts').textContent = '+' + r.points + ' نقطة'; $('wpts').style.display = 'inline-block';
-      $('wst').textContent = '✓ اتسجّل في نقطك — ده الحل اللي محسوب ليك، واللعبة اتقفلت عليك.'; $('pa').style.display = 'none';
+      $('wtr').textContent += r.attempts ? ' · ' + (r.attempts === 1 ? 'من أول محاولة 🌟' : 'في ' + r.attempts + ' محاولات') : ''; $('wst').textContent = '✓ اتسجّل في نقطك — ده الحل اللي محسوب ليك، واللعبة اتقفلت عليك.'; $('pa').style.display = 'none';
       $('wTop').innerHTML = gameList(r.top);
     }).catch(function (e) {
       if ((e.code || e.message) === 'huw_done') refreshMe();
@@ -192,7 +193,7 @@
     var myTail = ME && ME.me ? ME.me.tail : null, myName = ME && ME.me ? ME.me.name : null;
     return top.map(function (r, i) {
       var me = r.tail === myTail && r.name === myName;
-      return '<li class="' + (me ? 'me ' : '') + (i === 0 ? 'top1' : '') + '"><span class="n">' + (['🥇', '🥈', '🥉'][i] || i + 1) + '</span><span class="who"><b>' + esc(r.name) + '</b><small>' + (r.team ? 'فريق ' + r.team + ' · ' + esc(r.studio) : '') + ' · ' + r.trips + ' رحلة · ' + r.pts + ' نقطة</small></span><span class="sc">' + HUW.fmtP(r.ms) + '</span></li>';
+      return '<li class="' + (me ? 'me ' : '') + (i === 0 ? 'top1' : '') + '"><span class="n">' + (['🥇', '🥈', '🥉'][i] || i + 1) + '</span><span class="who"><b>' + esc(r.name) + '</b><small>' + (r.team ? 'فريق ' + r.team + ' · ' + esc(r.studio) : '') + ' · ' + r.trips + ' رحلة · ' + (r.attempts ? r.attempts + ' محاولة · ' : '') + r.pts + ' نقطة</small></span><span class="sc">' + HUW.fmtP(r.ms) + '</span></li>';
     }).join('');
   }
   var COLORS = { stations: '#ffd24a', gt: '#e63946', posters: '#7fe3f0', associates: '#9fe8b3' };

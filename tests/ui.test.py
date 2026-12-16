@@ -38,6 +38,7 @@ async def main():
         await pg.wait_for_timeout(2500)
         await pg.screenshot(path=f'{OUT}/08_win.png', full_page=False)
         txt = await pg.inner_text('#win'); assert 'نقطة' in txt, txt
+        assert 'في 2 محاولات' in txt, txt   # v1.3.0: lost once, solved on the 2nd «أكشن»
         # v1.2.0: no scoreboard / top-10 for the public
         assert not await pg.is_visible('#win [data-go=board]'), 'board button hidden from public'
         assert not await pg.is_visible('#wTop'), 'game top-10 hidden from public'
@@ -48,7 +49,7 @@ async def main():
         await pg.click('#win [data-go=home]'); await pg.wait_for_timeout(500)
         await pg.goto(URL + '#huw'); await pg.wait_for_timeout(900)
         assert await pg.is_visible('#huwIntro') and not await pg.is_visible('#huwPlay'), 'play button gone after a correct solve'
-        assert 'اتقفلت' in await pg.inner_text('#huwBest')
+        bt = await pg.inner_text('#huwBest'); assert 'اتقفلت' in bt and 'في 2 محاولات' in bt, bt
         await pg.screenshot(path=f'{OUT}/08c_huw_locked.png', full_page=True)
         await pg.goto(URL + '#board'); await pg.wait_for_timeout(600)
         assert await pg.is_visible('#v-home'), 'public #board goes home'

@@ -77,14 +77,14 @@ var API = (function () {
     }
     function gameTop(d) {
       return Object.keys(d.ledger).map(function (k) { return d.ledger[k]; }).filter(function (r) { return r.source === 'game:huw'; })
-        .map(function (r) { return { name: r.name, team: r.team, studio: 'ستوديو ' + r.team, ms: r.ms, pts: r.points, trips: r.trips, tail: r.mobile.slice(-3) }; })
-        .sort(function (a, b) { return b.pts - a.pts || a.ms - b.ms; }).slice(0, 10);
+        .map(function (r) { return { name: r.name, team: r.team, studio: 'ستوديو ' + r.team, ms: r.ms, pts: r.points, trips: r.trips, attempts: r.attempts, tail: r.mobile.slice(-3) }; })
+        .sort(function (a, b) { return b.pts - a.pts || (a.attempts || 99) - (b.attempts || 99) || a.ms - b.ms; }).slice(0, 10);
     }
     function me(d, m) {
       var a = d.assoc[m], b = board(d), mine = b.associates.filter(function (x) { return x.mobile === m; })[0], best = d.ledger['game:huw:' + m];
       var tr = b.teams.filter(function (t) { return t.no === a.team; })[0];
       return { name: a.name, team: a.team, studio: a.team ? 'ستوديو ' + a.team : '', tail: m.slice(-3), points: mine ? mine.pts : 0, qr: mine ? mine.qr : 0, games: mine ? mine.games : 0,
-        rank: mine ? mine.rank : null, of: b.associates.length, teamRank: tr ? b.teams.indexOf(tr) + 1 : null, huwBestMs: best ? best.ms : null, huwBestPts: best ? best.points : null };
+        rank: mine ? mine.rank : null, of: b.associates.length, teamRank: tr ? b.teams.indexOf(tr) + 1 : null, huwBestMs: best ? best.ms : null, huwBestPts: best ? best.points : null, huwAttempts: best ? best.attempts : null };
     }
     function scoresFor(d, st) {
       return Object.keys(d.ledger).map(function (k) { var r = d.ledger[k]; return { key: k, source: r.source, team: r.team, points: r.points, by: r.by, note: r.note || '' }; })
@@ -159,7 +159,7 @@ var API = (function () {
         var tok = 't' + Math.random().toString(36).slice(2); var keep = d.assoc[m] ? d.assoc[m].team : +p.team || 0;
         d.assoc[m] = { name: n, team: keep, token: tok }; save(d); res = { token: tok, me: me(d, m) };
       } else if (a === 'me') { res = { me: me(d, auth(d, p)) }; }
-      else if (a === 'gameStart') { var m2 = auth(d, p); if (d.ledger['game:huw:' + m2]) fail('huw_done'); var id = 'r' + Date.now(); d.runs[id] = { m: m2, t0: Date.now() }; save(d); res = { runId: id }; }
+      else if (a === 'gameStart') { var m2 = auth(d, p); if (d.ledger['game:huw:' + m2]) fail('huw_done'); d.att = d.att || {}; d.att[m2] = (d.att[m2] || 0) + 1; var id = 'r' + Date.now(); d.runs[id] = { m: m2, t0: Date.now() }; save(d); res = { runId: id, attempt: d.att[m2] }; }
       else if (a === 'gameFinish') {
         var m3 = auth(d, p), run = d.runs[p.runId]; if (!run || run.m !== m3) fail('run_expired'); delete d.runs[p.runId];
         var ms = Date.now() - run.t0, chk = HUWRULES.replay(p.moves);
@@ -167,8 +167,8 @@ var API = (function () {
         if (!chk.ok) { save(d); fail(chk.error); }
         var pts = HUWRULES.points(ms, chk.trips, S), key = 'game:huw:' + m3;
         if (d.ledger[key]) { save(d); fail('huw_done'); }
-        d.ledger[key] = { category: 'associate', source: 'game:huw', team: d.assoc[m3].team, mobile: m3, name: d.assoc[m3].name, points: pts, ms: ms, trips: chk.trips };
-        save(d); res = { ms: ms, trips: chk.trips, points: pts, best: true, bestMs: ms, done: true, top: gameTop(d), me: me(d, m3) };
+        d.ledger[key] = { category: 'associate', source: 'game:huw', team: d.assoc[m3].team, mobile: m3, name: d.assoc[m3].name, points: pts, ms: ms, trips: chk.trips, attempts: (d.att || {})[m3] || 1 };
+        save(d); res = { ms: ms, trips: chk.trips, points: pts, attempts: d.ledger[key].attempts, best: true, bestMs: ms, done: true, top: gameTop(d), me: me(d, m3) };
       } else if (a === 'gameBoard') res = { top: gameTop(d) };
       else if (a === 'board') { var b = board(d); res = { teams: b.teams, associates: b.associates.slice(0, 20), game: gameTop(d), weights: W, at: Date.now() }; }
       else if (a === 'staffLogin') { var st = PINS[String(p.pin)]; if (!st) fail('bad_pin'); var t = 's' + Date.now(); d.staff[t] = st; save(d); res = { staffToken: t, staff: st, existing: scoresFor(d, st) }; }

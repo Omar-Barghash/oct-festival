@@ -149,9 +149,10 @@ var API = {
     var s = settings_();
     if (!truthy_(s.huw_open)) return { ok: false, error: 'game_closed' };
     if (ledgerGet_('game:huw:' + who.mobile)) return { ok: false, error: 'huw_done' };   // one correct solve per person
+    var attempt = huwAttempt_(who.mobile, true);                                          // every «أكشن» = one attempt
     var runId = Utilities.getUuid();
     CacheService.getScriptCache().put('run_' + runId, JSON.stringify({ m: who.mobile, t0: Date.now() }), 21600);
-    return { runId: runId };
+    return { runId: runId, attempt: attempt };
   },
 
   gameFinish: function (p) {
@@ -176,10 +177,11 @@ var API = {
     var key = 'game:huw:' + who.mobile;
     var prev = ledgerGet_(key);
     if (prev) return { ok: false, error: 'huw_done' };
+    var attempts = huwAttempt_(who.mobile, false) || 1;
     ledgerUpsert_({ key: key, category: 'associate', source: 'game:huw', team_no: person.team || '', mobile: who.mobile,
-      name: person.name, points: pts, max_points: HUW.maxPoints(s), by: 'game', note: 'ms=' + ms + ' trips=' + check.trips });
+      name: person.name, points: pts, max_points: HUW.maxPoints(s), by: 'game', note: 'ms=' + ms + ' trips=' + check.trips + ' attempts=' + attempts });
     bust_();
-    return { ms: ms, trips: check.trips, points: pts, best: true, bestMs: ms, done: true,
+    return { ms: ms, trips: check.trips, points: pts, attempts: attempts, best: true, bestMs: ms, done: true,
              top: truthy_(s.board_public) ? gameTop_(10) : [], me: me_(who.mobile) };
   },
 
@@ -358,7 +360,8 @@ function me_(mobile) {
     rank: mine ? mine.rank : null, of: b.associates.length,
     teamRank: teamRow ? b.teams.indexOf(teamRow) + 1 : null,
     huwBestMs: bestGame ? +String(bestGame.note).replace(/^ms=(\d+).*/, '$1') : null,
-    huwBestPts: bestGame ? +bestGame.points : null
+    huwBestPts: bestGame ? +bestGame.points : null,
+    huwAttempts: bestGame ? noteAttempts_(bestGame.note) : null
   };
 }
 
@@ -366,9 +369,18 @@ function gameTop_(n) {
   var teamName = {};
   rows_('Teams').forEach(function (t) { teamName[+t.team_no] = String(t.studio || ''); });
   return rows_('Ledger').filter(function (r) { return r.source === 'game:huw'; })
-    .map(function (r) { var ms = +String(r.note).replace(/^ms=(\d+).*/, '$1'); return { name: String(r.name), team: +r.team_no || 0, studio: teamName[+r.team_no] || '', ms: ms, pts: +r.points, tail: String(r.mobile).slice(-3), trips: +String(r.note).replace(/.*trips=(\d+).*/, '$1') }; })
-    .sort(function (a, b) { return b.pts - a.pts || a.ms - b.ms; }).slice(0, n);
+    .map(function (r) { var ms = +String(r.note).replace(/^ms=(\d+).*/, '$1'); return { name: String(r.name), team: +r.team_no || 0, studio: teamName[+r.team_no] || '', ms: ms, pts: +r.points, tail: String(r.mobile).slice(-3), trips: +String(r.note).replace(/.*trips=(\d+).*/, '$1'), attempts: noteAttempts_(r.note) }; })
+    .sort(function (a, b) { return b.pts - a.pts || (a.attempts || 99) - (b.attempts || 99) || a.ms - b.ms; }).slice(0, n);
 }
+
+// attempts at «جحيم تحت الماء» per person (Script Properties: survives restarts, one key per mobile)
+function huwAttempt_(mobile, add) {
+  var props = PropertiesService.getScriptProperties(), k = 'huw_att_' + mobile;
+  if (!add) return +props.getProperty(k) || 0;
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { var n = (+props.getProperty(k) || 0) + 1; props.setProperty(k, String(n)); return n; } finally { lock.releaseLock(); }
+}
+function noteAttempts_(note) { var m = String(note).match(/attempts=(\d+)/); return m ? +m[1] : null; }
 
 // ===================== imports =====================
 function importQR_() {
