@@ -36,6 +36,9 @@ async def main():
         await head.screenshot(path=f'{OUT}/05_head_after.png', full_page=True)
         await head.click('#cAnnounce'); await head.wait_for_timeout(700)
         await aud.goto(URL + '#board'); await aud.wait_for_timeout(600)
+        assert await aud.is_visible('#v-home'), 'audience cannot open the board (v1.2.0)'
+        await aud.goto(URL + '#staff'); await aud.wait_for_timeout(400); await aud.fill('#pin', '000000'); await aud.click('#pinBtn'); await aud.wait_for_timeout(600)
+        await aud.goto(URL + '#board'); await aud.wait_for_timeout(600)
         await aud.click('#bTabs [data-t=gt]'); await aud.wait_for_timeout(700)
         txt = await aud.inner_text('#bBody'); assert 'فريق 1' in txt, txt
         await aud.screenshot(path=f'{OUT}/06_results.png', full_page=True)

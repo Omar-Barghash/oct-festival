@@ -38,12 +38,16 @@ async def main():
         await pg.wait_for_timeout(2500)
         await pg.screenshot(path=f'{OUT}/08_win.png', full_page=False)
         txt = await pg.inner_text('#win'); assert 'نقطة' in txt, txt
-        await pg.click('#win [data-go=board]'); await pg.wait_for_timeout(800)
-        await pg.screenshot(path=f'{OUT}/09_board_teams.png', full_page=True)
-        await pg.click('#bTabs [data-t=people]'); await pg.wait_for_timeout(500)
-        await pg.screenshot(path=f'{OUT}/10_board_people.png', full_page=True)
-        await pg.click('#bTabs [data-t=game]'); await pg.wait_for_timeout(500)
-        await pg.screenshot(path=f'{OUT}/11_board_game.png', full_page=True)
+        # v1.2.0: no scoreboard / top-10 for the public
+        assert not await pg.is_visible('#win [data-go=board]'), 'board button hidden from public'
+        assert not await pg.is_visible('#wTop'), 'game top-10 hidden from public'
+        assert await pg.is_visible('#win [data-go=home]'), 'public gets a home button'
+        await pg.screenshot(path=f'{OUT}/08b_win_public.png', full_page=False)
+        await pg.goto(URL + '#board'); await pg.wait_for_timeout(600)
+        assert await pg.is_visible('#v-home'), 'public #board goes home'
+        await pg.goto(URL + '#how'); await pg.wait_for_timeout(600)
+        assert await pg.is_visible('#v-home'), 'public #how goes home'
+        assert not await pg.is_visible('.tile[data-go=board]') and not await pg.is_visible('.tile[data-go=how]'), 'tiles hidden from public'
         await pg.goto(URL + '#home'); await pg.wait_for_timeout(800)
         await pg.screenshot(path=f'{OUT}/12_home_registered.png', full_page=True)
         # staff: station scorer
@@ -59,9 +63,30 @@ async def main():
         await pg.click('#stSave'); await pg.wait_for_timeout(500)
         await pg.click('#stOut'); await pg.fill('#pin', '000000'); await pg.click('#pinBtn'); await pg.wait_for_timeout(600)
         await pg.screenshot(path=f'{OUT}/15_admin.png', full_page=True)
+        await pg.click('#stAdmin [data-go=board]'); await pg.wait_for_timeout(800)
+        assert await pg.is_visible('#v-board'), 'admin opens board'
+        await pg.screenshot(path=f'{OUT}/09_board_teams.png', full_page=True)
+        await pg.click('#bTabs [data-t=people]'); await pg.wait_for_timeout(500)
+        await pg.screenshot(path=f'{OUT}/10_board_people.png', full_page=True)
+        await pg.click('#bTabs [data-t=game]'); await pg.wait_for_timeout(500)
+        await pg.screenshot(path=f'{OUT}/11_board_game.png', full_page=True)
+        await pg.goto(URL + '#home'); await pg.wait_for_timeout(600)
+        assert await pg.is_visible('.tile[data-go=board]') and await pg.is_visible('.tile[data-go=how]'), 'admin sees tiles'
+        await pg.screenshot(path=f'{OUT}/15b_home_admin.png', full_page=True)
+        await pg.click('.tile[data-go=how]'); await pg.wait_for_timeout(600)
+        assert await pg.is_visible('#v-how'), 'admin opens how'
+        await pg.screenshot(path=f'{OUT}/15c_how_admin.png', full_page=True)
+        await pg.goto(URL + '#staff'); await pg.wait_for_timeout(400); await pg.click('#stOut'); await pg.wait_for_timeout(300)
+        await pg.goto(URL + '#home'); await pg.wait_for_timeout(500)
+        assert not await pg.is_visible('.tile[data-go=board]'), 'hidden again after logout'
         # desktop / big screen board
         pg2 = await b.new_page(viewport={'width': 1366, 'height': 768})
         await pg2.goto('http://127.0.0.1:8765/index.html?screen=1#board'); await pg2.wait_for_timeout(900)
+        assert await pg2.is_visible('#v-home'), 'big screen needs an admin login'
+        await pg2.goto('http://127.0.0.1:8765/index.html?screen=1#staff'); await pg2.wait_for_timeout(500)
+        await pg2.fill('#pin', '000000'); await pg2.click('#pinBtn'); await pg2.wait_for_timeout(600)
+        await pg2.goto('http://127.0.0.1:8765/index.html?screen=1#board'); await pg2.wait_for_timeout(900)
+        assert await pg2.is_visible('#v-board'), 'big screen board after admin login'
         await pg2.screenshot(path=f'{OUT}/16_screen_board.png')
         print('errors:', errs); assert not errs
         await b.close()

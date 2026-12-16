@@ -18,10 +18,16 @@
   ME = load();
 
   // ---------------- router ----------------
+  function staffSession() { try { return JSON.parse(sessionStorage.getItem('octStaff') || 'null'); } catch (e) { return null; } }
+  function isAdmin() { var s = staffSession(); return !!(s && s.staff && s.staff.role === 'admin'); }
+  function markAdmin() { document.body.classList.toggle('is-admin', isAdmin()); }
   function go(v) { if (location.hash !== '#' + v) location.hash = v; else route(); }
   function route() {
     var v = (location.hash || '#home').slice(1).split('?')[0] || 'home';
     if (!$('v-' + v)) v = 'home';
+    // scoreboard and «how points work» are for admins only
+    if ((v === 'board' || v === 'how') && !isAdmin()) v = 'home';
+    markAdmin(); ['win', 'lose'].forEach(function (i) { $(i).classList.remove('on'); });
     if (v === 'huw' && !ME) { AFTER_REG = 'huw'; v = 'register'; }
     document.querySelectorAll('.view').forEach(function (s) { s.classList.toggle('on', s.id === 'v-' + v); });
     clearInterval(boardTimer); clearInterval(voteTimer); clearInterval(judgeTimer);
@@ -117,8 +123,12 @@
     $('huwErr').textContent = ''; $('huwPlay').disabled = true;
     ['win', 'lose'].forEach(function (i) { $(i).classList.remove('on'); });
     countdown(function () {
-      API.call('gameStart', { mobile: ME.mobile, token: ME.token }).then(function (r) { launch(r.runId); })
+      // cover the screen with the game art while the server starts the official timer (it can take a few seconds)
+      $('huwLoadT').textContent = 'جاري تجهيز المشهد… الوقت لسه مابدأش'; $('huwLoad').classList.add('on');
+      var slow = setTimeout(function () { $('huwLoadT').textContent = 'النت بطيء شوية… ثواني والمشهد يبدأ'; }, 8000);
+      API.call('gameStart', { mobile: ME.mobile, token: ME.token }).then(function (r) { clearTimeout(slow); launch(r.runId); })
         .catch(function (e) {
+          clearTimeout(slow); $('huwLoad').classList.remove('on');
           var c = e.code || e.message;
           if (c === 'not_registered') { ME = null; store(null); AFTER_REG = 'huw'; go('register'); return; }
           if (c === 'game_closed') { $('huwErr').textContent = err(e); $('huwPlay').disabled = false; return; }
@@ -130,6 +140,7 @@
     $('huwPlay').disabled = false;
     $('huwIntro').style.display = 'none'; $('huwGame').style.display = '';
     HUW.start({ runId: runId, onWin: won, onLose: lost });
+    $('huwLoad').classList.remove('on');
   }
   function lost(reason) { $('lr').innerHTML = esc(reason) + '<br>المشهد هيتعاد من الأول والوقت هيبدأ من جديد.'; $('lose').classList.add('on'); }
   function confetti() {
@@ -176,7 +187,7 @@
   var COLORS = { stations: '#ffd24a', gt: '#e63946', posters: '#7fe3f0', associates: '#9fe8b3' };
   var LABEL = { stations: 'المحطات', gt: 'Got Talent', posters: 'البوستر', associates: 'نقط الأفراد' };
   function renderBoard() {
-    API.call('board').then(function (b) {
+    API.call('board', { staffToken: (staffSession() || {}).token }).then(function (b) {
       var h = '';
       if (boardTab === 'teams') {
         var w = b.weights || {};
@@ -217,16 +228,17 @@
   var POSTER_CRIT = [['الرسالة (HSE / الاستدامة)', 40], ['الفكرة والإبداع', 30], ['جودة التصميم', 20], ['روح المهرجان', 10]];
   function renderStaff() {
     try { STAFF = JSON.parse(sessionStorage.getItem('octStaff') || 'null'); } catch (e) { STAFF = null; }
+    markAdmin();
     $('staffLogin').style.display = STAFF ? 'none' : ''; $('staffPanel').style.display = STAFF ? '' : 'none';
     if (STAFF) staffPanel();
   }
   $('pinBtn').onclick = function () {
     $('pinErr').textContent = ''; $('pinBtn').disabled = true;
     API.call('staffLogin', { pin: $('pin').value.trim() }).then(function (r) {
-      STAFF = { token: r.staffToken, staff: r.staff, existing: r.existing }; sessionStorage.setItem('octStaff', JSON.stringify(STAFF)); $('pin').value = ''; renderStaff();
+      STAFF = { token: r.staffToken, staff: r.staff, existing: r.existing }; sessionStorage.setItem('octStaff', JSON.stringify(STAFF)); $('pin').value = ''; markAdmin(); renderStaff();
     }).catch(function (e) { $('pinErr').textContent = err(e); }).then(function () { $('pinBtn').disabled = false; });
   };
-  $('stOut').onclick = function () { clearInterval(judgeTimer); sessionStorage.removeItem('octStaff'); STAFF = null; curTeam = null; renderStaff(); };
+  $('stOut').onclick = function () { clearInterval(judgeTimer); sessionStorage.removeItem('octStaff'); STAFF = null; curTeam = null; markAdmin(); renderStaff(); };
   function kinds() {
     var st = STAFF.staff;
     if (st.role !== 'admin') return [[st.role, st.role === 'station' ? st.scope : st.role]];

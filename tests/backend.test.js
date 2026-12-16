@@ -139,4 +139,15 @@ assert.strictEqual(r2.panel, 74.3, JSON.stringify(r2)); assert.strictEqual(r2.au
 assert.strictEqual(r1.best, 100); assert.strictEqual(g.results.choice.team, 2);
 bb = call({ action: 'board' }); assert.strictEqual(bb.teams.find(t => t.no === 1).raw.gt, 100, 'announced GT feeds best team');
 console.log('gt OK');
+
+// v1.2.0 — board hidden from the public, admins still see it
+{
+  const set = main.getSheetByName('Settings').d, row = set.find(r => r[0] === 'board_public'); row[1] = 'FALSE'; cache.delete('board');
+  assert.strictEqual(call({ action: 'board' }).error, 'board_hidden', 'public cannot see board');
+  assert.strictEqual(call({ action: 'board', staffToken: st.staffToken }).error, 'board_hidden', 'station scorer cannot see board');
+  assert(call({ action: 'board', staffToken: ad.staffToken }).teams, 'admin sees board');
+  assert.strictEqual(call({ action: 'gameBoard' }).top.length, 0, 'game top hidden from public');
+  row[1] = 'TRUE';
+  console.log('admin-only board OK');
+}
 console.log('backend OK · board:', JSON.stringify(b.teams.map(t => [t.no, t.total, t.parts])));
