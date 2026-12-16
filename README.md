@@ -1,4 +1,4 @@
-# مهرجان OCT السينمائي · OCT Film Festival app (v1.1.0)
+# مهرجان OCT السينمائي · OCT Film Festival app (v1.5.0)
 
 The festival app for the Mars OCT HSE Day (Tue 22 Dec 2026). Built by BGS Group / Evexía (Abkarino).
 One link for everyone: associates register, play «جحيم تحت الماء», and follow the scoreboard;
@@ -19,6 +19,7 @@ Phone (GitHub Pages, this repo)  ──POST──>  Apps Script web app (backend
 | Source | Who enters it | Ledger key | Counts for |
 |---|---|---|---|
 | «جحيم تحت الماء» online game | the server, after replaying every move and timing it | `game:huw:<mobile>` (best run only) | the person + their team |
+| «ازاي تخنق زينب؟» sorting game | the server, after replaying the deposit log (30 items, wrong bins = mistakes) and timing it | `game:zb:<mobile>` (first finished run only, then locked) | the person + their team |
 | QR frames | imported from the QR Quest Results sheet | `qr:<mobile>` | the person + their team |
 | Activity stations (7 films) | station scorer (PIN) | `station:<id>:<team>` | team |
 | Poster committee | each committee member (PIN), 4 criteria → /100, averaged | `poster:<team>:<member>` | team |
@@ -35,12 +36,14 @@ Phone numbers never leave the sheet: the public scoreboard shows names and the l
 - `index.html`, `css/`, `js/`, `assets/`, `fonts/` — the app (static, GitHub Pages).
 - `js/config.js` — the only line to change: `API_URL` = the Apps Script web-app URL. Empty = demo mode.
 - `backend/Code.gs`, `backend/appsscript.json` — the API. Run `setup()` once, then deploy as a web app.
-- `tests/` — `node tests/rules.test.js`, `node tests/backend.test.js`, `python3 tests/ui.test.py` (serve the folder on port 8765 first).
+- `tests/` — `node tests/rules.test.js`, `node tests/backend.test.js`, `python3 tests/ui.test.py`, `python3 tests/ui_zb.test.py` (serve the folder on port 8765 first).
+- `assets/zb/` — «ازاي تخنق زينب؟» art: Gemini (Nano Banana) generations cut out on green/magenta; faces cropped from Omar's reference. Sources in Drive › 04_Design_and_Artwork › Game 2 › 01_Game-Art.
 
 ## Run it on the day — troubleshooting
 - **Scoreboard not moving** → open the sheet › Log tab for errors; admin can press «سحب نقط الـQR» and «تحديث تاب Scoreboard».
 - **A scorer lost their PIN** → sheet › Staff tab (column pin). Set `active` to FALSE to block a PIN.
-- **Close the game / hide the board / stop scoring** → sheet › Settings: `huw_open`, `board_public`, `scoring_open`.
+- **Close the game / hide the board / stop scoring** → sheet › Settings: `huw_open`, `zb_open`, `board_public`, `scoring_open`.
+- **«زينب» time limit and points** → sheet › Settings: `zb_time_sec`, `zb_points_*`, `zb_fast_sec`, `zb_good_sec` (defaults in Code.gs apply until a row is added).
 - **Change weights or game points** → sheet › Settings. The board updates within 30 seconds.
 - **Someone picked the wrong team** → sheet › Associates, change `team_no`.
 - **Internet down at a station** → paper score sheet, admin enters it later (it overwrites by key, nothing doubles).

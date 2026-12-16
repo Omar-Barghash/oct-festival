@@ -69,9 +69,9 @@ var ZBG = (function () {
     timeLimit = (opts.timeSec || 180) * 1000;
     cv = $('zbCv'); X = cv.getContext('2d');
     var items = shuf(R.ITEMS.map(function (it) { return it[0]; }));
-    S = { fl: items.map(function (id, i) { return { id: id, x: 44 + (i % 10) * 42 + rnd(-10, 10), y: rnd(540, 690), r: rnd(-0.35, 0.35) }; }),
+    S = { fl: items.map(function (id, i) { return { id: id, x: 112 + (i % 10) * 36 + (Math.floor(i / 10) % 2) * 18 + rnd(-5, 5), y: 548 + Math.floor(i / 10) * 66 + rnd(-10, 10), r: rnd(-0.35, 0.35) }; }),
       carry: null, px: 470, face: -1, walk: 0, stun: 0, inv: 0, anger: 0, angerT: 0, ok: 0, mist: 0, lives: CFG.lives,
-      chase: 0, chT: 0, zx: 150, zface: 1, zwalk: 0, zexp: null, zt: 0, say: '', sayT: 0, hint: '', hintT: 0, hintBad: false,
+      chase: 0, chT: 0, zx: 70, zface: 1, zwalk: 0, zexp: null, zt: 0, say: '', sayT: 0, hint: '', hintT: 0, hintBad: false,
       pop: [0, 0, 0, 0, 0], fx: [], over: false, target: null, stepT: 0, ms: 0 };
     log = []; K.l = K.r = 0;
     t0 = performance.now(); lastTs = t0;
@@ -108,7 +108,7 @@ var ZBG = (function () {
       say(id === 'syringe' && Math.random() < 0.6 ? 'دي سرنجة يا بني آدم! إنت بتعمل إيه؟!' : Math.random() < 0.5 ? 'إنت بتحط ' + it[1] + ' في ' + R.BINS[b].n + ' يا عبقري؟!' : pick(MAD), 2.6);
       fx({ txt: '✘', x: BX(b), y: FEET - BIN_H - 40, col: '#ff6b6b', size: 44 });
       S.hint = '✘ ' + it[1] + ' مكانها: ' + R.BINS[it[2]].n + glass; S.hintT = 3; S.hintBad = true; S.stun = 0.6;
-      S.fl.push({ id: id, x: rnd(60, 440), y: rnd(545, 685), r: rnd(-0.4, 0.4) });
+      S.fl.push({ id: id, x: rnd(120, 450), y: rnd(545, 685), r: rnd(-0.4, 0.4) });
       if (S.anger >= CFG.th && S.chase <= 0) { S.chase = CFG.cd; say('تعالى هنا!', 1.5); }
     }
   }
@@ -155,7 +155,7 @@ var ZBG = (function () {
       if ((S.chT -= dt) <= 0) { SFX.chase(); S.chT = 0.32; }
       if (Math.abs(dz) < 46 && S.inv <= 0) caught();
     } else {
-      var hd = 150 - S.zx; if (Math.abs(hd) > 3) { S.zx += Math.sign(hd) * 80 * dt; S.zwalk += dt * 8; S.zface = hd > 0 ? 1 : -1; } else { S.zface = 1; S.zwalk = 0; }
+      var hd = 70 - S.zx; if (Math.abs(hd) > 3) { S.zx += Math.sign(hd) * 80 * dt; S.zwalk += dt * 8; S.zface = hd > 0 ? 1 : -1; } else { S.zface = 1; S.zwalk = 0; }
     }
     hud();
   }
@@ -237,7 +237,7 @@ var ZBG = (function () {
     var shake = e === 'fur' && !ch ? Math.sin(performance.now() / 30) * 2 : 0;
     shadow(S.zx, 46);
     sprite(name, S.zx + shake, FEET, ch ? 282 : 272, S.zface < 0, ch ? step * 0.05 : 0, bob);
-    if (e === 'fur') { X.font = '38px sans-serif'; X.textAlign = 'center'; X.fillText('💢', S.zx + S.zface * 44, FEET - 280); }
+    if (e === 'fur') { X.font = '38px sans-serif'; X.textAlign = 'center'; X.fillText('💢', S.zx + S.zface * 52, FEET - 300); }
   }
   function draw() {
     X.clearRect(0, 0, W, H);
@@ -255,7 +255,7 @@ var ZBG = (function () {
       else { X.font = '900 ' + f.size + 'px Cairo, Tahoma, Arial'; X.textAlign = 'center'; X.textBaseline = 'middle'; X.fillStyle = f.col; X.strokeStyle = '#000'; X.lineWidth = 5; X.strokeText(f.txt, f.x, f.y); X.fillText(f.txt, f.x, f.y); }
       X.restore();
     });
-    if (S.sayT > 0) bubble(S.say, Math.max(140, S.zx), FEET - 330);
+    if (S.sayT > 0) bubble(S.say, Math.max(150, S.zx + 40), FEET - 330);
     var msg = S.hintT > 0 ? S.hint : '';
     if (msg) {
       X.save(); X.font = '800 22px Cairo, Tahoma, Arial'; X.textAlign = 'center'; X.textBaseline = 'middle'; X.direction = 'rtl';

@@ -160,8 +160,8 @@
     $('huwLoad').classList.remove('on');
   }
   function lost(reason) { $('lr').innerHTML = esc(reason) + '<br>المشهد هيتعاد من الأول والوقت هيبدأ من جديد.'; $('lose').classList.add('on'); }
-  function confetti() {
-    for (var i = 0; i < 46; i++) { var f = document.createElement('div'); f.className = 'cf'; f.textContent = ['💧', '🎬', '⭐', '🏆', '🍫'][i % 5]; f.style.left = Math.random() * 100 + 'vw'; f.style.animationDuration = (2 + Math.random() * 3) + 's'; f.style.animationDelay = Math.random() * 1.5 + 's'; document.body.appendChild(f); setTimeout(function (x) { x.remove(); }.bind(null, f), 7000); }
+  function confetti(set) {
+    for (var i = 0; i < 46; i++) { var f = document.createElement('div'); f.className = 'cf'; f.textContent = (set || ['💧', '🎬', '⭐', '🏆', '🍫'])[i % 5]; f.style.left = Math.random() * 100 + 'vw'; f.style.animationDuration = (2 + Math.random() * 3) + 's'; f.style.animationDelay = Math.random() * 1.5 + 's'; document.body.appendChild(f); setTimeout(function (x) { x.remove(); }.bind(null, f), 7000); }
   }
   function won(res) {
     PENDING = res;
@@ -241,7 +241,7 @@
     $('zbWtr').textContent = res.mistakes ? res.mistakes + ' غلطة' : 'من غير ولا غلطة! 🌟';
     $('zbWpts').style.display = 'none'; $('zbWst').textContent = res.practice ? 'ده كان تمرين، ماتسجلش.' : 'بنسجّل نتيجتك الرسمية…';
     $('zbTop').innerHTML = ''; $('zbPa').style.display = res.practice ? '' : 'none';
-    $('zbWin').classList.add('on'); confetti();
+    $('zbWin').classList.add('on'); confetti(['♻️', '🎬', '⭐', '🏆', '🌿']);
     if (!res.practice) zbSubmit();
   }
   function zbSubmit() {
