@@ -22,7 +22,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.1.0';
+var VERSION = '1.2.0';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -182,15 +182,15 @@ var API = {
       bust_();
     }
     return { ms: ms, trips: check.trips, points: pts, best: improved, bestMs: improved ? ms : prevMs,
-             top: gameTop_(10), me: me_(who.mobile) };
+             top: truthy_(s.board_public) ? gameTop_(10) : [], me: me_(who.mobile) };
   },
 
-  gameBoard: function () { return { top: gameTop_(10) }; },
+  gameBoard: function (p) { return truthy_(settings_().board_public) || isAdmin_(p) ? { top: gameTop_(10) } : { top: [] }; },
 
   // ---- scoreboard ----
-  board: function () {
+  board: function (p) {
     var s = settings_();
-    if (!truthy_(s.board_public)) return { ok: false, error: 'board_hidden' };
+    if (!truthy_(s.board_public) && !isAdmin_(p)) return { ok: false, error: 'board_hidden' };
     var c = CacheService.getScriptCache().get('board');
     if (c) return JSON.parse(c);
     var b = computeBoard_();
@@ -564,6 +564,7 @@ function staff_(p) {
   if (!raw) throw new Error('staff_login_expired');
   return JSON.parse(raw);
 }
+function isAdmin_(p) { try { return !!(p && p.staffToken) && staff_(p).role === 'admin'; } catch (e) { return false; } }
 function staffAdmin_(p) { var st = staff_(p); if (st.role !== 'admin') throw new Error('forbidden'); return st; }
 function staffScores_(st) {
   return rows_('Ledger').filter(function (r) {

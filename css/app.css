@@ -172,3 +172,17 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--gold);he
 .ctrl .acts button.go{background:var(--red2);border-color:var(--red2)}.ctrl .acts button.ok{background:#3bb85a;border-color:#3bb85a}
 .chip{display:inline-block;border-radius:20px;padding:1px 9px;font-size:11px;font-weight:800;margin-inline-start:6px}
 .chip.waiting{background:#ffffff22}.chip.live{background:var(--red2)}.chip.ended{background:#e0a000;color:#3a2600}.chip.closed{background:#3bb85a}.chip.absent{background:#555}
+
+/* board + scoring rules: admins only (v1.2.0) */
+body:not(.is-admin) .adminonly{display:none!important}
+body.is-admin .publiconly{display:none!important}
+/* game loading cover (v1.2.0): shows while the server starts the official timer */
+#huwLoad{position:fixed;inset:0;z-index:41;display:none;align-items:center;justify-content:center;background:linear-gradient(#050a1ea0,#050a1ef0),url(../assets/huw-river.jpg) center/cover;text-align:center;padding:24px}
+#huwLoad.on{display:flex}
+#huwLoad .box{border:2px solid var(--gold);border-radius:18px;padding:22px 18px;background:#0a1228cc;max-width:360px;width:100%}
+#huwLoad .k{font-family:Oswald;letter-spacing:2px;font-size:11px;color:var(--gold)}
+#huwLoad b{display:block;font-size:40px;color:var(--gold);margin:6px 0 4px}
+#huwLoad .drops i{display:inline-block;font-style:normal;font-size:26px;margin:0 6px;animation:huwDrop 1s ease-in-out infinite}
+#huwLoad .drops i:nth-child(2){animation-delay:.15s}#huwLoad .drops i:nth-child(3){animation-delay:.3s}
+#huwLoad p{color:#cfe8f0;margin:12px 0 0;font-weight:700}
+@keyframes huwDrop{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-10px);opacity:1}}
