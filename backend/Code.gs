@@ -22,7 +22,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.3.0';
+var VERSION = '1.4.0';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -447,8 +447,24 @@ function syncTeams_() {
   var list = Object.keys(byNo).map(function (k) { return byNo[k]; }).sort(function (a, b) { return a.team_no - b.team_no; });
   sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), 6).clearContent();
   if (list.length) sh.getRange(2, 1, list.length, 6).setValues(list.map(function (t) { return [t.team_no, t.studio, t.film, t.director, t.members, t.active]; }));
-  bust_();
+  delete _cache.Teams;
+  addNewTeamsToRunningOrder_(list);
+  bust_(); CacheService.getScriptCache().remove('gtState');
   return list.length;
+}
+
+// a team that registers after the running order was made goes to the end of the order (half 2 once half 1 has 9)
+function addNewTeamsToRunningOrder_(list) {
+  var ro = sheet_('RunningOrder'); if (!ro || ro.getLastRow() < 2) return;
+  var rows = rows_('RunningOrder'), have = {}, maxOrder = 0, half1 = 0;
+  rows.forEach(function (r) { have[+r.team_no] = 1; maxOrder = Math.max(maxOrder, +r.order || 0); if (+r.half === 1) half1++; });
+  var add = [];
+  list.forEach(function (t) {
+    if (have[t.team_no] || !truthy_(t.active)) return;
+    var half = half1 < 9 ? 1 : 2; if (half === 1) half1++;
+    add.push([++maxOrder, half, t.team_no, 'waiting', '', '', '', 'FALSE', '', '']);
+  });
+  if (add.length) { ro.getRange(ro.getLastRow() + 1, 1, add.length, 10).setValues(add); delete _cache.RunningOrder; }
 }
 
 // ===================== Scoreboard tab (for Omar in the sheet) =====================
@@ -469,6 +485,7 @@ function writeScoreboard_() {
 
 // every 10 min (setup() installs it)
 function cron() {
+  try { syncTeams_(); } catch (e) { log_('error', 'cron.syncTeams', String(e)); }   // form edits (studio, film, director, stars) flow in automatically
   try { importQR_(); } catch (e) { log_('error', 'cron.importQR', String(e)); }
   try { writeScoreboard_(); } catch (e) { log_('error', 'cron.scoreboard', String(e)); }
 }
