@@ -66,12 +66,13 @@ clock += 5000; assert.strictEqual(call({ action: 'gameFinish', mobile: '01225181
 assert.strictEqual(call({ action: 'gameFinish', mobile: '01225181610', token: tok, runId: s.runId, moves: sol }).error, 'run_expired', 'one finish per run');
 s = call({ action: 'gameStart', mobile: '01225181610', token: tok }); clock += 90000;
 assert.strictEqual(call({ action: 'gameFinish', mobile: '01225181610', token: tok, runId: s.runId, moves: [['R', 'S']] }).error, 'rule4_trip_1');
-s = call({ action: 'gameStart', mobile: '01225181610', token: tok }); clock += 150000;
+s = call({ action: 'gameStart', mobile: '01225181610', token: tok }); const s2 = call({ action: 'gameStart', mobile: '01225181610', token: tok }); clock += 150000;
 let f = call({ action: 'gameFinish', mobile: '01225181610', token: tok, runId: s.runId, moves: sol });
 assert(f.ok && f.points === 28 && f.best, JSON.stringify(f)); assert.strictEqual(f.me.points, 35);
-s = call({ action: 'gameStart', mobile: '01225181610', token: tok }); clock += 300000;
-f = call({ action: 'gameFinish', mobile: '01225181610', token: tok, runId: s.runId, moves: sol });
-assert(f.ok && f.points === 25 && !f.best && f.me.points === 35, 'worse run does not replace best');
+// v1.3.0: first correct solve locks the game
+assert.strictEqual(call({ action: 'gameFinish', mobile: '01225181610', token: tok, runId: s2.runId, moves: sol }).error, 'huw_done', 'a run opened earlier cannot replace the first solve');
+assert.strictEqual(call({ action: 'gameStart', mobile: '01225181610', token: tok }).error, 'huw_done', 'no new run after a correct solve');
+assert.strictEqual(call({ action: 'me', mobile: '01225181610', token: tok }).me.points, 35);
 assert.strictEqual(main.getSheetByName('Ledger').d.filter(x => String(x[0]).startsWith('game:huw')).length, 1);
 // staff
 const staff = main.getSheetByName('Staff').d; const pin = role => String(staff.find(x => x[1] === role)[3]);

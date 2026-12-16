@@ -43,6 +43,13 @@ async def main():
         assert not await pg.is_visible('#wTop'), 'game top-10 hidden from public'
         assert await pg.is_visible('#win [data-go=home]'), 'public gets a home button'
         await pg.screenshot(path=f'{OUT}/08b_win_public.png', full_page=False)
+        # v1.3.0: first correct solve locks the game
+        assert not await pg.is_visible('#pa'), 'no play-again after a counted solve'
+        await pg.click('#win [data-go=home]'); await pg.wait_for_timeout(500)
+        await pg.goto(URL + '#huw'); await pg.wait_for_timeout(900)
+        assert await pg.is_visible('#huwIntro') and not await pg.is_visible('#huwPlay'), 'play button gone after a correct solve'
+        assert 'اتقفلت' in await pg.inner_text('#huwBest')
+        await pg.screenshot(path=f'{OUT}/08c_huw_locked.png', full_page=True)
         await pg.goto(URL + '#board'); await pg.wait_for_timeout(600)
         assert await pg.is_visible('#v-home'), 'public #board goes home'
         await pg.goto(URL + '#how'); await pg.wait_for_timeout(600)

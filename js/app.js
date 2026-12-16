@@ -5,7 +5,7 @@
   var LS = 'octMe_v1', CFG = null, ME = null, PENDING = null, AFTER_REG = null, STAFF = null, boardTab = 'teams', boardTimer = null, curTeam = null;
   var ERR = {
     bad_mobile: 'رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 01.', bad_name: 'اكتب اسمك.', bad_team: 'اختار فريقك من القايمة.',
-    not_registered: 'محتاج تسجّل الأول.', game_closed: 'اللعبة مقفولة دلوقتي.', run_expired: 'المحاولة دي خلص وقتها، ابدأ تاني.',
+    not_registered: 'محتاج تسجّل الأول.', game_closed: 'اللعبة مقفولة دلوقتي.', huw_done: 'إنت حليتها خلاص ونقطك اتحسبت — كل واحد ليه حل صح واحد بس.', run_expired: 'المحاولة دي خلص وقتها، ابدأ تاني.',
     too_fast: 'الحل ده أسرع من الطبيعي، ماتسجلش.', bad_pin: 'الرقم السري غلط.', staff_login_expired: 'ادخل بالرقم السري تاني.',
     scoring_closed: 'التسجيل مقفول دلوقتي.', vote_closed: 'التصويت على الفقرة دي اتقفل.', already_voted: 'إنت صوّت للفقرة دي قبل كده ✓', own_team: 'ماينفعش تصوّت لفريقك 😉',
     act_not_started: 'الفقرة لسه مابدأتش.', act_closed: 'الفقرة اتقفلت، اطلب من رئيس اللجنة يفتحها.', another_live: 'فيه فقرة تانية شغالة، انهيها الأول.', not_live: 'الفقرة مش شغالة.', judges_missing: 'لسه مش كل الحكام سلّموا.', already_started: 'الفقرة بدأت، ماينفعش تتحرك.', bad_device: 'افتح الصفحة من المتصفح العادي.', bad_points: 'السكور برّه الحدود المسموحة.', forbidden: 'مش مسموح لك تسجّل ده.', board_hidden: 'السكوربورد هيظهر قريب 🎬'
@@ -105,10 +105,19 @@
   }
 
   // ---------------- game ----------------
-  function renderHuwIntro() {
+  function refreshMe() {
+    if (!ME) return;
+    API.call('me', { mobile: ME.mobile, token: ME.token }).then(function (r) {
+      ME.me = r.me; store(ME); if ($('huwIntro').style.display !== 'none') { var e = $('huwErr').textContent; renderHuwIntro(true); $('huwErr').textContent = e; }
+    }).catch(function () {});
+  }
+  function renderHuwIntro(noFetch) {
+    if (!noFetch) refreshMe();
     $('huwIntro').style.display = ''; $('huwGame').style.display = 'none'; $('huwErr').textContent = '';
     var m = ME && ME.me;
-    $('huwBest').innerHTML = m && m.huwBestMs ? 'أحسن وقت ليك: <b style="color:var(--gold)">' + HUW.fmtP(m.huwBestMs) + '</b> · ' + m.huwBestPts + ' نقطة' : 'لاعب: <b>' + esc(m ? m.name : '') + '</b>';
+    var done = !!(m && m.huwBestMs);   // one correct solve per person: after it the game is locked
+    $('huwBest').innerHTML = done ? '✓ حليتها في <b style="color:var(--gold)">' + HUW.fmtP(m.huwBestMs) + '</b> · ' + m.huwBestPts + ' نقطة اتحسبت ليك<br>كل واحد ليه حل صح واحد بس، فاللعبة اتقفلت عليك.' : 'لاعب: <b>' + esc(m ? m.name : '') + '</b> · لو غلطت تعيد، وأول حل صح هو اللي بيتحسب.';
+    $('huwPlay').style.display = done ? 'none' : '';
   }
   function countdown(cb) {
     var L = $('leader'), n = 3; L.classList.add('on'); $('leaderN').textContent = n;
@@ -131,6 +140,7 @@
           clearTimeout(slow); $('huwLoad').classList.remove('on');
           var c = e.code || e.message;
           if (c === 'not_registered') { ME = null; store(null); AFTER_REG = 'huw'; go('register'); return; }
+          if (c === 'huw_done') { refreshMe(); $('huwErr').textContent = err(e); $('huwPlay').style.display = 'none'; $('huwPlay').disabled = false; return; }
           if (c === 'game_closed') { $('huwErr').textContent = err(e); $('huwPlay').disabled = false; return; }
           toast('مفيش اتصال: هتلعب تمرين من غير تسجيل وقت'); launch(null);
         });
@@ -152,7 +162,7 @@
     $('wt').textContent = HUW.fmtP(res.clientMs);
     $('wtr').textContent = 'اتحلت في ' + res.moves.length + ' رحلة' + (res.moves.length === 11 ? ' — حل مثالي! 🌟' : ' (أحسن حل 11)');
     $('wpts').style.display = 'none'; $('wst').textContent = res.practice ? 'ده كان تمرين، الوقت ماتسجلش.' : 'بنسجّل وقتك الرسمي…';
-    $('wTop').innerHTML = '';
+    $('wTop').innerHTML = ''; $('pa').style.display = res.practice ? '' : 'none';
     $('win').classList.add('on'); confetti();
     if (!res.practice) submit();
   }
@@ -162,9 +172,10 @@
       PENDING = null; ME.me = r.me; store(ME);
       $('wt').textContent = HUW.fmtP(r.ms);
       $('wpts').textContent = '+' + r.points + ' نقطة'; $('wpts').style.display = 'inline-block';
-      $('wst').textContent = r.best ? '✓ ده أحسن وقت ليك واتسجّل في نقطك' : 'أحسن وقت ليك لسه ' + HUW.fmtP(r.bestMs) + ' — هو اللي محسوب';
+      $('wst').textContent = '✓ اتسجّل في نقطك — ده الحل اللي محسوب ليك، واللعبة اتقفلت عليك.'; $('pa').style.display = 'none';
       $('wTop').innerHTML = gameList(r.top);
     }).catch(function (e) {
+      if ((e.code || e.message) === 'huw_done') refreshMe();
       $('wst').innerHTML = esc(err(e)) + (/اتصال/.test(err(e)) ? ' <button class="btn o" id="retry" style="margin-top:6px">إعادة الإرسال</button>' : '');
       var b = $('retry'); if (b) b.onclick = function () { $('wst').textContent = 'بنجرّب تاني…'; submit(); };
     });

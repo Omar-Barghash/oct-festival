@@ -22,7 +22,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.2.0';
+var VERSION = '1.3.0';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -148,6 +148,7 @@ var API = {
     var who = auth_(p);
     var s = settings_();
     if (!truthy_(s.huw_open)) return { ok: false, error: 'game_closed' };
+    if (ledgerGet_('game:huw:' + who.mobile)) return { ok: false, error: 'huw_done' };   // one correct solve per person
     var runId = Utilities.getUuid();
     CacheService.getScriptCache().put('run_' + runId, JSON.stringify({ m: who.mobile, t0: Date.now() }), 21600);
     return { runId: runId };
@@ -171,17 +172,14 @@ var API = {
     sheet_('Plays').appendRow([stamp_(), '\'' + who.mobile, person.name, person.team || '', 'huw', ms, check.trips || 0, check.ok, pts, reason]);
     if (!check.ok) return { ok: false, error: reason };
 
-    // only the best result counts: more points, then faster
+    // only the FIRST correct solve counts; after it the game is locked for this person (Omar, 16 Dec 2026)
     var key = 'game:huw:' + who.mobile;
     var prev = ledgerGet_(key);
-    var prevMs = prev ? +String(prev.note).replace(/[^0-9]/g, '') : Infinity;
-    var improved = !prev || pts > +prev.points || (pts === +prev.points && ms < prevMs);
-    if (improved) {
-      ledgerUpsert_({ key: key, category: 'associate', source: 'game:huw', team_no: person.team || '', mobile: who.mobile,
-        name: person.name, points: pts, max_points: HUW.maxPoints(s), by: 'game', note: 'ms=' + ms + ' trips=' + check.trips });
-      bust_();
-    }
-    return { ms: ms, trips: check.trips, points: pts, best: improved, bestMs: improved ? ms : prevMs,
+    if (prev) return { ok: false, error: 'huw_done' };
+    ledgerUpsert_({ key: key, category: 'associate', source: 'game:huw', team_no: person.team || '', mobile: who.mobile,
+      name: person.name, points: pts, max_points: HUW.maxPoints(s), by: 'game', note: 'ms=' + ms + ' trips=' + check.trips });
+    bust_();
+    return { ms: ms, trips: check.trips, points: pts, best: true, bestMs: ms, done: true,
              top: truthy_(s.board_public) ? gameTop_(10) : [], me: me_(who.mobile) };
   },
 
