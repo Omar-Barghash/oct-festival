@@ -453,15 +453,16 @@ function syncTeams_() {
   return list.length;
 }
 
-// a team that registers after the running order was made goes to the end of the order (half 2 once half 1 has 9)
+// a team that registers after the running order was made goes to the end of the half that keeps the halves equal
 function addNewTeamsToRunningOrder_(list) {
   var ro = sheet_('RunningOrder'); if (!ro || ro.getLastRow() < 2) return;
-  var rows = rows_('RunningOrder'), have = {}, maxOrder = 0, half1 = 0;
+  var rows = rows_('RunningOrder'), have = {}, maxOrder = 0, half1 = 0, n = rows.length;
   rows.forEach(function (r) { have[+r.team_no] = 1; maxOrder = Math.max(maxOrder, +r.order || 0); if (+r.half === 1) half1++; });
   var add = [];
   list.forEach(function (t) {
     if (have[t.team_no] || !truthy_(t.active)) return;
-    var half = half1 < 9 ? 1 : 2; if (half === 1) half1++;
+    // halves stay equal (Omar, 16 Dec): half 1 holds ceil(n/2) — 13 → 7/6, 14 → 7/7, 16 → 8/8
+    n++; var half = half1 < Math.ceil(n / 2) ? 1 : 2; if (half === 1) half1++;
     add.push([++maxOrder, half, t.team_no, 'waiting', '', '', '', 'FALSE', '', '']);
   });
   if (!add.length) return;
