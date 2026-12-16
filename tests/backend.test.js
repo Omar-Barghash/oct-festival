@@ -45,7 +45,7 @@ const ctx = {
   console
 };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(__dirname + '/../backend/Code.gs', 'utf8').replace("'1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE'", "'MAIN'") + ';this.API_=API;this.doPost_=doPost;this.setup_=setup;this.reset_=function(){_cache={};};', ctx);
+vm.runInContext(fs.readFileSync(__dirname + '/../backend/Code.gs', 'utf8').replace("'1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE'", "'MAIN'") + ';this.API_=API;this.doPost_=doPost;this.setup_=setup;this.cron_=cron;this.reset_=function(){_cache={};};', ctx);
 const call = p => { ctx.reset_(); const r = JSON.parse(ctx.doPost_({ postData: { contents: JSON.stringify(p) } }).text); return r; };
 
 ctx.setup_();
@@ -152,5 +152,20 @@ console.log('gt OK');
   assert.strictEqual(call({ action: 'gameBoard' }).top.length, 0, 'game top hidden from public');
   row[1] = 'TRUE';
   console.log('admin-only board OK');
+}
+
+// v1.4.0 — edits in the registration form flow in on the 10-min cron; late teams join the running order
+{
+  reg.sheets[0].d[1][2] = 'ستوديو متعدّل'; reg.sheets[0].d[1][3] = 'فيلم جديد';
+  reg.sheets[0].d.push(['t', 3, 'فريق متأخر', 'فيلم 3', '', 'حد', '', '', '', 'x', '']);
+  ctx.reset_(); ctx.cron_();
+  const cf = call({ action: 'config' });
+  assert.strictEqual(cf.teams.length, 3, 'new team synced');
+  const t1 = cf.teams.find(t => +t.no === 1 || +t.team_no === 1);
+  assert(JSON.stringify(t1).includes('ستوديو متعدّل') && JSON.stringify(t1).includes('فيلم جديد'), 'edited names synced: ' + JSON.stringify(t1));
+  const gs = call({ action: 'gtState' });
+  assert.strictEqual(gs.acts.length, 3, 'late team added to running order'); assert.strictEqual(gs.acts[2].team, 3);
+  assert(JSON.stringify(gs.acts).includes('ستوديو متعدّل'), 'Got Talent shows the new studio name');
+  console.log('team auto-sync OK');
 }
 console.log('backend OK · board:', JSON.stringify(b.teams.map(t => [t.no, t.total, t.parts])));
