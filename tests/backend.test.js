@@ -75,6 +75,20 @@ assert.strictEqual(f.attempts, 4, 'four «أكشن» presses before the first co
 assert.strictEqual(call({ action: 'gameFinish', mobile: '01225181610', token: tok, runId: s2.runId, moves: sol }).error, 'huw_done', 'a run opened earlier cannot replace the first solve');
 assert.strictEqual(call({ action: 'gameStart', mobile: '01225181610', token: tok }).error, 'huw_done', 'no new run after a correct solve');
 assert.strictEqual(call({ action: 'me', mobile: '01225181610', token: tok }).me.points, 35);
+// «ازاي تخنق زينب؟»
+const ZR = require('../js/zb-rules.js');
+const zlog = ZR.ITEMS.map((it, i) => [it[0], it[2], 2000 + i * 2000]); zlog.unshift(['battery', 0, 500]);
+let z = call({ action: 'zbStart', mobile: '01225181610', token: tok }); assert(z.runId && z.attempt === 1 && z.timeSec === 180);
+clock += 10000; assert.strictEqual(call({ action: 'zbFinish', mobile: '01225181610', token: tok, runId: z.runId, log: zlog }).error.indexOf('clock_'), 0, 'log ahead of the server clock');
+z = call({ action: 'zbStart', mobile: '01225181610', token: tok }); clock += 400000;
+assert.strictEqual(call({ action: 'zbFinish', mobile: '01225181610', token: tok, runId: z.runId, log: zlog }).error, 'time_up');
+z = call({ action: 'zbStart', mobile: '01225181610', token: tok }); clock += 70000;
+let zf = call({ action: 'zbFinish', mobile: '01225181610', token: tok, runId: z.runId, log: JSON.stringify(zlog) });
+assert(zf.ok, JSON.stringify(zf)); assert.strictEqual(zf.mistakes, 1); assert.strictEqual(zf.points, 25); assert.strictEqual(zf.attempts, 3);
+assert.strictEqual(zf.me.zbBestPts, 25); assert.strictEqual(zf.me.zbMistakes, 1); assert.strictEqual(zf.me.points, 60);
+assert.strictEqual(call({ action: 'zbStart', mobile: '01225181610', token: tok }).error, 'zb_done', 'locked after the first win');
+assert.strictEqual(call({ action: 'zbBoard' }).top[0].mistakes, 1);
+assert.strictEqual(call({ action: 'config' }).zb.finish, 20);
 assert.strictEqual(main.getSheetByName('Ledger').d.filter(x => String(x[0]).startsWith('game:huw')).length, 1);
 // staff
 const staff = main.getSheetByName('Staff').d; const pin = role => String(staff.find(x => x[1] === role)[3]);

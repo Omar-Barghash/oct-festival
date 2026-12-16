@@ -8,6 +8,7 @@
  *
  * Sources that write to the Ledger:
  *   game:huw      — «جحيم تحت الماء» online game (server-verified moves + server time)
+ *   game:zb       — «ازاي تخنق زينب؟» sorting game (server replays the deposit log + server time)
  *   qr            — QR quest points, imported from the QR Quest Results sheet (read-only)
  *   station:<id>  — activity station score per team (station scorer, PIN)
  *   poster        — poster committee score per team per committee member (PIN)
@@ -22,7 +23,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.4.1';
+var VERSION = '1.5.0';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -49,6 +50,15 @@ var DEFAULT_SETTINGS = [
   ['huw_good_sec', 240, 'لو الوقت أقل من أو يساوي ده (ثانية)…'],
   ['huw_points_good', 3, '…ياخد البونص ده'],
   ['huw_min_sec', 20, 'أي حل أسرع من كده يترفض (غش)'],
+  ['zb_open', 'TRUE', '«ازاي تخنق زينب؟» مفتوحة؟ TRUE / FALSE'],
+  ['zb_time_sec', 180, 'وقت «زينب» (ثانية) — لو خلص اللاعب يخسر'],
+  ['zb_points_finish', 20, 'نقط إنهاء «زينب» (فرز الـ30 قطعة)'],
+  ['zb_points_clean', 5, 'بونص من غير ولا غلطة'],
+  ['zb_fast_sec', 90, 'لو الوقت أقل من أو يساوي ده (ثانية)…'],
+  ['zb_points_fast', 5, '…ياخد البونص ده'],
+  ['zb_good_sec', 130, 'لو الوقت أقل من أو يساوي ده (ثانية)…'],
+  ['zb_points_good', 3, '…ياخد البونص ده'],
+  ['zb_min_sec', 25, 'أي فرز أسرع من كده يترفض (غش)'],
   ['qr_import', 'TRUE', 'سحب نقط كوادر الـQR أوتوماتيك؟'],
   ['board_public', 'TRUE', 'السكوربورد ظاهر للناس؟'],
   ['scoring_open', 'TRUE', 'الحكام والمحطات يقدروا يسجلوا؟']
@@ -105,6 +115,7 @@ var API = {
         .map(function (x) { return { id: x.id, name: x.name_ar, en: x.name_en, max: +x.max_points }; }),
       huw: { open: truthy_(s.huw_open), finish: +s.huw_points_finish, perfect: +s.huw_points_perfect,
              fastSec: +s.huw_fast_sec, fast: +s.huw_points_fast, goodSec: +s.huw_good_sec, good: +s.huw_points_good },
+      zb: zbCfg_(s),
       boardPublic: truthy_(s.board_public)
     };
   },
@@ -187,6 +198,51 @@ var API = {
 
   gameBoard: function (p) { return truthy_(settings_().board_public) || isAdmin_(p) ? { top: gameTop_(10) } : { top: [] }; },
 
+  // ---- game: «ازاي تخنق زينب؟» (same rules as «جحيم تحت الماء»: first win counts, then locked) ----
+  zbStart: function (p) {
+    var who = auth_(p);
+    var s = settings_();
+    if (!truthy_(s.zb_open)) return { ok: false, error: 'game_closed' };
+    if (ledgerGet_('game:zb:' + who.mobile)) return { ok: false, error: 'zb_done' };
+    var attempt = gameAttempt_('zb_att_', who.mobile, true);
+    var runId = Utilities.getUuid();
+    CacheService.getScriptCache().put('zbrun_' + runId, JSON.stringify({ m: who.mobile, t0: Date.now() }), 21600);
+    return { runId: runId, attempt: attempt, timeSec: +s.zb_time_sec };
+  },
+
+  zbFinish: function (p) {
+    var who = auth_(p);
+    var cache = CacheService.getScriptCache();
+    var raw = cache.get('zbrun_' + p.runId);
+    if (!raw) return { ok: false, error: 'run_expired' };
+    var run = JSON.parse(raw);
+    if (run.m !== who.mobile) return { ok: false, error: 'run_mismatch' };
+    cache.remove('zbrun_' + p.runId);
+    var ms = Date.now() - run.t0;
+    var s = settings_();
+    var log = p.log;
+    if (typeof log === 'string') { try { log = JSON.parse(log); } catch (e) { log = null; } }
+    var check = ZB.replay(log, ms);
+    var reason = check.ok ? '' : check.error;
+    if (check.ok && ms < (+s.zb_min_sec) * 1000) { check.ok = false; reason = 'too_fast'; }
+    if (check.ok && ms > (+s.zb_time_sec + 15) * 1000) { check.ok = false; reason = 'time_up'; }
+    var pts = check.ok ? ZB.points(ms, check.mistakes, zbCfg_(s)) : 0;
+    var person = associate_(who.mobile);
+    sheet_('Plays').appendRow([stamp_(), '\'' + who.mobile, person.name, person.team || '', 'zb', ms, check.mistakes || 0, check.ok, pts, reason]);
+    if (!check.ok) return { ok: false, error: reason };
+    var key = 'game:zb:' + who.mobile;
+    if (ledgerGet_(key)) return { ok: false, error: 'zb_done' };
+    var attempts = gameAttempt_('zb_att_', who.mobile, false) || 1;
+    ledgerUpsert_({ key: key, category: 'associate', source: 'game:zb', team_no: person.team || '', mobile: who.mobile,
+      name: person.name, points: pts, max_points: +s.zb_points_finish + +s.zb_points_clean + +s.zb_points_fast, by: 'game',
+      note: 'ms=' + ms + ' mistakes=' + check.mistakes + ' attempts=' + attempts });
+    bust_();
+    return { ms: ms, mistakes: check.mistakes, points: pts, attempts: attempts, done: true,
+             top: truthy_(s.board_public) ? zbTop_(10) : [], me: me_(who.mobile) };
+  },
+
+  zbBoard: function (p) { return truthy_(settings_().board_public) || isAdmin_(p) ? { top: zbTop_(10) } : { top: [] }; },
+
   // ---- scoreboard ----
   board: function (p) {
     var s = settings_();
@@ -194,7 +250,7 @@ var API = {
     var c = CacheService.getScriptCache().get('board');
     if (c) return JSON.parse(c);
     var b = computeBoard_();
-    var res = { teams: b.teams, associates: b.associates.slice(0, 20).map(stripMobile_), game: gameTop_(10), weights: b.weights, at: Date.now() };
+    var res = { teams: b.teams, associates: b.associates.slice(0, 20).map(stripMobile_), game: gameTop_(10), zb: zbTop_(10), weights: b.weights, at: Date.now() };
     CacheService.getScriptCache().put('board', JSON.stringify(res), 30);
     return res;
   },
@@ -289,6 +345,60 @@ var HUW = {
   maxPoints: function (s) { return +s.huw_points_finish + +s.huw_points_perfect + +s.huw_points_fast; }
 };
 
+// «ازاي تخنق زينب؟» — identical to js/zb-rules.js (tests/rules.test.js checks both)
+var ZB = (function () {
+  // bins: 0 organic · 1 plastic · 2 paper · 3 metal · 4 hazardous
+  var BINS = [
+    { n: 'مخلفات عضوية', s: 'عضوي', c: '#3c9a3f' },
+    { n: 'مخلفات بلاستيكية', s: 'بلاستيك', c: '#2f6fc4' },
+    { n: 'مخلفات ورقية', s: 'ورق', c: '#e0a92a' },
+    { n: 'مخلفات معدنية', s: 'معدن', c: '#7b7f86' },
+    { n: 'مخلفات خطرة', s: 'خطر', c: '#c0392b' }
+  ];
+  // [id, Arabic name, bin]
+  var ITEMS = [
+    ['banana', 'قشرة موز', 0], ['orange', 'قشر برتقال', 0], ['apple', 'بقايا تفاحة', 0],
+    ['egg', 'قشر بيض', 0], ['bread', 'بقايا عيش', 0], ['carrot', 'بقايا خضار', 0],
+    ['bottle', 'زجاجة مياه بلاستيك', 1], ['bag', 'كيس بلاستيك', 1], ['cup', 'كوباية بلاستيك', 1],
+    ['yogurt', 'علبة زبادي', 1], ['shampoo', 'زجاجة شامبو', 1], ['spoon', 'معلقة بلاستيك', 1],
+    ['newspaper', 'جريدة', 2], ['box', 'كرتونة', 2], ['paper', 'ورقة متكرمشة', 2],
+    ['notebook', 'كشكول قديم', 2], ['envelope', 'ظرف ورقي', 2], ['paperbag', 'كيس ورقي', 2],
+    ['tuna', 'علبة تونة', 3], ['soda', 'علبة كانز', 3], ['foil', 'ورق ألومنيوم', 3],
+    ['foodcan', 'علبة فول معدن', 3], ['cap', 'غطا معدن', 3], ['fork', 'شوكة معدن', 3],
+    ['syringe', 'سرنجة مستعملة', 4], ['battery', 'بطارية', 4], ['pills', 'دوا منتهي الصلاحية', 4],
+    ['bulb', 'لمبة فلورسنت', 4], ['spray', 'عبوة مبيد', 4], ['glass', 'كوباية زجاج مكسورة', 4]
+  ];
+  var IDX = {}; ITEMS.forEach(function (it, i) { IDX[it[0]] = i; });
+  var MIN_GAP = 250;   // ms between two deposits: you have to walk to a bin
+
+  function replay(log, ms) {
+    if (!Array.isArray(log) || log.length < ITEMS.length || log.length > 200) return { ok: false, error: 'bad_log' };
+    var done = {}, mistakes = 0, last = -1;
+    for (var i = 0; i < log.length; i++) {
+      var e = log[i];
+      if (!Array.isArray(e) || e.length !== 3 || !(e[0] in IDX)) return { ok: false, error: 'bad_entry_' + (i + 1) };
+      var bin = +e[1], t = +e[2];
+      if (!(bin >= 0 && bin <= 4) || bin !== Math.floor(bin) || !(t >= 0)) return { ok: false, error: 'bad_entry_' + (i + 1) };
+      if (last >= 0 && t - last < MIN_GAP) return { ok: false, error: 'too_quick_' + (i + 1) };
+      if (ms != null && t > ms + 3000) return { ok: false, error: 'clock_' + (i + 1) };
+      last = t;
+      if (done[e[0]]) return { ok: false, error: 'twice_' + (i + 1) };
+      if (ITEMS[IDX[e[0]]][2] === bin) done[e[0]] = 1; else mistakes++;
+    }
+    if (Object.keys(done).length !== ITEMS.length) return { ok: false, error: 'not_finished' };
+    return { ok: true, mistakes: mistakes, sorted: ITEMS.length };
+  }
+  // s: { finish, clean, fastSec, fast, goodSec, good }
+  function points(ms, mistakes, s) {
+    var p = +s.finish;
+    if (mistakes === 0) p += +s.clean;
+    if (ms <= s.fastSec * 1000) p += +s.fast; else if (ms <= s.goodSec * 1000) p += +s.good;
+    return p;
+  }
+  return { BINS: BINS, ITEMS: ITEMS, IDX: IDX, MIN_GAP: MIN_GAP, replay: replay, points: points };
+})();
+
+
 // ===================== scoring model =====================
 function computeBoard_() {
   var s = settings_();
@@ -354,6 +464,7 @@ function me_(mobile) {
   var mine = b.associates.filter(function (a) { return a.mobile === mobile; })[0];
   var teamRow = b.teams.filter(function (t) { return t.no === p.team; })[0];
   var bestGame = ledgerGet_('game:huw:' + mobile);
+  var zbGame = ledgerGet_('game:zb:' + mobile);
   return {
     name: p.name, team: p.team, studio: teamRow ? teamRow.studio : '', tail: mobile.slice(-3),
     points: mine ? mine.pts : 0, qr: mine ? mine.qr : 0, games: mine ? mine.games : 0,
@@ -361,7 +472,11 @@ function me_(mobile) {
     teamRank: teamRow ? b.teams.indexOf(teamRow) + 1 : null,
     huwBestMs: bestGame ? +String(bestGame.note).replace(/^ms=(\d+).*/, '$1') : null,
     huwBestPts: bestGame ? +bestGame.points : null,
-    huwAttempts: bestGame ? noteAttempts_(bestGame.note) : null
+    huwAttempts: bestGame ? noteAttempts_(bestGame.note) : null,
+    zbBestMs: zbGame ? +String(zbGame.note).replace(/^ms=(\d+).*/, '$1') : null,
+    zbBestPts: zbGame ? +zbGame.points : null,
+    zbMistakes: zbGame ? +String(zbGame.note).replace(/.*mistakes=(\d+).*/, '$1') : null,
+    zbAttempts: zbGame ? noteAttempts_(zbGame.note) : null
   };
 }
 
@@ -371,6 +486,24 @@ function gameTop_(n) {
   return rows_('Ledger').filter(function (r) { return r.source === 'game:huw'; })
     .map(function (r) { var ms = +String(r.note).replace(/^ms=(\d+).*/, '$1'); return { name: String(r.name), team: +r.team_no || 0, studio: teamName[+r.team_no] || '', ms: ms, pts: +r.points, tail: String(r.mobile).slice(-3), trips: +String(r.note).replace(/.*trips=(\d+).*/, '$1'), attempts: noteAttempts_(r.note) }; })
     .sort(function (a, b) { return b.pts - a.pts || (a.attempts || 99) - (b.attempts || 99) || a.ms - b.ms; }).slice(0, n);
+}
+
+function zbTop_(n) {
+  var teamName = {};
+  rows_('Teams').forEach(function (t) { teamName[+t.team_no] = String(t.studio || ''); });
+  return rows_('Ledger').filter(function (r) { return r.source === 'game:zb'; })
+    .map(function (r) { var nt = String(r.note); return { name: String(r.name), team: +r.team_no || 0, studio: teamName[+r.team_no] || '', ms: +nt.replace(/^ms=(\d+).*/, '$1'), pts: +r.points, tail: String(r.mobile).slice(-3), mistakes: +nt.replace(/.*mistakes=(\d+).*/, '$1'), attempts: noteAttempts_(nt) }; })
+    .sort(function (a, b) { return b.pts - a.pts || (a.attempts || 99) - (b.attempts || 99) || a.ms - b.ms; }).slice(0, n);
+}
+function zbCfg_(s) {
+  return { open: truthy_(s.zb_open), timeSec: +s.zb_time_sec, finish: +s.zb_points_finish, clean: +s.zb_points_clean,
+           fastSec: +s.zb_fast_sec, fast: +s.zb_points_fast, goodSec: +s.zb_good_sec, good: +s.zb_points_good };
+}
+function gameAttempt_(prefix, mobile, add) {
+  var props = PropertiesService.getScriptProperties(), k = prefix + mobile;
+  if (!add) return +props.getProperty(k) || 0;
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { var n = (+props.getProperty(k) || 0) + 1; props.setProperty(k, String(n)); return n; } finally { lock.releaseLock(); }
 }
 
 // attempts at «جحيم تحت الماء» per person (Script Properties: survives restarts, one key per mobile)

@@ -10,8 +10,8 @@
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/fonts.css?v=1.3.0">
-<link rel="stylesheet" href="css/app.css?v=1.3.0">
+<link rel="stylesheet" href="css/fonts.css?v=1.5.0">
+<link rel="stylesheet" href="css/app.css?v=1.5.0">
 </head>
 <body>
 <div class="curt l"></div><div class="curt r"></div>
@@ -32,6 +32,12 @@
       <span class="ico">🚣</span>
       <b class="ruqaa" style="font-size:30px;color:var(--gold)">جحيم تحت الماء</b>
       <small>وصّل الشخصيات الست للضفة التانية من غير ما المية تختل.</small>
+    </div>
+    <div class="tile big zbtile" data-go="zb">
+      <span class="tag">لعبة جديدة · العب واكسب نقط</span>
+      <img class="zbthumb" src="assets/zb/f_fur.jpg" alt="">
+      <b class="ruqaa" style="font-size:30px;color:var(--gold)">ازاي تخنق زينب؟</b>
+      <small>افرز زبالة المطبخ في الصندوق الصح قبل ما زينب تمسكك!</small>
     </div>
     <div class="tile big gt" data-go="vote"><span class="tag" id="voteTag">OCT Got Talent</span><span class="ico">🎭</span><b class="ruqaa" style="font-size:28px;color:var(--gold)">صوّت لزمايلك</b><small>بعد كل فقرة على المسرح بيفتح التصويت 5 دقايق.</small></div>
     <div class="tile adminonly" data-go="board"><span class="ico">🏆</span><b>السكوربورد</b><small>أحسن فريق وأحسن أسوشيت</small></div>
@@ -72,6 +78,7 @@
     <ul class="rules">
       <li><b>كوادر الـQR</b> المتعلّقة في المصنع: كل كادر بنقط، والكادر الذهبي بـ20.</li>
       <li><b>«جحيم تحت الماء»</b> أونلاين: <span id="howHuw">20 نقطة للحل + بونص للحل المثالي والسرعة</span>. أحسن محاولة بس اللي بتتحسب.</li>
+      <li><b>«ازاي تخنق زينب؟»</b> أونلاين: <span id="howZb">20 نقطة لفرز الـ30 قطعة + بونص من غير غلط والسرعة</span>. أول مرة تخلّص فيها بس اللي بتتحسب.</li>
     </ul>
     <h3 style="color:var(--gold);margin-top:14px">نقط فريقك (أحسن فريق)</h3>
     <ul class="rules" id="howTeam"></ul>
@@ -120,6 +127,41 @@
   </div>
 </section>
 
+<!-- ================= GAME: HOW TO DRIVE ZEINAB CRAZY ================= -->
+<section class="view" id="v-zb">
+  <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
+  <div id="zbIntro">
+    <div class="zbposter"><img src="assets/zb/poster.jpg" alt="ازاي تخنق زينب؟"><div class="zbtitle"><b class="ruqaa">ازاي تخنق زينب؟</b><span>تحدي فرز المخلفات · Waste Sorting Challenge</span></div></div>
+    <div class="card">
+      <ul class="rules">
+        <li>زينب مش طايقة الزبالة في المطبخ. <b>لِم الـ30 قطعة من الأرض</b> وارمي كل واحدة في <b>الصندوق الصح</b>.</li>
+        <li>دوس على القطعة تروح تلمّها، وبعدين دوس على الصندوق ترميها فيه. (أو الأسهم وزرار ✋)</li>
+        <li>كل غلطة بتعصّب زينب أكتر… ولو اتعصبت قوي هتجري وراك! لو مسكتك 3 مرات تخسر.</li>
+        <li>عندك <b id="zbLimit">3 دقايق</b>. أول مرة تخلّص فيها هي اللي بتتحسب، وبعدها اللعبة بتتقفل عليك.</li>
+      </ul>
+      <div class="zbbins"><span style="--c:#3c9a3f">🌿 عضوي</span><span style="--c:#2f6fc4">🧴 بلاستيك</span><span style="--c:#e0a92a">📄 ورق</span><span style="--c:#7b7f86">🥫 معدن</span><span style="--c:#c0392b">☣️ خطر</span></div>
+      <div class="sub" style="text-align:center;font-size:12px;margin-top:6px">الخطر: سرنجات، بطاريات، أدوية، لمبات فلورسنت، مبيدات، زجاج مكسور.</div>
+      <div id="zbBest" class="sub" style="text-align:center;margin-top:10px"></div>
+      <div class="err" id="zbErr" style="text-align:center"></div>
+      <button class="btn" id="zbPlay" style="margin-top:8px">🎬 أكشن! ابدأ الوقت</button>
+      <div class="sub" style="text-align:center;margin-top:8px;font-size:12px" id="zbPts"></div>
+    </div>
+  </div>
+  <div id="zbGame" style="display:none">
+    <div class="zbhud">
+      <div class="zbz"><img id="zbFace" alt=""><span id="zbMood">هادية</span></div>
+      <div><span id="zbLives">❤️❤️❤️</span></div>
+      <div>⏱<b id="zbTime">03:00</b></div>
+      <div>فرز<b id="zbDone">0/30</b></div>
+      <div>❌<b id="zbMist">0</b></div>
+      <button class="zbsnd" id="zbSnd" aria-label="الصوت">🔊</button>
+    </div>
+    <canvas id="zbCv" aria-label="مطبخ زينب"></canvas>
+    <div class="zbctl"><button id="zbR" aria-label="يمين">▶</button><button id="zbA" class="act" aria-label="التقط أو ارمي">✋</button><button id="zbL" aria-label="شمال">◀</button></div>
+    <div class="row2"><button class="btn o" id="zbRs">↻ ابدأ من الأول</button></div>
+  </div>
+</section>
+
 <!-- ================= VOTE (OCT Got Talent audience) ================= -->
 <section class="view" id="v-vote">
   <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
@@ -140,7 +182,7 @@
 <section class="view" id="v-board">
   <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
   <div class="tabs" id="bTabs">
-    <button data-t="teams" class="on">الفرق</button><button data-t="people">الأسوشيتس</button><button data-t="game">جحيم تحت الماء</button><button data-t="gt">Got Talent</button>
+    <button data-t="teams" class="on">الفرق</button><button data-t="people">الأسوشيتس</button><button data-t="game">جحيم تحت الماء</button><button data-t="zb">زينب</button><button data-t="gt">Got Talent</button>
   </div>
   <div class="card" style="padding:8px 10px">
     <div id="bBody"><div class="empty">جاري التحميل…</div></div>
@@ -232,12 +274,32 @@
   <p style="color:#7fe3f0;font-weight:700;margin-top:12px">قلّل · أعد الاستخدام · جدّد — كل قطرة بتفرق</p>
   <div class="row2"><button class="btn o" id="pa">↻ العب تاني</button><button class="btn o adminonly" data-go="board">السكوربورد</button><button class="btn o publiconly" data-go="home">🏠 الرئيسية</button></div>
 </div></div>
+<div id="zbLoad" aria-live="polite"><div class="box"><img src="assets/zb/f_fur.jpg" alt=""><div class="k">OCT FILM FESTIVAL · NOW SHOWING</div><b class="ruqaa">ازاي تخنق زينب؟</b><p id="zbLoadT">جاري تجهيز المطبخ… الوقت لسه مابدأش</p></div></div>
+<div class="ov" id="zbLose"><div class="inner">
+  <img class="zbface" src="assets/zb/f_fur.jpg" alt=""><h2>زينب كسبت المرة دي!</h2><p id="zbLr"></p>
+  <button class="btn" id="zbTa" style="margin-top:14px">🎬 إعادة المشهد</button>
+  <div class="row2"><button class="btn o" data-go="home">🏠 الرئيسية</button></div>
+</div></div>
+<div class="ov" id="zbWin"><div class="inner">
+  <img class="zbface" src="assets/zb/f_happy.jpg" alt="">
+  <h2>المطبخ نضف وزينب انبسطت!</h2>
+  <p id="zbWn"></p>
+  <div class="time" id="zbWt">00:00.0</div>
+  <p id="zbWtr"></p>
+  <div class="pts" id="zbWpts" style="display:none"></div>
+  <p id="zbWst" style="color:#7fe3f0;font-weight:700"></p>
+  <div class="card adminonly" style="text-align:start;padding:8px 10px"><h3 style="color:var(--gold);text-align:center;font-size:15px">🏆 أحسن 10 في «ازاي تخنق زينب؟»</h3><ol class="lb" id="zbTop"></ol></div>
+  <p style="color:#7fe3f0;font-weight:700;margin-top:12px">افرز صح من المصدر — كل حاجة في مكانها بتفرق</p>
+  <div class="row2"><button class="btn o" id="zbPa">↻ العب تاني</button><button class="btn o adminonly" data-go="board">السكوربورد</button><button class="btn o publiconly" data-go="home">🏠 الرئيسية</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
-<script src="js/config.js?v=1.3.0"></script>
-<script src="js/huw-rules.js?v=1.3.0"></script>
-<script src="js/api.js?v=1.3.0"></script>
-<script src="js/huw.js?v=1.3.0"></script>
-<script src="js/app.js?v=1.3.0"></script>
+<script src="js/config.js?v=1.5.0"></script>
+<script src="js/huw-rules.js?v=1.5.0"></script>
+<script src="js/zb-rules.js?v=1.5.0"></script>
+<script src="js/api.js?v=1.5.0"></script>
+<script src="js/huw.js?v=1.5.0"></script>
+<script src="js/zb.js?v=1.5.0"></script>
+<script src="js/app.js?v=1.5.0"></script>
 </body>
 </html>
