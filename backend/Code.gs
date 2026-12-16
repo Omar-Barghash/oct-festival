@@ -22,7 +22,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.4.0';
+var VERSION = '1.4.1';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -464,7 +464,13 @@ function addNewTeamsToRunningOrder_(list) {
     var half = half1 < 9 ? 1 : 2; if (half === 1) half1++;
     add.push([++maxOrder, half, t.team_no, 'waiting', '', '', '', 'FALSE', '', '']);
   });
-  if (add.length) { ro.getRange(ro.getLastRow() + 1, 1, add.length, 10).setValues(add); delete _cache.RunningOrder; }
+  if (!add.length) return;
+  ro.getRange(ro.getLastRow() + 1, 1, add.length, 10).setValues(add); delete _cache.RunningOrder;
+  // keep each half together: half 1 first, then half 2, each in its existing order; renumber 1..n
+  var all = ro.getRange(2, 1, ro.getLastRow() - 1, 10).getValues().filter(function (r) { return r.join('') !== ''; });
+  all.sort(function (a, b) { return (+a[1] - +b[1]) || (+a[0] - +b[0]); });
+  all.forEach(function (r, i) { r[0] = i + 1; });
+  ro.getRange(2, 1, all.length, 10).setValues(all); delete _cache.RunningOrder;
 }
 
 // ===================== Scoreboard tab (for Omar in the sheet) =====================

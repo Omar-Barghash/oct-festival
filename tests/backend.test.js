@@ -164,7 +164,8 @@ console.log('gt OK');
   const t1 = cf.teams.find(t => +t.no === 1 || +t.team_no === 1);
   assert(JSON.stringify(t1).includes('ستوديو متعدّل') && JSON.stringify(t1).includes('فيلم جديد'), 'edited names synced: ' + JSON.stringify(t1));
   const gs = call({ action: 'gtState' });
-  assert.strictEqual(gs.acts.length, 3, 'late team added to running order'); assert.strictEqual(gs.acts[2].team, 3);
+  assert.strictEqual(gs.acts.length, 3, 'late team added to running order');
+  assert.deepStrictEqual(gs.acts.map(a => [a.team, +a.half]), [[1, 1], [3, 1], [2, 2]], 'late team sits at the end of half 1, before half 2: ' + JSON.stringify(gs.acts.map(a => [a.team, a.half])));
   assert(JSON.stringify(gs.acts).includes('ستوديو متعدّل'), 'Got Talent shows the new studio name');
   console.log('team auto-sync OK');
 }
