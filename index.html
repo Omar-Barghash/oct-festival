@@ -10,8 +10,8 @@
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/fonts.css?v=1.6.1">
-<link rel="stylesheet" href="css/app.css?v=1.6.1">
+<link rel="stylesheet" href="css/fonts.css?v=1.7.0">
+<link rel="stylesheet" href="css/app.css?v=1.7.0">
 </head>
 <body>
 <div class="curt l"></div><div class="curt r"></div>
@@ -42,6 +42,7 @@
     <div class="tile big gt" data-go="vote"><span class="tag" id="voteTag">OCT Got Talent</span><span class="ico">🎭</span><b class="ruqaa" style="font-size:28px;color:var(--gold)">صوّت لزمايلك</b><small>بعد كل فقرة على المسرح بيفتح التصويت 5 دقايق.</small></div>
     <div class="tile adminonly" data-go="board"><span class="ico">🏆</span><b>السكوربورد</b><small>أحسن فريق وأحسن أسوشيت</small></div>
     <div class="tile adminonly" data-go="how"><span class="ico">⭐</span><b>النقط بتيجي منين؟</b><small>الكوادر، الألعاب، المحطات</small></div>
+    <div class="tile adminonly" data-go="eng"><span class="ico">📊</span><b>تفاعل الناس</b><small>مين سجّل، مين لعب إيه، الفرق</small></div>
   </div>
   <div class="foot">
     <div class="brand"><img src="assets/mars-evexia.png" alt="Mars Snacking · Evexía"></div><br>
@@ -190,6 +191,17 @@
   <div class="sub" style="text-align:center;margin-top:8px;font-size:12px" id="bAt"></div>
 </section>
 
+<!-- ================= ENGAGEMENT (admin) ================= -->
+<section class="view" id="v-eng">
+  <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
+  <h2 class="ruqaa" style="color:var(--gold);text-align:center;margin-top:6px">تفاعل الناس</h2>
+  <div class="tabs etabs" id="eTabs">
+    <button data-t="over" class="on">الصورة</button><button data-t="teams">الفرق</button><button data-t="games">الألعاب</button><button data-t="people">الناس</button><button data-t="day">يوم 22</button>
+  </div>
+  <div id="eBody"><div class="empty">جاري التحميل…</div></div>
+  <div class="sub" style="text-align:center;margin-top:8px;font-size:12px" id="eAt"></div>
+</section>
+
 <!-- ================= STAFF ================= -->
 <section class="view" id="v-staff">
   <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
@@ -248,6 +260,7 @@
         <button class="btn o" data-admin="recompute">تحديث تاب Scoreboard</button>
         <button class="btn o" data-go="board">السكوربورد</button>
         <button class="btn o" data-go="how">النقط بتتحسب إزاي</button>
+        <button class="btn o" data-go="eng">📊 تفاعل الناس</button>
       </div>
       <div class="sub" id="adminOut" style="margin-top:8px"></div>
     </div>
@@ -294,14 +307,14 @@
 </div></div>
 <div class="toast" id="toast"></div>
 
-<script src="js/config.js?v=1.6.1"></script>
-<script src="js/huw-rules.js?v=1.6.1"></script>
-<script src="js/zb-rules.js?v=1.6.1"></script>
-<script src="js/station-criteria.js?v=1.6.1"></script>
-<script src="js/station-rules.js?v=1.6.1"></script>
-<script src="js/api.js?v=1.6.1"></script>
-<script src="js/huw.js?v=1.6.1"></script>
-<script src="js/zb.js?v=1.6.1"></script>
-<script src="js/app.js?v=1.6.1"></script>
+<script src="js/config.js?v=1.7.0"></script>
+<script src="js/huw-rules.js?v=1.7.0"></script>
+<script src="js/zb-rules.js?v=1.7.0"></script>
+<script src="js/station-criteria.js?v=1.7.0"></script>
+<script src="js/station-rules.js?v=1.7.0"></script>
+<script src="js/api.js?v=1.7.0"></script>
+<script src="js/huw.js?v=1.7.0"></script>
+<script src="js/zb.js?v=1.7.0"></script>
+<script src="js/app.js?v=1.7.0"></script>
 </body>
 </html>

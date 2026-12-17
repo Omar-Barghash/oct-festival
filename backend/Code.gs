@@ -24,7 +24,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.6.1';
+var VERSION = '1.7.0';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -1114,3 +1114,165 @@ API.gtVote = function (p) {
   delete _cache.GTVotes;
   return { voted: team };
 };
+
+// ===================== Engagement dashboard (admin) — Omar, 17 Dec 2026 =====================
+// How associates engage with the festival and the app: who registered, who played what, how
+// they did, QR frames, teams' coverage, and on the day: stations, posters, Got Talent votes.
+// Read-only, admin PIN only, cached 60 s. Mobile numbers never leave the server (last 3 digits only).
+API.engagement = function (p) {
+  staffAdmin_(p);
+  var cache = CacheService.getScriptCache(), c = cache.get('engagement');
+  if (c && !p.fresh) return JSON.parse(c);
+  var props = {};
+  try { props = PropertiesService.getScriptProperties().getProperties() || {}; } catch (e) {}
+  var has = function (n) { return !!sheet_(n); };
+  var res = engagementCompute_({
+    teams: rows_('Teams'), associates: rows_('Associates'), ledger: rows_('Ledger'), plays: rows_('Plays'),
+    stations: rows_('Stations'), order: has('RunningOrder') ? rows_('RunningOrder') : [],
+    gtScores: has('GTScores') ? rows_('GTScores') : [], votes: has('GTVotes') ? rows_('GTVotes') : [],
+    props: props, settings: settings_(), now: stamp_()
+  });
+  try { cache.put('engagement', JSON.stringify(res), 60); } catch (e) {}
+  return res;
+};
+
+function engTs_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm:ss');
+  var s = String(v == null ? '' : v).trim(), m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  return m ? m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5] : s.slice(0, 16);
+}
+function engName_(s) { return String(s || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[.\s]+/g, ' ').trim().toLowerCase(); }
+function engMed_(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }), k = Math.floor(s.length / 2); return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; }
+function engAvg_(a) { return a.length ? r1_(a.reduce(function (x, y) { return x + y; }, 0) / a.length) : null; }
+
+function engagementCompute_(d) {
+  var S = d.settings || {};
+  var huwMax = (+S.huw_points_finish || 20) + (+S.huw_points_perfect || 5) + (+S.huw_points_fast || 5);
+  var zbMax = (+S.zb_points_finish || 20) + (+S.zb_points_clean || 5) + (+S.zb_points_fast || 5);
+  var teams = {}, teamList = [];
+  (d.teams || []).filter(function (t) { return truthy_(t.active); }).forEach(function (t) {
+    var o = { no: +t.team_no, studio: String(t.studio || ''), film: String(t.film || ''), members: +t.members || 0,
+      registered: 0, players: 0, both: 0, qrPeople: 0, gamePts: 0, qrPts: 0, huw: 0, zb: 0 };
+    teams[o.no] = o; teamList.push(o);
+  });
+  var people = {};
+  var person = function (m, name, team) {
+    return people[m] || (people[m] = { m: m, name: String(name || ''), team: +team || 0, reg: '', app: false, huw: null, zb: null, qr: null, invalid: 0, huwTries: 0, zbTries: 0 });
+  };
+  var hours = {}, hour = function (ts) { var h = engTs_(ts).slice(0, 13); if (h.length < 13) return null; return hours[h] || (hours[h] = { h: h, reg: 0, huw: 0, zb: 0 }); };
+  (d.associates || []).forEach(function (a) {
+    var m = normMobile_(a.mobile); if (!m) return;
+    var pr = person(m, a.name, a.team_no); pr.app = true; pr.name = String(a.name || pr.name); pr.team = +a.team_no || 0;
+    pr.reg = engTs_(a.registered_at); var hb = hour(a.registered_at); if (hb) hb.reg++;
+  });
+  var stationRows = {}, posterRows = [], gtManual = 0, bonus = 0;
+  (d.ledger || []).forEach(function (r) {
+    var src = String(r.source || '');
+    if (r.category === 'associate') {
+      var m = normMobile_(r.mobile); if (!m) return;
+      var pr = person(m, r.name, r.team_no); if (!pr.team && +r.team_no) pr.team = +r.team_no;
+      var note = String(r.note || ''), ms = +(note.match(/ms=(\d+)/) || [])[1] || null;
+      if (src === 'qr') pr.qr = (pr.qr || 0) + (+r.points || 0);
+      else if (src === 'game:huw') pr.huw = { pts: +r.points || 0, ms: ms, att: noteAttempts_(note), trips: +(note.match(/trips=(\d+)/) || [])[1] || null, at: engTs_(r.updated_at) };
+      else if (src === 'game:zb') pr.zb = { pts: +r.points || 0, ms: ms, att: noteAttempts_(note), mistakes: +(note.match(/mistakes=(\d+)/) || [])[1] || 0, at: engTs_(r.updated_at) };
+      return;
+    }
+    if (src.indexOf('station:') === 0) { var id = src.slice(8); (stationRows[id] = stationRows[id] || []).push({ team: +r.team_no, pts: +r.points || 0, by: String(r.by || '') }); }
+    else if (src === 'poster') posterRows.push({ team: +r.team_no, pts: +r.points || 0, by: String(r.by || '') });
+    else if (src === 'gt') gtManual++;
+    else if (src === 'bonus') bonus++;
+  });
+  var reasons = {};
+  (d.plays || []).forEach(function (x) {
+    var m = normMobile_(x.mobile), ok = truthy_(x.valid);
+    if (!ok) { reasons[String(x.reason || 'other')] = (reasons[String(x.reason || 'other')] || 0) + 1; if (m && people[m]) people[m].invalid++; return; }
+    var hb = hour(x.time); if (hb && (x.game === 'huw' || x.game === 'zb')) hb[x.game]++;
+  });
+  var props = d.props || {};
+  Object.keys(people).forEach(function (m) { var pr = people[m]; pr.huwTries = +props['huw_att_' + m] || 0; pr.zbTries = +props['zb_att_' + m] || 0; });
+
+  // per person and per team
+  var list = Object.keys(people).map(function (m) { return people[m]; });
+  var g = { huw: { pts: [], sec: [], att: [], first: 0, full: 0, stuck: 0, maxAtt: null }, zb: { pts: [], sec: [], att: [], first: 0, full: 0, stuck: 0, clean: 0, maxAtt: null } };
+  var sum = { reach: list.length, registered: 0, withTeam: 0, noTeam: 0, players: 0, huw: 0, zb: 0, both: 0, notPlayed: 0, stuckOnly: 0, qrPeople: 0, qrOnly: 0, qrLinked: 0, formMembers: 0 };
+  list.forEach(function (pr) {
+    var t = teams[pr.team];
+    if (pr.app) { sum.registered++; if (t) { sum.withTeam++; t.registered++; } else sum.noTeam++; }
+    var played = !!(pr.huw || pr.zb);
+    if (played) sum.players++;
+    if (pr.huw) sum.huw++;
+    if (pr.zb) sum.zb++;
+    if (pr.huw && pr.zb) sum.both++;
+    if (pr.app && !played) { sum.notPlayed++; if (pr.huwTries || pr.zbTries) sum.stuckOnly++; }
+    if (pr.qr != null) { sum.qrPeople++; if (pr.app) sum.qrLinked++; else sum.qrOnly++; }
+    ['huw', 'zb'].forEach(function (k) {
+      var x = pr[k], G = g[k];
+      if (x) {
+        G.pts.push(x.pts); if (x.ms) G.sec.push(Math.round(x.ms / 1000)); if (x.att) G.att.push(x.att);
+        if (x.att === 1) G.first++;
+        if (x.pts >= (k === 'huw' ? huwMax : zbMax)) G.full++;
+        if (k === 'zb' && x.mistakes === 0) G.clean++;
+        if (x.att && (!G.maxAtt || x.att > G.maxAtt.att)) G.maxAtt = { att: x.att, name: pr.name };
+      } else if (pr[k + 'Tries']) G.stuck++;
+    });
+    pr.gamePts = (pr.huw ? pr.huw.pts : 0) + (pr.zb ? pr.zb.pts : 0);
+    pr.total = pr.gamePts + (pr.qr || 0);
+    if (t) {
+      if (played) t.players++;
+      if (pr.huw && pr.zb) t.both++;
+      if (pr.huw) t.huw++;
+      if (pr.zb) t.zb++;
+      if (pr.qr != null) t.qrPeople++;
+      t.gamePts += pr.gamePts; t.qrPts += pr.qr || 0;
+    }
+  });
+  teamList.forEach(function (t) {
+    sum.formMembers += t.members;
+    t.coverage = t.members ? Math.min(1, t.registered / t.members) : null;
+    t.playRate = t.members ? Math.min(1, t.players / t.members) : null;
+    t.pts = t.gamePts + t.qrPts;
+  });
+  teamList.sort(function (a, b) { return (b.playRate || 0) - (a.playRate || 0) || b.pts - a.pts || a.no - b.no; });
+
+  var games = {};
+  ['huw', 'zb'].forEach(function (k) {
+    var G = g[k];
+    games[k] = { players: G.pts.length, avgPts: engAvg_(G.pts), max: k === 'huw' ? huwMax : zbMax, full: G.full, firstTry: G.first,
+      avgSec: engAvg_(G.sec), medSec: engMed_(G.sec), medAtt: engMed_(G.att), avgAtt: engAvg_(G.att), maxAtt: G.maxAtt, stuck: G.stuck,
+      clean: k === 'zb' ? G.clean : null, open: truthy_(S[k + '_open'] == null ? 'TRUE' : S[k + '_open']) };
+  });
+
+  // data-quality flags
+  var byName = {};
+  list.forEach(function (pr) { var k = engName_(pr.name); if (k.length > 2) (byName[k] = byName[k] || []).push(pr); });
+  var dupNames = Object.keys(byName).filter(function (k) { return byName[k].length > 1; }).map(function (k) {
+    return { name: byName[k][0].name, entries: byName[k].map(function (pr) { return { tail: pr.m.slice(-3), app: pr.app, qr: pr.qr, team: pr.team }; }) };
+  });
+  var testNames = list.filter(function (pr) { return pr.app && engName_(pr.name).replace(/\s/g, '').length <= 2; }).map(function (pr) { return { name: pr.name, tail: pr.m.slice(-3), reg: pr.reg }; });
+
+  // event day
+  var stations = (d.stations || []).filter(function (x) { return truthy_(x.active); }).map(function (x) {
+    var rows = stationRows[x.id] || [];
+    return { id: String(x.id), name: String(x.name_ar || x.id), teams: rows.length, of: teamList.length, avg: engAvg_(rows.map(function (r) { return r.pts; })) };
+  });
+  var posterTeams = {}; posterRows.forEach(function (r) { posterTeams[r.team] = (posterTeams[r.team] || 0) + 1; });
+  var votesBy = {}, devices = {};
+  (d.votes || []).forEach(function (v) { votesBy[+v.team_no] = (votesBy[+v.team_no] || 0) + 1; devices[String(v.device)] = 1; });
+  var judgesBy = {}; (d.gtScores || []).forEach(function (s) { judgesBy[+s.team_no] = (judgesBy[+s.team_no] || 0) + 1; });
+  var acts = (d.order || []).map(function (a) { var no = +a.team_no; return { team: no, studio: (teams[no] || {}).studio || '', status: String(a.status || ''), half: +a.half || 0, judges: judgesBy[no] || 0, votes: votesBy[no] || 0 }; });
+
+  var hourList = Object.keys(hours).sort().map(function (k) { return hours[k]; });
+  var teamName = {}; teamList.forEach(function (t) { teamName[t.no] = t.studio; });
+  var peopleOut = list.sort(function (a, b) { return b.total - a.total || (a.reg < b.reg ? -1 : 1); }).map(function (pr) {
+    return { name: pr.name, tail: pr.m.slice(-3), team: pr.team, studio: teamName[pr.team] || '', app: pr.app, reg: pr.reg,
+      huw: pr.huw, zb: pr.zb, qr: pr.qr, total: pr.total, huwTries: pr.huwTries, zbTries: pr.zbTries, invalid: pr.invalid };
+  });
+  return {
+    at: d.now, summary: sum, games: games, teams: teamList, hours: hourList, reasons: reasons,
+    qrTop: list.filter(function (pr) { return pr.qr != null; }).sort(function (a, b) { return b.qr - a.qr; }).slice(0, 10).map(function (pr) { return { name: pr.name, tail: pr.m.slice(-3), qr: pr.qr, app: pr.app, team: pr.team }; }),
+    flags: { noTeam: sum.noTeam, dupNames: dupNames, testNames: testNames },
+    eventDay: { stations: stations, posters: { scores: posterRows.length, teams: Object.keys(posterTeams).length }, gtManual: gtManual, bonus: bonus,
+      gt: { acts: acts, ended: acts.filter(function (a) { return a.status === 'ended' || a.status === 'closed'; }).length, judgeScores: (d.gtScores || []).length, votes: (d.votes || []).length, voters: Object.keys(devices).length } },
+    people: peopleOut
+  };
+}

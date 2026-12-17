@@ -161,6 +161,19 @@ var API = (function () {
         save(d); return { done: op };
       }
     }
+    // demo engagement: a small picture built from the demo data (the real one is worked out by the server)
+    function demoEng(d) {
+      var people = Object.keys(d.assoc).map(function (m) { var a = d.assoc[m], q = d.ledger['qr:' + m], h = d.ledger['game:huw:' + m], z = d.ledger['game:zb:' + m];
+        var huw = h ? { pts: h.points, ms: h.ms, att: h.attempts || 1 } : null, zb = z ? { pts: z.points, ms: z.ms, att: z.attempts || 1, mistakes: z.mistakes || 0 } : null;
+        return { name: a.name, tail: m.slice(-3), team: a.team, studio: 'ستوديو ' + a.team, app: true, reg: '2026-12-16 16:00', huw: huw, zb: zb, qr: q ? q.points : null, total: (q ? q.points : 0) + (huw ? huw.pts : 0) + (zb ? zb.pts : 0), huwTries: 0, zbTries: 0 }; });
+      var n = people.length, pl = people.filter(function (p) { return p.huw || p.zb; }).length;
+      var g = function (k, max) { var x = people.filter(function (p) { return p[k]; }); return { players: x.length, avgPts: x.length ? x.reduce(function (s, p) { return s + p[k].pts; }, 0) / x.length : null, max: max, full: x.filter(function (p) { return p[k].pts >= max; }).length, firstTry: x.filter(function (p) { return p[k].att === 1; }).length, avgSec: null, medSec: null, medAtt: null, avgAtt: null, maxAtt: null, stuck: 0, clean: k === 'zb' ? x.filter(function (p) { return !p.zb.mistakes; }).length : null, open: true }; };
+      return { at: new Date().toISOString().replace('T', ' ').slice(0, 19), summary: { reach: n, registered: n, withTeam: n, noTeam: 0, players: pl, huw: 0, zb: 0, both: 0, notPlayed: n - pl, stuckOnly: 0, qrPeople: n, qrOnly: 0, qrLinked: n, formMembers: 90 },
+        games: { huw: g('huw', 30), zb: g('zb', 30) }, teams: TEAMS.slice(0, 6).map(function (t) { var m = people.filter(function (p) { return p.team === t.no; }); return { no: t.no, studio: t.studio, members: 15, registered: m.length, players: m.filter(function (p) { return p.huw || p.zb; }).length, both: 0, qrPeople: m.length, pts: m.reduce(function (s, p) { return s + p.total; }, 0), coverage: m.length / 15, playRate: 0 }; }),
+        hours: [], reasons: {}, qrTop: people.slice().sort(function (a, b) { return b.qr - a.qr; }).map(function (p) { return { name: p.name, tail: p.tail, qr: p.qr, app: true, team: p.team }; }),
+        flags: { noTeam: 0, dupNames: [], testNames: [] }, eventDay: { stations: STATIONS.map(function (s) { return { id: s[0], name: s[1], teams: 0, of: 18 }; }), posters: { scores: 0, teams: 0 }, gtManual: 0, bonus: 0, gt: { acts: [], ended: 0, judgeScores: 0, votes: 0, voters: 0 } },
+        people: people.sort(function (a, b) { return b.total - a.total; }) };
+    }
     function handle(p) {
       var d = db(), a = p.action, res;
       if (a === 'config') res = { version: 'demo', demo: true, teams: TEAMS, stations: STATIONS.map(function (s) { return { id: s[0], name: s[1], max: 100, criteria: crit(s[0]) }; }), huw: { open: true, finish: S.finish, perfect: S.perfect, fastSec: S.fastSec, fast: S.fast, goodSec: S.goodSec, good: S.good }, zb: ZS, boardPublic: true };
@@ -213,6 +226,7 @@ var API = (function () {
         res = { saved: key2, points: pts2, existing: scoresFor(d, s2) };
       } else if (a.indexOf('gt') === 0) res = gtHandle(d, p);
       else if (a === 'importQR' || a === 'syncTeams' || a === 'recompute') res = { demo: true };
+      else if (a === 'engagement') res = window.ENG_DEMO || demoEng(d);
       else fail('unknown_action');
       res.ok = true; return res;
     }
