@@ -341,7 +341,7 @@
     var st = STAFF.staff;
     if (st.role !== 'admin') return [[st.role, st.role === 'station' ? st.scope : st.role]];
     var k = CFG.stations.map(function (s) { return ['station', s.id, 'محطة «' + s.name + '»']; });
-    return k.concat([['gt', 'gt', 'OCT Got Talent (النتيجة النهائية /100)'], ['poster', 'poster', 'لجنة البوسترات'], ['bonus', 'bonus', 'بونص / خصم للفريق']]);
+    return k.concat([['gt', 'gt', 'OCT Got Talent — تعديل يدوي للنتيجة (أدمن بس)'], ['poster', 'poster', 'لجنة البوسترات'], ['bonus', 'bonus', 'بونص / خصم للفريق']]);
   }
   function curKind() { var v = $('stKind').value || kinds()[0][0] + '|' + kinds()[0][1]; var p = v.split('|'); return { kind: p[0], scope: p[1] }; }
   function staffPanel() {
@@ -351,11 +351,12 @@
       $('stName').textContent = st.name; $('stRole').textContent = ROLE[st.role] + (stationName ? ' · «' + stationName + '»' : '');
       var isJudge = st.role === 'judge' || st.role === 'gthead', isCtrl = st.role === 'gthead' || st.role === 'gt' || st.role === 'admin';
       $('stKindBox').style.display = st.role === 'admin' ? '' : 'none'; $('stAdmin').style.display = st.role === 'admin' ? '' : 'none';
-      $('stTeamBox').style.display = isJudge ? 'none' : ''; if (isJudge) $('stForm').style.display = 'none';
+      var noForm = isJudge || st.role === 'gt';   // Got Talent results come from the judges; manual /100 is admin-only
+      $('stTeamBox').style.display = noForm ? 'none' : ''; if (noForm) $('stForm').style.display = 'none';
       $('gtJudge').style.display = isJudge ? '' : 'none'; $('gtCtrl').style.display = isCtrl ? '' : 'none';
       clearInterval(judgeTimer);
       if (isJudge || isCtrl) { gtRefreshStaff(); judgeTimer = setInterval(gtRefreshStaff, 5000); }
-      if (isJudge) return;
+      if (noForm) return;
       if (st.role === 'admin' && !$('stKind').options.length) $('stKind').innerHTML = ks.map(function (k) { return '<option value="' + k[0] + '|' + k[1] + '">' + esc(k[2]) + '</option>'; }).join('');
       drawTeams();
     }).catch(function (e) { toast(err(e)); });
@@ -441,6 +442,7 @@
   function critById(id) { return SHEET.crit.filter(function (c) { return c.id === id; })[0]; }
   function ptsLabel(c) {
     if (c.type === 'check') return '+' + c.points;
+    if (c.type === 'bonus') return 'بونص +' + c.points;
     if (c.type === 'count') return '+' + c.points + ' لكل واحد · لحد ' + c.max_count;
     if (c.type === 'scale') return 'من ' + c.max_count + ' ⇐ ' + c.points + ' نقطة';
     if (c.type === 'penalty') return c.points + ' لكل مرة · لحد ' + c.max_count;
@@ -448,7 +450,7 @@
     return '';
   }
   function ctrl(c) {
-    if (c.type === 'check' || c.type === 'fail') return '<button type="button" class="stog" data-act="tog"></button>';
+    if (c.type === 'check' || c.type === 'fail' || c.type === 'bonus') return '<button type="button" class="stog" data-act="tog"></button>';
     if (c.type === 'scale') return '<input class="snum" type="number" inputmode="decimal" min="0" max="' + c.max_count + '">';
     return '<div class="sstep"><button type="button" data-act="-1">−</button><span class="sval"></span><button type="button" data-act="1">+</button></div>';
   }

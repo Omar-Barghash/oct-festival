@@ -52,7 +52,7 @@ ctx.setup_();
 assert(main.getSheetByName('Ledger') && !main.getSheetByName('Sheet1'), 'tabs created');
 let c = call({ action: 'config' });
 assert.strictEqual(c.teams.length, 2); assert.strictEqual(c.stations.length, 6, 'dawarly is a side activity');
-assert.deepStrictEqual(c.stations.map(s => s.criteria.length), [64, 18, 3, 20, 9, 2]); assert.strictEqual(c.stations[1].name, 'بين التانك والأرض');
+assert.deepStrictEqual(c.stations.map(s => s.criteria.length), [12, 18, 3, 20, 7, 1]); assert.strictEqual(c.stations[1].name, 'بين التانك والأرض');
 // QR import ran in setup: Omar 7 points even before registering
 let b = call({ action: 'board' }); assert.strictEqual(b.associates[0].pts, 7); assert(!('mobile' in b.associates[0]), 'no mobiles on public board');
 // register (Arabic digits, 10-digit, +20 forms)
@@ -100,15 +100,17 @@ assert.strictEqual(call({ action: 'score', staffToken: st.staffToken, team: 1, p
 assert(call({ action: 'score', staffToken: st.staffToken, team: 1, points: 80 }).ok);
 assert(call({ action: 'score', staffToken: st.staffToken, team: 1, points: 85, note: 'fix' }).ok, 'rescore overwrites');
 assert.strictEqual(call({ action: 'score', staffToken: st.staffToken, kind: 'gt', team: 1, points: 50 }).error, 'forbidden');
-// ---- scoring sheet: two judges fill their parts, the server merges and scores ----
+// ---- scoring sheet: two scorers fill parts, the server merges and scores ----
 {
   const j1 = call({ action: 'staffLogin', pin: pinOf('kenz') }), j2 = call({ action: 'staffLogin', pin: pinOf('kenz') });
-  let r = call({ action: 'score', staffToken: j1.staffToken, team: 2, points: 0, marks: { R01: 1, P01: 1, 'A1-02': 1, X05: 2 } });
-  assert(r.ok, JSON.stringify(r)); assert.strictEqual(r.points, 3.5, '(1+2+3-2)=4/115 → 3.5');
-  r = call({ action: 'score', staffToken: j2.staffToken, team: 2, points: 0, marks: { C01: 9, G02: 1, BOGUS: 5 } });
-  assert.strictEqual(r.points, 13.9, '(4+9+3)=16/115 → 13.9');
-  const ex = r.existing.find(x => x.team === 2); assert.deepStrictEqual(ex.marks, { R01: 1, P01: 1, 'A1-02': 1, X05: 2, C01: 9, G02: 1 }); assert(/^16 \/ 115/.test(ex.note), ex.note);
-  r = call({ action: 'score', staffToken: j1.staffToken, team: 2, points: 0, marks: { X05: null } }); assert.strictEqual(r.points, 15.7, 'un-mark: 18/115');
+  let r = call({ action: 'score', staffToken: j1.staffToken, team: 2, points: 0, marks: { K01: 2, K02: 1, K03: 1, X02: 2 } });
+  assert(r.ok, JSON.stringify(r)); assert.strictEqual(r.points, 22, '(6+8+10-2)');
+  r = call({ action: 'score', staffToken: j2.staffToken, team: 2, points: 0, marks: { K09: 9, K10: 1, BOGUS: 5 } });
+  assert.strictEqual(r.points, 38, '22+9+7');
+  const ex = r.existing.find(x => x.team === 2); assert.deepStrictEqual(ex.marks, { K01: 2, K02: 1, K03: 1, X02: 2, K09: 9, K10: 1 }); assert(/^38 \/ 100/.test(ex.note), ex.note);
+  r = call({ action: 'score', staffToken: j1.staffToken, team: 2, points: 0, marks: { X02: null } }); assert.strictEqual(r.points, 40, 'un-mark');
+  // Got Talent manual result: admin only
+  assert.strictEqual(call({ action: 'score', staffToken: call({ action: 'staffLogin', pin: pin('gt') }).staffToken, kind: 'gt', team: 1, points: 50 }).error, 'forbidden');
   // rahina critical mistake → 0
   const sh = call({ action: 'staffLogin', pin: pinOf('rahina') });
   r = call({ action: 'score', staffToken: sh.staffToken, team: 1, points: 0, marks: { B01: 1, B03: 1, B06: 1 } }); assert.strictEqual(r.points, 26);
