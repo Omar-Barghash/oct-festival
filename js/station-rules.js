@@ -1,11 +1,11 @@
 // Station scoring rules — kept identical to STR in backend/Code.gs (tests/rules.test.js checks both).
 // A station's score is out of 100: (sum of earned points, clamped 0..max) ÷ max × 100, where max is the sum of
-// all positive points. A ticked «fail» item (critical mistake) makes the station score 0.
+// all positive points (a «bonus» tick adds points but not to the max, so it can only make up lost points). A ticked «fail» item (critical mistake) makes the station score 0.
 var STRULES = (function () {
   function num(v) { v = Number(v); return isFinite(v) ? v : 0; }
   function clean(c, v) {
     var t = c.type, mx = Math.max(1, num(c.max_count) || 1);
-    if (t === 'check' || t === 'fail') return num(v) > 0 ? 1 : 0;
+    if (t === 'check' || t === 'fail' || t === 'bonus') return num(v) > 0 ? 1 : 0;
     return Math.max(0, Math.min(mx, Math.round(num(v) * 10) / 10));
   }
   function maxOf(c) {
@@ -16,7 +16,7 @@ var STRULES = (function () {
   }
   function earned(c, v) {
     var t = c.type, p = num(c.points), mx = Math.max(1, num(c.max_count) || 1);
-    if (t === 'check') return v ? p : 0;
+    if (t === 'check' || t === 'bonus') return v ? p : 0;
     if (t === 'count' || t === 'penalty') return p * v;
     if (t === 'scale') return p * v / mx;
     return 0;

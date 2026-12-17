@@ -76,9 +76,9 @@ console.log('rules OK · solution:', JSON.stringify(sol));
   assert.deepStrictEqual(JSON.parse(JSON.stringify(c3.X)), JSON.parse(JSON.stringify(ctx2.DC)), 'criteria copies match');
   // six scored stations, maxima as in the source sheets
   assert.deepStrictEqual([...new Set(rows.map(r => r.station))], ['kenz', 'rahina', 'ww3', 'lemby', 'haram', 'nazer']);
-  assert.strictEqual(both('kenz', {}).max, 115); assert.strictEqual(both('rahina', {}).max, 100); assert.strictEqual(both('lemby', {}).max, 180);
+  assert.strictEqual(both('kenz', {}).max, 100); assert.strictEqual(both('haram', {}).max, 100); assert.strictEqual(both('rahina', {}).max, 100); assert.strictEqual(both('lemby', {}).max, 180);
   // full marks = 100
-  const full = st => Object.fromEntries(by(st).filter(c => c.type !== 'penalty' && c.type !== 'fail').map(c => [c.id, c.max_count]));
+  const full = st => Object.fromEntries(by(st).filter(c => c.type !== 'penalty' && c.type !== 'fail' && c.type !== 'bonus').map(c => [c.id, c.max_count]));
   ['kenz', 'rahina', 'ww3', 'lemby', 'haram', 'nazer'].forEach(st => assert.strictEqual(both(st, full(st)).pct, 100, st));
   // lemby: 16/18 right (160) and one critical load off (−25) = 135/180 = 75
   assert.strictEqual(both('lemby', { L01: 16, X01: 1 }).pct, 75);
@@ -88,7 +88,10 @@ console.log('rules OK · solution:', JSON.stringify(sol));
   const r1 = both('rahina', Object.assign(full('rahina'), { F02: 1 })); assert.strictEqual(r1.pct, 0); assert(r1.failed);
   // values are clamped to their range
   assert.strictEqual(both('rahina', { B14: 50 }).raw, 8);
-  // nazer 50/50: 75 table points of 150 + 60% audience = 25 + 30 = 55
-  assert.strictEqual(both('nazer', { N01: 75, N02: 60 }).pct, 55);
+  // nazer: board points only, 75 of 150 = 50
+  assert.strictEqual(both('nazer', { N01: 75 }).pct, 50);
+  // pyramid: 3 floors (45) + banksman bonus (5) = 50; bonus never lifts a full score above 100
+  assert.strictEqual(both('haram', { P01: 3, B01: 1 }).pct, 50);
+  assert.strictEqual(both('haram', Object.assign(full('haram'), { B01: 1 })).pct, 100);
   console.log('station sheets ok');
 }
