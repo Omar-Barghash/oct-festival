@@ -62,9 +62,20 @@ async def main():
         await pg.goto(URL + '#staff'); await pg.wait_for_timeout(500)
         await pg.fill('#pin', '111111'); await pg.click('#pinBtn'); await pg.wait_for_timeout(600)
         await pg.click('#stTeams button[data-team="3"]'); await pg.wait_for_timeout(500)
-        await pg.fill('#stPts', '77'); await pg.screenshot(path=f'{OUT}/13_station_score.png', full_page=True)
+        # الكنز scoring sheet: judge J3 ticks his part
+        assert await pg.locator('.sitem').count() == 64
+        await pg.click('[data-j="J3"]'); await pg.wait_for_timeout(200)
+        assert not await pg.is_visible('.sitem[data-id="R01"]') and await pg.is_visible('.sitem[data-id="C01"]'), 'judge filter'
+        for _ in range(9): await pg.click('.sitem[data-id="C01"] [data-act="1"]')
+        for i in ['G01', 'G02', 'G03', 'C02']: await pg.click(f'.sitem[data-id="{i}"] .stog')
+        await pg.click('.sitem[data-id="X05"] [data-act="1"]')
+        tot = await pg.inner_text('#shTotal'); assert '14.8' in tot, tot   # (9+2+3+2+2-1)=17/115
+        await pg.screenshot(path=f'{OUT}/13_station_sheet.png', full_page=True)
         await pg.click('#stSave'); await pg.wait_for_timeout(600)
-        assert '77' in await pg.inner_text('#stTeams button[data-team="3"]')
+        lbl = await pg.inner_text('#stTeams button[data-team="3"]'); assert '✓' in lbl, lbl
+        # reopen: ticks come back
+        await pg.click('#stTeams button[data-team="3"]'); await pg.wait_for_timeout(400)
+        assert await pg.inner_text('.sitem[data-id="C01"] .sval') == '9'
         await pg.click('#stOut'); await pg.fill('#pin', '222222'); await pg.click('#pinBtn'); await pg.wait_for_timeout(600)
         await pg.click('#stTeams button[data-team="5"]'); await pg.wait_for_timeout(400)
         await pg.screenshot(path=f'{OUT}/14_poster_score.png', full_page=True)

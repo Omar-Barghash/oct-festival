@@ -376,11 +376,13 @@
   });
   function openForm() {
     var k = curKind(), t = CFG.teams.filter(function (x) { return x.no === curTeam; })[0], ex = k.kind !== 'bonus' && existingFor(curTeam);
-    $('stForm').style.display = ''; $('stErr').textContent = ''; $('stNote').value = ex ? ex.note : '';
+    $('stForm').style.display = ''; $('stErr').textContent = ''; $('stNote').value = ex ? String(ex.note || '').replace(/^[\d.]+ \/ [\d.]+ \([^)]*\)( · صفر: خطأ قاتل)?( · )?/, '') : ''; SHEET = null;
     $('stTeamTitle').textContent = 'فريق ' + t.no + ' · ' + t.studio;
     $('stPrev').textContent = ex ? 'متسجّل: ' + ex.points : 'جديد';
     var max = k.kind === 'station' ? (CFG.stations.filter(function (s) { return s.id === k.scope; })[0] || { max: 100 }).max : 100;
-    if (k.kind === 'poster') {
+    var stn = k.kind === 'station' ? CFG.stations.filter(function (s) { return s.id === k.scope; })[0] : null;
+    if (stn && stn.criteria && stn.criteria.length) { sheetForm(stn, ex); }
+    else if (k.kind === 'poster') {
       $('stInputs').innerHTML = '<div class="hint">كل بند من 1 لـ 10. الإجمالي من 100 بالأوزان.</div>' + POSTER_CRIT.map(function (c, i) {
         return '<div class="crit"><span>' + c[0] + ' <small style="color:#9fb3d1">' + c[1] + '%</small></span><input type="range" min="1" max="10" value="5" data-c="' + i + '"><output>5</output></div>';
       }).join('') + '<div style="text-align:center;margin-top:8px">الإجمالي: <b id="posterTotal" style="font-family:Oswald;font-size:26px;color:var(--gold)">50</b> / 100</div>';
@@ -396,16 +398,89 @@
     }
     $('stForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  // ---- station scoring sheet (criteria) ----
+  var SHEET = null;
+  function sheetForm(stn, ex) {
+    var crit = stn.criteria, judges = [];
+    crit.forEach(function (c) { if (c.judge && c.judge !== 'All' && judges.indexOf(c.judge) < 0) judges.push(c.judge); });
+    SHEET = { crit: crit, marks: Object.assign({}, (ex && ex.marks) || {}), touched: {}, judge: '' };
+    var chips = judges.length ? '<div class="jchips">' + [''].concat(judges).map(function (j) { return '<button type="button" data-j="' + j + '"' + (j === '' ? ' class="on"' : '') + '>' + (j ? 'الحكم ' + j : 'كل البنود') + '</button>'; }).join('') + '</div>' : '';
+    var html = '<div class="hint">علّم على كل بند. المجموع من 100 بيتحسب لوحده.' + (judges.length ? ' لو أكتر من حكم: كل واحد يختار جزءه ويحفظ، والأبلكيشن بيجمّعهم.' : '') + '</div>' + chips + '<div id="shBody">';
+    var g = null;
+    crit.forEach(function (c) {
+      if (c.group !== g) { if (g !== null) html += '</div>'; g = c.group; html += '<div class="sgrp"><h4>' + esc(g) + '</h4>'; }
+      html += '<div class="sitem t-' + c.type + (c.critical ? ' crit' : '') + '" data-id="' + esc(c.id) + '" data-judge="' + esc(c.judge || '') + '">' +
+        '<div class="stxt"><b>' + esc(c.text) + '</b>' + (c.how ? '<small>' + esc(c.how) + '</small>' : '') + '<small class="spts">' + ptsLabel(c) + '</small></div>' + ctrl(c) + '</div>';
+    });
+    html += (g !== null ? '</div>' : '') + '</div><div class="stotal" id="shTotal"></div>';
+    $('stInputs').innerHTML = html;
+    $('stInputs').querySelectorAll('.sitem').forEach(function (el) { paintItem(el); });
+    $('stInputs').onclick = function (e) {
+      if (!SHEET) return;
+      var j = e.target.closest('[data-j]');
+      if (j) {
+        SHEET.judge = j.dataset.j; $('stInputs').querySelectorAll('[data-j]').forEach(function (x) { x.classList.toggle('on', x === j); });
+        $('stInputs').querySelectorAll('.sitem').forEach(function (el) { var jd = el.dataset.judge; el.style.display = !SHEET.judge || !jd || jd === 'All' || jd === SHEET.judge ? '' : 'none'; });
+        $('stInputs').querySelectorAll('.sgrp').forEach(function (gr) { gr.style.display = [].some.call(gr.querySelectorAll('.sitem'), function (x) { return x.style.display !== 'none'; }) ? '' : 'none'; });
+        return;
+      }
+      var b = e.target.closest('[data-act]'); if (!b) return;
+      var el = b.closest('.sitem'), c = critById(el.dataset.id), v = SHEET.marks[c.id];
+      if (b.dataset.act === 'tog') v = +v ? 0 : 1;
+      else { v = (+v || 0) + (+b.dataset.act); v = Math.max(0, Math.min(c.max_count || 1, v)); }
+      SHEET.marks[c.id] = v; SHEET.touched[c.id] = 1; paintItem(el);
+    };
+    $('stInputs').oninput = function (e) {
+      if (!SHEET) return;
+      var inp = e.target.closest('.snum'); if (!inp) return;
+      var el = inp.closest('.sitem'), c = critById(el.dataset.id);
+      SHEET.marks[c.id] = inp.value === '' ? '' : STRULES.clean(c, inp.value); SHEET.touched[c.id] = 1; el.classList.toggle('set', inp.value !== ''); paintTotal();
+    };
+    paintTotal();
+  }
+  function critById(id) { return SHEET.crit.filter(function (c) { return c.id === id; })[0]; }
+  function ptsLabel(c) {
+    if (c.type === 'check') return '+' + c.points;
+    if (c.type === 'count') return '+' + c.points + ' لكل واحد · لحد ' + c.max_count;
+    if (c.type === 'scale') return 'من ' + c.max_count + ' ⇐ ' + c.points + ' نقطة';
+    if (c.type === 'penalty') return c.points + ' لكل مرة · لحد ' + c.max_count;
+    if (c.type === 'fail') return 'خطأ قاتل ⇐ المحطة كلها صفر';
+    return '';
+  }
+  function ctrl(c) {
+    if (c.type === 'check' || c.type === 'fail') return '<button type="button" class="stog" data-act="tog"></button>';
+    if (c.type === 'scale') return '<input class="snum" type="number" inputmode="decimal" min="0" max="' + c.max_count + '">';
+    return '<div class="sstep"><button type="button" data-act="-1">−</button><span class="sval"></span><button type="button" data-act="1">+</button></div>';
+  }
+  function paintItem(el) {
+    var c = critById(el.dataset.id), v = SHEET.marks[c.id], has = v !== undefined && v !== '' && v !== null;
+    el.classList.toggle('set', has); el.classList.toggle('yes', !!(+v));
+    var t = el.querySelector('.stog'); if (t) t.textContent = +v ? (c.type === 'fail' ? '✗ حصل' : '✓') : (has ? 'لأ' : '—');
+    var s = el.querySelector('.sval'); if (s) s.textContent = has ? v : '0';
+    var n = el.querySelector('.snum'); if (n && document.activeElement !== n) n.value = has ? v : '';
+    paintTotal();
+  }
+  function paintTotal() {
+    var r = STRULES.score(SHEET.crit, SHEET.marks), t = $('shTotal'); if (!t) return r;
+    t.innerHTML = (r.failed ? '<div class="sfail">خطأ قاتل ⇐ المحطة صفر</div>' : '') + 'المجموع: <b>' + r.pct + '</b> / 100<small>' + r.raw + ' من ' + r.max + ' نقطة · ' + r.done + ' / ' + r.total + ' بند متعلّم</small>';
+    return r;
+  }
   function posterTotal() {
     var tot = 0; $('stInputs').querySelectorAll('input[type=range]').forEach(function (r) { tot += (+r.value) * POSTER_CRIT[+r.dataset.c][1] / 10; });
     $('posterTotal').textContent = Math.round(tot); return Math.round(tot);
   }
   $('stSave').onclick = function () {
-    var k = curKind(), pts, note = $('stNote').value.trim();
+    var k = curKind(), pts, note = $('stNote').value.trim(), extra = {};
     if (k.kind === 'poster') { pts = posterTotal(); note = POSTER_CRIT.map(function (c, i) { return c[0].split(' ')[0] + ' ' + $('stInputs').querySelector('[data-c="' + i + '"]').value; }).join(' · ') + (note ? ' · ' + note : ''); }
+    else if (SHEET && $('shTotal')) {
+      var send = {}; Object.keys(SHEET.touched).forEach(function (id) { send[id] = SHEET.marks[id] === undefined ? null : SHEET.marks[id]; });
+      // checks this scorer can see but left untouched count as «no» (so the total is honest), unless another judge already marked them
+      SHEET.crit.forEach(function (c) { var jd = c.judge; if (SHEET.judge && jd && jd !== 'All' && jd !== SHEET.judge) return; if (!(c.id in send) && !(c.id in SHEET.marks)) send[c.id] = 0; });
+      extra = { marks: send }; pts = STRULES.score(SHEET.crit, Object.assign({}, SHEET.marks, send)).pct;
+    }
     else { pts = $('stPts').value; if (pts === '') { $('stErr').textContent = 'اكتب السكور.'; return; } pts = +pts; }
     $('stSave').disabled = true; $('stErr').textContent = '';
-    API.call('score', { staffToken: STAFF.token, kind: k.kind, scope: k.scope, team: curTeam, points: pts, note: note }).then(function (r) {
+    API.call('score', Object.assign({ staffToken: STAFF.token, kind: k.kind, scope: k.scope, team: curTeam, points: pts, note: note }, extra)).then(function (r) {
       STAFF.existing = r.existing; sessionStorage.setItem('octStaff', JSON.stringify(STAFF));
       toast('✓ اتسجّل ' + r.points + ' لفريق ' + curTeam); curTeam = null; $('stForm').style.display = 'none'; drawTeams();
     }).catch(function (e) {

@@ -51,7 +51,8 @@ const call = p => { ctx.reset_(); const r = JSON.parse(ctx.doPost_({ postData: {
 ctx.setup_();
 assert(main.getSheetByName('Ledger') && !main.getSheetByName('Sheet1'), 'tabs created');
 let c = call({ action: 'config' });
-assert.strictEqual(c.teams.length, 2); assert.strictEqual(c.stations.length, 7);
+assert.strictEqual(c.teams.length, 2); assert.strictEqual(c.stations.length, 6, 'dawarly is a side activity');
+assert.deepStrictEqual(c.stations.map(s => s.criteria.length), [64, 18, 3, 20, 9, 2]); assert.strictEqual(c.stations[1].name, 'بين التانك والأرض');
 // QR import ran in setup: Omar 7 points even before registering
 let b = call({ action: 'board' }); assert.strictEqual(b.associates[0].pts, 7); assert(!('mobile' in b.associates[0]), 'no mobiles on public board');
 // register (Arabic digits, 10-digit, +20 forms)
@@ -99,6 +100,24 @@ assert.strictEqual(call({ action: 'score', staffToken: st.staffToken, team: 1, p
 assert(call({ action: 'score', staffToken: st.staffToken, team: 1, points: 80 }).ok);
 assert(call({ action: 'score', staffToken: st.staffToken, team: 1, points: 85, note: 'fix' }).ok, 'rescore overwrites');
 assert.strictEqual(call({ action: 'score', staffToken: st.staffToken, kind: 'gt', team: 1, points: 50 }).error, 'forbidden');
+// ---- scoring sheet: two judges fill their parts, the server merges and scores ----
+{
+  const j1 = call({ action: 'staffLogin', pin: pinOf('kenz') }), j2 = call({ action: 'staffLogin', pin: pinOf('kenz') });
+  let r = call({ action: 'score', staffToken: j1.staffToken, team: 2, points: 0, marks: { R01: 1, P01: 1, 'A1-02': 1, X05: 2 } });
+  assert(r.ok, JSON.stringify(r)); assert.strictEqual(r.points, 3.5, '(1+2+3-2)=4/115 → 3.5');
+  r = call({ action: 'score', staffToken: j2.staffToken, team: 2, points: 0, marks: { C01: 9, G02: 1, BOGUS: 5 } });
+  assert.strictEqual(r.points, 13.9, '(4+9+3)=16/115 → 13.9');
+  const ex = r.existing.find(x => x.team === 2); assert.deepStrictEqual(ex.marks, { R01: 1, P01: 1, 'A1-02': 1, X05: 2, C01: 9, G02: 1 }); assert(/^16 \/ 115/.test(ex.note), ex.note);
+  r = call({ action: 'score', staffToken: j1.staffToken, team: 2, points: 0, marks: { X05: null } }); assert.strictEqual(r.points, 15.7, 'un-mark: 18/115');
+  // rahina critical mistake → 0
+  const sh = call({ action: 'staffLogin', pin: pinOf('rahina') });
+  r = call({ action: 'score', staffToken: sh.staffToken, team: 1, points: 0, marks: { B01: 1, B03: 1, B06: 1 } }); assert.strictEqual(r.points, 26);
+  r = call({ action: 'score', staffToken: sh.staffToken, team: 1, points: 0, marks: { F01: 1 } }); assert.strictEqual(r.points, 0); assert(/خطأ قاتل/.test(r.existing[0].note));
+  r = call({ action: 'score', staffToken: sh.staffToken, team: 1, points: 0, marks: { F01: 0 } }); assert.strictEqual(r.points, 26);
+  assert.strictEqual(main.getSheetByName('Marks').d.length, 3, 'header + 2 sheets');
+  // clear the test rows so the board numbers below stay as before
+  const L = main.getSheetByName('Ledger'); L.d = L.d.filter(x => !(x[0] === 'station:kenz:2' || x[0] === 'station:rahina:1'));
+}
 const po = call({ action: 'staffLogin', pin: pin('poster') });
 assert(call({ action: 'score', staffToken: po.staffToken, kind: 'poster', team: 2, points: 70 }).ok);
 const ad = call({ action: 'staffLogin', pin: pin('admin') });
@@ -109,8 +128,8 @@ assert.strictEqual(call({ action: 'importQR', staffToken: ad.staffToken }).impor
 assert.strictEqual(main.getSheetByName('Ledger').d.filter(x => String(x[0]).startsWith('qr:')).length, 2, 'QR upserts, no duplicates');
 b = call({ action: 'board' });
 const t1 = b.teams.find(t => t.no === 1), t2 = b.teams.find(t => t.no === 2);
-// team1: stations 85/700*100=12.14*40 + assoc 100*20 → (485.7+2000)/100=24.9 ; team2: st 60/700=8.57*40=342.9 + gt 90*30=2700 + poster 70*10=700 → 37.4
-assert.strictEqual(t1.total, 24.9, JSON.stringify(t1)); assert.strictEqual(t2.total, 37.4, JSON.stringify(t2));
+// team1: stations 85/600*100=14.17*40 + assoc 100*20 → (566.7+2000)/100=25.7 ; team2: st 60/600=10*40=400 + gt 90*30=2700 + poster 70*10=700 → 38
+assert.strictEqual(t1.total, 25.7, JSON.stringify(t1)); assert.strictEqual(t2.total, 38, JSON.stringify(t2));
 assert.strictEqual(b.teams[0].no, 2);
 assert(call({ action: 'recompute', staffToken: ad.staffToken }).ok);
 assert(main.getSheetByName('Scoreboard').d.length > 4);
