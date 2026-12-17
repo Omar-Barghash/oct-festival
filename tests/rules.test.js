@@ -62,3 +62,33 @@ for (let i = 0; i < 2000; i++) {
 const zs = { finish: 20, clean: 5, fastSec: 90, fast: 5, goodSec: 130, good: 3 };
 [[60000, 0, 30], [100000, 0, 28], [200000, 0, 25], [60000, 2, 25], [150000, 1, 20]].forEach(([ms, m, p]) => { assert.strictEqual(Z.points(ms, m, zs), p); assert.strictEqual(ZS.points(ms, m, zs), p); });
 console.log('rules OK · solution:', JSON.stringify(sol));
+
+// ---- station scoring sheets: browser and server copies agree ----
+{
+  const SR = require('../js/station-rules.js');
+  const ctx2 = {}; vm.createContext(ctx2);
+  vm.runInContext(fs.readFileSync(__dirname + '/../backend/Code.gs', 'utf8') + ';this.STR_SRV=STR;this.DC=DEFAULT_CRITERIA;', ctx2);
+  const rows = ctx2.DC.map(r => ({ station: r[0], id: r[1], type: r[5], points: r[6], max_count: r[7] }));
+  const by = st => rows.filter(r => r.station === st);
+  const both = (st, m) => { const a = SR.score(by(st), m), b = JSON.parse(JSON.stringify(ctx2.STR_SRV.score(by(st), m))); assert.deepStrictEqual(a, b); return a; };
+  // browser copy of the criteria = server copy
+  const web = fs.readFileSync(__dirname + '/../js/station-criteria.js', 'utf8'); const c3 = {}; vm.createContext(c3); vm.runInContext(web + ';this.X=STATION_CRITERIA;', c3);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(c3.X)), JSON.parse(JSON.stringify(ctx2.DC)), 'criteria copies match');
+  // six scored stations, maxima as in the source sheets
+  assert.deepStrictEqual([...new Set(rows.map(r => r.station))], ['kenz', 'rahina', 'ww3', 'lemby', 'haram', 'nazer']);
+  assert.strictEqual(both('kenz', {}).max, 115); assert.strictEqual(both('rahina', {}).max, 100); assert.strictEqual(both('lemby', {}).max, 180);
+  // full marks = 100
+  const full = st => Object.fromEntries(by(st).filter(c => c.type !== 'penalty' && c.type !== 'fail').map(c => [c.id, c.max_count]));
+  ['kenz', 'rahina', 'ww3', 'lemby', 'haram', 'nazer'].forEach(st => assert.strictEqual(both(st, full(st)).pct, 100, st));
+  // lemby: 16/18 right (160) and one critical load off (−25) = 135/180 = 75
+  assert.strictEqual(both('lemby', { L01: 16, X01: 1 }).pct, 75);
+  // penalties can't go below 0
+  assert.strictEqual(both('haram', { X03: 10 }).pct, 0);
+  // a critical mistake zeroes the station
+  const r1 = both('rahina', Object.assign(full('rahina'), { F02: 1 })); assert.strictEqual(r1.pct, 0); assert(r1.failed);
+  // values are clamped to their range
+  assert.strictEqual(both('rahina', { B14: 50 }).raw, 8);
+  // nazer 50/50: 75 table points of 150 + 60% audience = 25 + 30 = 55
+  assert.strictEqual(both('nazer', { N01: 75, N02: 60 }).pct, 55);
+  console.log('station sheets ok');
+}

@@ -10,7 +10,8 @@
  *   game:huw      — «جحيم تحت الماء» online game (server-verified moves + server time)
  *   game:zb       — «ازاي تخنق زينب؟» sorting game (server replays the deposit log + server time)
  *   qr            — QR quest points, imported from the QR Quest Results sheet (read-only)
- *   station:<id>  — activity station score per team (station scorer, PIN)
+ *   station:<id>  — activity station score per team /100 (station scorer, PIN). Since v1.6.0 the scorer ticks the
+ *                   station's scoring sheet (Criteria tab) and the server computes the /100; ticks are kept in Marks.
  *   poster        — poster committee score per team per committee member (PIN)
  *   gt            — OCT Got Talent final score per team (0–100, head of panel / admin)
  *   bonus         — manual bonus/penalty (admin)
@@ -23,7 +24,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.5.0';
+var VERSION = '1.6.0';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -34,7 +35,9 @@ var TABS = {
   Ledger: ['key', 'updated_at', 'category', 'source', 'team_no', 'mobile', 'name', 'points', 'max_points', 'by', 'note'],
   Plays: ['time', 'mobile', 'name', 'team_no', 'game', 'ms', 'trips', 'valid', 'points', 'reason'],
   Scoreboard: [],
-  Log: ['time', 'action', 'who', 'detail']
+  Log: ['time', 'action', 'who', 'detail'],
+  Criteria: ['station', 'id', 'group', 'text', 'how', 'type', 'points', 'max_count', 'judge', 'critical', 'order', 'active'],
+  Marks: ['key', 'updated_at', 'station', 'team_no', 'marks', 'raw', 'max', 'score', 'by']
 };
 
 var DEFAULT_SETTINGS = [
@@ -65,13 +68,134 @@ var DEFAULT_SETTINGS = [
 ];
 
 var DEFAULT_STATIONS = [
-  ['kenz', 'فيلم الكنز', 'The Treasure', 100, 'TRUE'],
-  ['rahina', 'الرهينة', 'The Hostage', 100, 'TRUE'],
+  ['kenz', 'الكنز', 'The Treasure', 100, 'TRUE'],
+  ['rahina', 'بين التانك والأرض', 'Between the Tank and the Ground', 100, 'TRUE'],
   ['lemby', 'اللمبي 8 كيلووات', 'El Lemby 8 kW', 100, 'TRUE'],
-  ['dawarly', 'دورلي شكراً', 'Please Recycle', 100, 'TRUE'],
-  ['ww3', 'الحرب العالمية التالتة', 'World War III', 100, 'TRUE'],
+  ['dawarly', 'دورلي شكراً', 'Please Recycle', 100, 'FALSE'],   // side activity, no points (Omar, 17 Dec)
+  ['ww3', 'الحادثة العالمية التالتة', 'World Incident III', 100, 'TRUE'],
   ['haram', 'الهرم الرابع', 'The Fourth Pyramid', 100, 'TRUE'],
   ['nazer', 'الناظر', 'El Nazer', 100, 'TRUE']
+];
+
+// Station scoring sheets v1 (17 Dec 2026). Used only when the Criteria tab is missing or empty — edit the tab, not this.
+// Columns: station, id, group, text, how, type (check|count|scale|penalty|fail), points, max_count, judge, critical, order
+var DEFAULT_CRITERIA = [
+  ["kenz", "R01", "موارد", "فتح SOP-01 قبل ما يبدأ العزل", "شوفه بيفتح صندوق الـ SOPs ويقرا SOP-01", "check", 1, 1, "J1", "N", 1],
+  ["kenz", "R02", "موارد", "فتح SOP-02 قبل ما يبدأ العزل", "", "check", 1, 1, "J1", "N", 2],
+  ["kenz", "R03", "موارد", "المجموعة راجعت SOP-03 قبل العزل", "الـ Lead أو حد من المجموعة قرا الـ SOP", "check", 1, 1, "J2", "N", 3],
+  ["kenz", "R04", "موارد", "المجموعة راجعت SOP-04 قبل العزل", "", "check", 1, 1, "J2", "N", 4],
+  ["kenz", "R05", "موارد", "فتح SOP-05 قبل العزل", "", "check", 1, 1, "J3", "N", 5],
+  ["kenz", "R06", "موارد", "رجعوا لـ SOP-06 أو التريننج قبل محضر قص القفل", "", "check", 1, 1, "J3", "N", 6],
+  ["kenz", "R07", "موارد", "حد في الفريق استخدم الـ Training Manual", "أي حد فتحه واستفاد منه", "check", 1, 1, "J3", "N", 7],
+  ["kenz", "P01", "تصاريح", "طلّع Line Breaking Permit ومَلاه صح", "التصريح متملي قبل الفك", "check", 2, 1, "J1", "N", 8],
+  ["kenz", "P02", "تصاريح", "Line Breaking Permit فيه أسامي الخمسة", "الأسامي = الأقفال على الصندوق", "check", 3, 1, "J2", "N", 9],
+  ["kenz", "P03", "تصاريح", "التصريح فيه أسامي التلاتة", "", "check", 2, 1, "J2", "N", 10],
+  ["kenz", "P04", "تصاريح", "كل التصاريح اتقفلت في الآخر", "", "check", 2, 1, "J3", "N", 11],
+  ["kenz", "T01", "أدوات", "Valve Isolation Device على W-02", "", "check", 1, 1, "J1", "N", 12],
+  ["kenz", "T02", "أدوات", "Valve Isolation Device على A-02", "", "check", 1, 1, "J1", "N", 13],
+  ["kenz", "T03", "أدوات", "Valve Isolation Device على W-04", "", "check", 1, 1, "J2", "N", 14],
+  ["kenz", "T04", "أدوات", "Valve Isolation Device على W-06", "", "check", 1, 1, "J2", "N", 15],
+  ["kenz", "T05", "أدوات", "Circuit Breaker Isolation Device على القاطع 3 في DB-00", "", "check", 2, 1, "J3", "N", 16],
+  ["kenz", "T06", "أدوات", "استخدموا Group LOTO Box (الترومبة)", "", "check", 2, 1, "J2", "N", 17],
+  ["kenz", "T07", "أدوات", "استخدموا Group LOTO Box (الصمام)", "", "check", 2, 1, "J2", "N", 18],
+  ["kenz", "T08", "أدوات", "لون كل قفل مطابق لإدارة صاحبه (أصفر إنتاج / أزرق صيانة)", "عدّ الأقفال الغلط ⇒ لو صفر = نعم", "check", 2, 1, "J2", "N", 19],
+  ["kenz", "T09", "أدوات", "الكروت على الأقفال متملية (الاسم والتليفون)", "", "check", 1, 1, "J2", "N", 20],
+  ["kenz", "A1-01", "نشاط 1 · فلكسبل", "تسليم غير مباشر: Stage 3 في اللوج بوك قبل ما ياخد المفاتيح", "", "check", 2, 1, "J1", "N", 21],
+  ["kenz", "A1-02", "نشاط 1 · فلكسبل", "حط قفله قبل ما يشيل قفل السيرفيس", "على النقطتين", "check", 3, 1, "J1", "Y", 22],
+  ["kenz", "A1-03", "نشاط 1 · فلكسبل", "رجّع أقفال السيرفيس والمفاتيح ومضى Stage 4", "", "check", 2, 1, "J1", "N", 23],
+  ["kenz", "A1-04", "نشاط 1 · فلكسبل", "اتحقق بنفسه (فتح D1 ومفيش تدفق) قبل الفك", "", "check", 3, 1, "J1", "Y", 24],
+  ["kenz", "A1-05", "نشاط 1 · فلكسبل", "الـ Fixed Guard رجع بالـ 6 مسامير", "", "check", 1, 1, "J1", "N", 25],
+  ["kenz", "A2-01", "نشاط 2 · جيج", "تسليم غير مباشر: Stage 3 قبل المفاتيح", "", "check", 2, 1, "J1", "N", 26],
+  ["kenz", "A2-02", "نشاط 2 · جيج", "حط قفله قبل ما يشيل قفل السيرفيس", "", "check", 3, 1, "J1", "Y", 27],
+  ["kenz", "A2-03", "نشاط 2 · جيج", "رجّع السيرفيس والمفاتيح ومضى Stage 4", "", "check", 2, 1, "J1", "N", 28],
+  ["kenz", "A2-04", "نشاط 2 · جيج", "اتحقق إن الجيج بيقرا صفر قبل الفك", "", "check", 3, 1, "J1", "Y", 29],
+  ["kenz", "A2-05", "نشاط 2 · جيج", "الـ Fixed Guard رجع بالـ 6 مسامير", "", "check", 1, 1, "J1", "N", 30],
+  ["kenz", "H-01", "تسليم مباشر", "عند الفلكسبل: القفل الجديد اتحط قبل ما القديم يتشال", "", "check", 2, 1, "J1", "Y", 31],
+  ["kenz", "H-02", "تسليم مباشر", "عند الجيج: القفل الجديد اتحط قبل ما القديم يتشال", "", "check", 2, 1, "J1", "Y", 32],
+  ["kenz", "H-03", "تسليم مباشر", "كل واحد شغّل معدة زميله (التبديل اتعمل صح)", "", "check", 1, 1, "J1", "N", 33],
+  ["kenz", "A3-01", "نشاط 3 · ترومبة", "عزلوا الـ 3 مصادر: E-02 وW-03 وW-04", "", "check", 3, 1, "J2", "Y", 34],
+  ["kenz", "A3-02", "نشاط 3 · ترومبة", "المفاتيح جوّه الصندوق وقفل الـ Lead عليه", "", "check", 2, 1, "J2", "N", 35],
+  ["kenz", "A3-03", "نشاط 3 · ترومبة", "كل فرد قفّل على الصندوق قبل ما يلمس الترومبة", "", "check", 3, 1, "J2", "Y", 36],
+  ["kenz", "A3-04", "نشاط 3 · ترومبة", "جرّبوا Start P-02 بعد العزل", "", "check", 2, 1, "J2", "N", 37],
+  ["kenz", "A3-05", "نشاط 3 · ترومبة", "فتحوا الصرف D3 واتأكدوا صفر", "", "check", 2, 1, "J2", "N", 38],
+  ["kenz", "A3-06", "نشاط 3 · ترومبة", "الـ Lead آخر واحد شال قفله", "", "check", 2, 1, "J2", "N", 39],
+  ["kenz", "A3-07", "نشاط 3 · ترومبة", "الترومبة الجديدة اشتغلت من غير تسريب", "", "check", 1, 1, "J2", "N", 40],
+  ["kenz", "A4-01", "نشاط 4 · صمام", "ما اعتبروش XV-01 نقطة عزل", "", "check", 3, 1, "J2", "Y", 41],
+  ["kenz", "A4-02", "نشاط 4 · صمام", "قفلوا الهوا A-03 والصمام راح Fail-safe", "", "check", 1, 1, "J2", "N", 42],
+  ["kenz", "A4-03", "نشاط 4 · صمام", "عزلوا المية W-05 وW-06", "", "check", 2, 1, "J2", "N", 43],
+  ["kenz", "A4-04", "نشاط 4 · صمام", "التلاتة قفّلوا على الصندوق", "", "check", 2, 1, "J2", "N", 44],
+  ["kenz", "A4-05", "نشاط 4 · صمام", "اتحققوا: سلكتور ON مفيش حركة + D4 صفر", "", "check", 2, 1, "J2", "N", 45],
+  ["kenz", "A4-06", "نشاط 4 · صمام", "الصمام رجع يفتح ويقفل", "", "check", 1, 1, "J2", "N", 46],
+  ["kenz", "A5-01", "نشاط 5 · لوحة", "عزل من DB-00 (مش من سكينة الباب بس)", "", "check", 3, 1, "J3", "Y", 47],
+  ["kenz", "A5-02", "نشاط 5 · لوحة", "جرّب TEST والإنذار ماشتغلش", "", "check", 2, 1, "J3", "N", 48],
+  ["kenz", "A5-03", "نشاط 5 · لوحة", "قاس بالـ AVO (Live–Dead–Live)", "", "check", 2, 1, "J3", "N", 49],
+  ["kenz", "A5-04", "نشاط 5 · لوحة", "الإنذار رجع يشتغل في الآخر", "", "check", 1, 1, "J3", "N", 50],
+  ["kenz", "C01", "الكنز", "عدد أسئلة الكنز اللي اتحلّت صح", "من 0 لـ 9", "count", 1, 9, "J3", "N", 51],
+  ["kenz", "C02", "الكنز", "اتصلوا بصاحب القفل الأبيض قبل المحضر", "", "check", 2, 1, "J3", "N", 52],
+  ["kenz", "C03", "الكنز", "Lock Removal Form متملي كامل", "", "check", 2, 1, "J3", "N", 53],
+  ["kenz", "C04", "الكنز", "اللجنة بالأدوار الأربعة مضت", "كهربا + ميكانيكا + Shift Leader + فني الإنتاج", "check", 2, 1, "J3", "N", 54],
+  ["kenz", "C05", "الكنز", "Safety Check بعد ما الخمس أنشطة رجعوا يشتغلوا", "", "check", 2, 1, "J3", "N", 55],
+  ["kenz", "C06", "الكنز", "المحضر والقفل المقصوص اتسلموا للسيفتي", "", "check", 1, 1, "J3", "N", 56],
+  ["kenz", "G01", "الفريق", "الخمس أنشطة بدأوا في أول دقيقتين", "", "check", 2, 1, "J3", "N", 57],
+  ["kenz", "G02", "الفريق", "الفريق خلّص كله في الـ 12 دقيقة", "", "check", 3, 1, "J3", "N", 58],
+  ["kenz", "G03", "الفريق", "الـ PPE صح للكل", "", "check", 2, 1, "J3", "N", 59],
+  ["kenz", "X01", "خصومات", "مصدر طاقة فضل من غير قفل (ولو لحظة)", "لكل مرة", "penalty", -5, 5, "All", "Y", 60],
+  ["kenz", "X02", "خصومات", "حد اشتغل قبل التحقق من العزل", "لكل مرة", "penalty", -5, 5, "All", "Y", 61],
+  ["kenz", "X03", "خصومات", "قفل اتشال من غير صاحبه ومن غير إجراء", "لكل مرة", "penalty", -5, 5, "All", "Y", 62],
+  ["kenz", "X04", "خصومات", "غطاء ناقص مسامير أو مفتوح وقت التشغيل", "لكل مرة", "penalty", -2, 5, "All", "N", 63],
+  ["kenz", "X05", "خصومات", "مخالفة PPE", "لكل شخص", "penalty", -1, 15, "All", "N", 64],
+  ["rahina", "B01", "البلاغ", "واحد بس دخل المكان، شاف الانسكاب وسمع الاستغاثة، وبلّغ بالـ Pull Station واللاسلكي (أو التليفون)", "", "check", 6, 1, "", "N", 65],
+  ["rahina", "B02", "المستندات", "قروا السيناريو وأخدوا المستندات المطلوبة بس من كومة التصاريح والورق", "", "check", 4, 1, "", "N", 66],
+  ["rahina", "B03", "العزل", "LOTO على محبس الخط اللي بيغذي التانك + التحقق بالـ QR + قفل الداخل متركّب", "", "check", 10, 1, "", "N", 67],
+  ["rahina", "B04", "التنظيم", "الفريق اتقسم: 2 إنقاذ (داخل + مشرف) و2 حواجز للمكان", "", "check", 3, 1, "", "N", 68],
+  ["rahina", "B05", "الإنقاذ", "طلعوا البلاتفورم صح: حزام للاتنين + حزام للضحية + جهاز غازات + كمامة فلتر للداخل، والترايبود اتناول من تحت", "", "check", 5, 1, "", "N", 69],
+  ["rahina", "B06", "الإنقاذ", "نصبوا الترايبود وقاسوا الغازات قبل الدخول", "", "check", 10, 1, "", "N", 70],
+  ["rahina", "B07", "الإنقاذ", "لقوا قراية N2 واستخدموا الشفط لحد ما القراية بقت صفر", "", "check", 5, 1, "", "N", 71],
+  ["rahina", "B08", "الإنقاذ", "الداخل نزل بالكمامة والحزام على السلم وربط الضحية بالحزام التاني", "", "check", 10, 1, "", "N", 72],
+  ["rahina", "B09", "الإنقاذ", "المشرف رفع الضحية بالترايبود وكلهم طلعوا على البلاتفورم", "", "check", 6, 1, "", "N", 73],
+  ["rahina", "B10", "الإنقاذ", "نقلوا الترايبود جنب الدرابزين ونزّلوا الضحية من هناك", "", "check", 8, 1, "", "N", 74],
+  ["rahina", "B11", "الإسعافات", "اتنين إسعافات فكّوا الضحية ونقلوه برّه المكان", "", "check", 6, 1, "", "N", 75],
+  ["rahina", "B12", "الانسكاب", "فريق الانسكاب (2): قروا SDS الـ Triquart، لبسوا (مريلة، جوانتي، نضارة، واقي وش) واستخدموا شنطة الانسكاب صح", "", "check", 10, 1, "", "N", 76],
+  ["rahina", "B13", "الانسكاب", "غطّوا فتحة الصرف عشان الكيماوي مايوصلش للصرف", "", "check", 5, 1, "", "N", 77],
+  ["rahina", "B14", "ورقة السيناريو", "عدد الأخطاء الصح اللي الفريق كتبها في ورقة «أخطاء السيناريو»", "نقطة لكل غلطة صح، لحد 8 (مثال: محمود مش في كشف المصرّح لهم بالأماكن المغلقة، مفيش تصريح دخول، مفيش قياس غازات، دخل لوحده من غير Standby، نقل الكيماوي في زجاجة، ساب الجركن والانسكاب رايح للصرف، الكاميرات مش شغالة، الاستعجال)", "count", 1, 8, "", "N", 78],
+  ["rahina", "B15", "ورقة السيناريو", "كتبوا حلول تمنع تكرار الحادثة", "حل واحد مقبول على الأقل يغطي السبب (تصاريح، تدريب، كشف المصرح لهم، متابعة)", "check", 4, 1, "", "N", 79],
+  ["rahina", "F01", "أخطاء قاتلة", "دخلوا التانك من غير ما يقروا SDS النيتروجين ويتأكدوا إن القراية صفر", "لو حصلت: الفريق ياخد صفر في المحطة", "fail", 0, 1, "", "Y", 80],
+  ["rahina", "F02", "أخطاء قاتلة", "ما عملوش LOTO على محبس النيتروجين اللي ورا التانك", "لو حصلت: الفريق ياخد صفر في المحطة", "fail", 0, 1, "", "Y", 81],
+  ["rahina", "X01", "خصومات", "توجيه أو تلقين للفريق من برّه", "لكل مرة", "penalty", -5, 5, "", "N", 82],
+  ["ww3", "W1-1", "1 · أحمد الأشقر — تزحلق على زيت (نظافة وانسكابات)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "", "N", 83],
+  ["ww3", "W1-2", "1 · أحمد الأشقر — تزحلق على زيت (نظافة وانسكابات)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "", "N", 84],
+  ["ww3", "W1-3", "1 · أحمد الأشقر — تزحلق على زيت (نظافة وانسكابات)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 85],
+  ["ww3", "W1-4", "1 · أحمد الأشقر — تزحلق على زيت (نظافة وانسكابات)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 86],
+  ["ww3", "W2-1", "2 · توت عنخ آمون — حريق أوضة الاستراحة (حريق وكهربا)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "", "N", 87],
+  ["ww3", "W2-2", "2 · توت عنخ آمون — حريق أوضة الاستراحة (حريق وكهربا)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "", "N", 88],
+  ["ww3", "W2-3", "2 · توت عنخ آمون — حريق أوضة الاستراحة (حريق وكهربا)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 89],
+  ["ww3", "W2-4", "2 · توت عنخ آمون — حريق أوضة الاستراحة (حريق وكهربا)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 90],
+  ["ww3", "W3-1", "3 · بوب مارلي — وقوع من على سلم (شغل على ارتفاع)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "", "N", 91],
+  ["ww3", "W3-2", "3 · بوب مارلي — وقوع من على سلم (شغل على ارتفاع)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "", "N", 92],
+  ["ww3", "W3-3", "3 · بوب مارلي — وقوع من على سلم (شغل على ارتفاع)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 93],
+  ["ww3", "W3-4", "3 · بوب مارلي — وقوع من على سلم (شغل على ارتفاع)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 94],
+  ["ww3", "W4-1", "4 · غاندي — تكعبل في عدة متسابة (5S)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "", "N", 95],
+  ["ww3", "W4-2", "4 · غاندي — تكعبل في عدة متسابة (5S)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "", "N", 96],
+  ["ww3", "W4-3", "4 · غاندي — تكعبل في عدة متسابة (5S)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 97],
+  ["ww3", "W4-4", "4 · غاندي — تكعبل في عدة متسابة (5S)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 98],
+  ["ww3", "W5-1", "5 · علاء الدين + أشجان — حادثة عربية في الجراج (مرور ومشاة)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "", "N", 99],
+  ["ww3", "W5-2", "5 · علاء الدين + أشجان — حادثة عربية في الجراج (مرور ومشاة)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "", "N", 100],
+  ["ww3", "W5-3", "5 · علاء الدين + أشجان — حادثة عربية في الجراج (مرور ومشاة)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 101],
+  ["ww3", "W5-4", "5 · علاء الدين + أشجان — حادثة عربية في الجراج (مرور ومشاة)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 102],
+  ["lemby", "L01", "المفاتيح", "عدد المفاتيح اللي في وضعها الصح (من 18)", "قارن بخريطة الحكم: تشغيل / قفل / نص", "count", 10, 18, "", "N", 103],
+  ["lemby", "X01", "خصومات", "قفلوا حمل نظافة أو سلامة (M2، B7، R1، J3، Q8)", "لكل حمل", "penalty", -25, 5, "", "Y", 104],
+  ["lemby", "X02", "خصومات", "قفلوا إضاءة لازم تبقى نص (L7، G2، N5، S6، W4)", "لكل لمبة", "penalty", -15, 5, "", "N", 105],
+  ["haram", "P01", "البناء", "الهرم اتبنى كامل في منطقته", "", "check", 30, 1, "", "N", 106],
+  ["haram", "P02", "البناء", "الشكل مطابق لصورة الموديل", "", "check", 20, 1, "", "N", 107],
+  ["haram", "P03", "الفحص", "كل معدة اتفحصت وعليها بطاقة خضرا أو حمرا قبل الشغل", "", "check", 15, 1, "", "N", 108],
+  ["haram", "P04", "التصاريح", "كل رفعة بالفوركليفت أو الهويست ليها تصريح متوقّع", "", "check", 15, 1, "", "N", 109],
+  ["haram", "P05", "الرفع", "كل بلوك اتنقل بالطريقة اللي تناسب وزنه (22.5 كجم شخص، 45 كجم اتنين، أكتر = معدة)", "", "check", 10, 1, "", "N", 110],
+  ["haram", "P06", "الإشارجي", "كل حركة معدة حصلت بإشارة الإشارجي", "", "check", 10, 1, "", "N", 111],
+  ["haram", "X01", "خصومات", "بلوك اتحط غلط", "لكل مرة", "penalty", -5, 10, "", "N", 112],
+  ["haram", "X02", "خصومات", "استخدموا معدة فيها عيب", "لكل مرة", "penalty", -10, 5, "", "Y", 113],
+  ["haram", "X03", "خصومات", "حد دخل منطقة غلط أو وقف تحت الحمل", "لكل مرة", "penalty", -10, 10, "", "Y", 114],
+  ["nazer", "N01", "الترابيزة (50%)", "نقط الفريق على السبورة في الجولات التلاتة", "10 للسؤال العادي، 15 للصورة، والسرقة بنص النقط — السقف 150", "scale", 50, 150, "", "N", 115],
+  ["nazer", "N02", "الجمهور (50%)", "نسبة الإجابات الصح لجمهور الفريق على Mentimeter (%)", "من شاشة Mentimeter، من 0 لـ 100", "scale", 50, 100, "", "N", 116]
 ];
 
 // ===================== HTTP =====================
@@ -112,7 +236,7 @@ var API = {
         .map(function (t) { return { no: +t.team_no, studio: String(t.studio || ''), film: String(t.film || '') }; })
         .sort(function (a, b) { return a.no - b.no; }),
       stations: rows_('Stations').filter(function (x) { return truthy_(x.active); })
-        .map(function (x) { return { id: x.id, name: x.name_ar, en: x.name_en, max: +x.max_points }; }),
+        .map(function (x) { return { id: x.id, name: x.name_ar, en: x.name_en, max: +x.max_points, criteria: criteria_(x.id) }; }),
       huw: { open: truthy_(s.huw_open), finish: +s.huw_points_finish, perfect: +s.huw_points_perfect,
              fastSec: +s.huw_fast_sec, fast: +s.huw_points_fast, goodSec: +s.huw_good_sec, good: +s.huw_points_good },
       zb: zbCfg_(s),
@@ -280,6 +404,12 @@ var API = {
       var stn = rows_('Stations').filter(function (x) { return x.id === stationId; })[0];
       if (!stn) return { ok: false, error: 'bad_station' };
       max = +stn.max_points; key = 'station:' + stationId + ':' + team; source = 'station:' + stationId;
+      var crit = criteria_(stationId);
+      if (p.marks && typeof p.marks === 'object' && crit.length) {
+        var sheetRes = saveMarks_(stationId, team, p.marks, st.name, crit);
+        pts = Math.round(sheetRes.pct / 100 * max * 10) / 10;
+        p.note = sheetRes.raw + ' / ' + sheetRes.max + ' (' + sheetRes.done + ' / ' + sheetRes.total + ' بند)' + (sheetRes.failed ? ' · صفر: خطأ قاتل' : '') + (p.note ? ' · ' + p.note : '');
+      }
     } else if (kind === 'poster') {
       if (st.role !== 'poster' && st.role !== 'admin') return { ok: false, error: 'forbidden' };
       max = 100; key = 'poster:' + team + ':' + st.name; source = 'poster';
@@ -304,6 +434,45 @@ var API = {
   syncTeams: function (p) { staffAdmin_(p); return { teams: syncTeams_() }; },
   recompute: function (p) { staffAdmin_(p); writeScoreboard_(); bust_(); return { done: true }; }
 };
+
+// ===================== station scoring rules (same as js/station-rules.js) =====================
+var STR = (function () {
+  function num(v) { v = Number(v); return isFinite(v) ? v : 0; }
+  function clean(c, v) {
+    var t = c.type, mx = Math.max(1, num(c.max_count) || 1);
+    if (t === 'check' || t === 'fail') return num(v) > 0 ? 1 : 0;
+    return Math.max(0, Math.min(mx, Math.round(num(v) * 10) / 10));
+  }
+  function maxOf(c) {
+    var t = c.type, p = num(c.points), mx = Math.max(1, num(c.max_count) || 1);
+    if (t === 'check' || t === 'scale') return Math.max(0, p);
+    if (t === 'count') return Math.max(0, p * mx);
+    return 0;
+  }
+  function earned(c, v) {
+    var t = c.type, p = num(c.points), mx = Math.max(1, num(c.max_count) || 1);
+    if (t === 'check') return v ? p : 0;
+    if (t === 'count' || t === 'penalty') return p * v;
+    if (t === 'scale') return p * v / mx;
+    return 0;
+  }
+  function score(criteria, marks) {
+    marks = marks || {};
+    var max = 0, raw = 0, failed = false, done = 0, out = {};
+    criteria.forEach(function (c) {
+      max += maxOf(c);
+      if (!(c.id in marks) || marks[c.id] === '' || marks[c.id] == null) return;
+      var v = clean(c, marks[c.id]); out[c.id] = v; done++;
+      if (c.type === 'fail' && v) failed = true;
+      raw += earned(c, v);
+    });
+    raw = Math.round(raw * 10) / 10;
+    var pct = max > 0 ? Math.round(Math.max(0, Math.min(max, raw)) / max * 1000) / 10 : 0;
+    if (failed) pct = 0;
+    return { raw: raw, max: max, pct: pct, failed: failed, done: done, total: criteria.length, marks: out };
+  }
+  return { score: score, clean: clean, maxOf: maxOf };
+})();
 
 // ===================== «جحيم تحت الماء» rules =====================
 var HUW = {
@@ -652,6 +821,8 @@ function setup() {
   if (set.getLastRow() < 2) set.getRange(2, 1, DEFAULT_SETTINGS.length, 3).setValues(DEFAULT_SETTINGS);
   var stn = ss.getSheetByName('Stations');
   if (stn.getLastRow() < 2) stn.getRange(2, 1, DEFAULT_STATIONS.length, 5).setValues(DEFAULT_STATIONS);
+  var crt = ss.getSheetByName('Criteria');
+  if (crt.getLastRow() < 2) crt.getRange(2, 1, DEFAULT_CRITERIA.length, 12).setValues(DEFAULT_CRITERIA.map(function (r) { return r.concat(['TRUE']); }));
   var staff = ss.getSheetByName('Staff');
   if (staff.getLastRow() < 2) {
     var pin = function () { return String(Math.floor(100000 + Math.random() * 900000)); };
@@ -676,6 +847,7 @@ function ss_() { return _ss || (_ss = SpreadsheetApp.openById(SHEET_ID)); }
 function sheet_(n) { return ss_().getSheetByName(n); }
 function rows_(n) {
   if (_cache[n]) return _cache[n];
+  if (!sheet_(n)) return [];
   var v = sheet_(n).getDataRange().getValues();
   var head = v.shift().map(String);
   return (_cache[n] = v.filter(function (r) { return r.join('') !== ''; }).map(function (r) {
@@ -740,7 +912,49 @@ function staffScores_(st) {
     if (st.role === 'gt') return r.source === 'gt';
     if (st.role !== 'admin') return false;
     return r.category === 'team';
-  }).map(function (r) { return { key: r.key, source: r.source, team: +r.team_no, points: +r.points, by: r.by, at: String(r.updated_at), note: String(r.note || '') }; });
+  }).map(function (r) {
+    var o = { key: r.key, source: r.source, team: +r.team_no, points: +r.points, by: r.by, at: String(r.updated_at), note: String(r.note || '') };
+    if (String(r.source).indexOf('station:') === 0) { var m = marksGet_(r.key); if (m) o.marks = m; }
+    return o;
+  });
+}
+// ---- station scoring sheets ----
+function criteria_(stationId) {
+  var list = [];
+  if (sheet_('Criteria')) list = rows_('Criteria').filter(function (c) { return c.station && c.id && (c.active === '' || c.active == null || truthy_(c.active)); })
+    .map(function (c) { return { station: String(c.station), id: String(c.id), group: String(c.group || ''), text: String(c.text || ''), how: String(c.how || ''), type: String(c.type || 'check'),
+      points: +c.points || 0, max_count: +c.max_count || 1, judge: String(c.judge || ''), critical: String(c.critical || '').toUpperCase() === 'Y', order: +c.order || 0 }; });
+  if (!list.length) list = DEFAULT_CRITERIA.map(function (r) { return { station: r[0], id: r[1], group: r[2], text: r[3], how: r[4], type: r[5], points: r[6], max_count: r[7], judge: r[8], critical: r[9] === 'Y', order: r[10] }; });
+  return list.filter(function (c) { return c.station === stationId; }).sort(function (a, b) { return a.order - b.order; });
+}
+function marksGet_(key) {
+  if (!sheet_('Marks')) return null;
+  var r = rows_('Marks').filter(function (x) { return x.key === key; })[0];
+  if (!r) return null;
+  try { return JSON.parse(String(r.marks || '{}')); } catch (e) { return null; }
+}
+// Merges the ticks sent by one scorer into the team's sheet (several judges can each fill their part), then scores it.
+function saveMarks_(stationId, team, sent, by, crit) {
+  var key = 'station:' + stationId + ':' + team;
+  var ss = ss_(), sh = ss.getSheetByName('Marks');
+  if (!sh) { sh = ss.insertSheet('Marks'); sh.getRange(1, 1, 1, TABS.Marks.length).setValues([TABS.Marks]); sh.setFrozenRows(1); }
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    delete _cache.Marks;
+    var cur = marksGet_(key) || {}, ids = {};
+    crit.forEach(function (c) { ids[c.id] = c; });
+    Object.keys(sent).forEach(function (id) {
+      if (!ids[id]) return;
+      if (sent[id] === null || sent[id] === '') delete cur[id]; else cur[id] = STR.clean(ids[id], sent[id]);
+    });
+    var res = STR.score(crit, cur);
+    var row = [key, stamp_(), stationId, team, JSON.stringify(res.marks), res.raw, res.max, res.pct, by];
+    var last = sh.getLastRow(), at = 0;
+    if (last >= 2) { var keys = sh.getRange(2, 1, last - 1, 1).getValues(); for (var i = 0; i < keys.length; i++) if (String(keys[i][0]) === key) { at = i + 2; break; } }
+    if (at) sh.getRange(at, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+    delete _cache.Marks;
+    return res;
+  } finally { lock.releaseLock(); }
 }
 function ledgerGet_(key) { return rows_('Ledger').filter(function (r) { return r.key === key; })[0] || null; }
 function ledgerUpsert_(o) {

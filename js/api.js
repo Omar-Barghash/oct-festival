@@ -14,7 +14,7 @@ var API = (function () {
 
   // ---------------- DEMO backend (same rules, kept in this browser) ----------------
   var DEMO = (function () {
-    var K = 'octDemoDB_v1';
+    var K = 'octDemoDB_v2';
     function db() {
       var d; try { d = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) { d = null; }
       if (!d) {
@@ -44,9 +44,12 @@ var API = (function () {
         .sort(function (a, b) { return b.pts - a.pts || (a.attempts || 99) - (b.attempts || 99) || a.ms - b.ms; }).slice(0, 10);
     }
     var W = { stations: 40, gt: 30, posters: 10, associates: 20 };
-    var STATIONS = [['kenz', 'فيلم الكنز'], ['rahina', 'الرهينة'], ['lemby', 'اللمبي 8 كيلووات'], ['dawarly', 'دورلي شكراً'], ['ww3', 'الحرب العالمية التالتة'], ['haram', 'الهرم الرابع'], ['nazer', 'الناظر']];
+    var STATIONS = [['kenz', 'الكنز'], ['rahina', 'بين التانك والأرض'], ['lemby', 'اللمبي 8 كيلووات'], ['ww3', 'الحادثة العالمية التالتة'], ['haram', 'الهرم الرابع'], ['nazer', 'الناظر']];
+    function crit(id) {
+      return (window.STATION_CRITERIA || []).filter(function (r) { return r[0] === id; }).map(function (r) { return { station: r[0], id: r[1], group: r[2], text: r[3], how: r[4], type: r[5], points: r[6], max_count: r[7], judge: r[8], critical: r[9] === 'Y', order: r[10] }; });
+    }
     var TEAMS = []; for (var i = 1; i <= 18; i++) TEAMS.push({ no: i, studio: 'ستوديو ' + i, film: '' });
-    var PINS = { '444444': { name: 'حكم 1 (رئيس اللجنة)', role: 'gthead', scope: 'gt' }, '555555': { name: 'حكم 2', role: 'judge', scope: 'gt' }, '000000': { name: 'عمر برغش (تجربة)', role: 'admin', scope: 'all' }, '111111': { name: 'محطة فيلم الكنز', role: 'station', scope: 'kenz' },
+    var PINS = { '444444': { name: 'حكم 1 (رئيس اللجنة)', role: 'gthead', scope: 'gt' }, '555555': { name: 'حكم 2', role: 'judge', scope: 'gt' }, '000000': { name: 'عمر برغش (تجربة)', role: 'admin', scope: 'all' }, '111111': { name: 'محطة الكنز', role: 'station', scope: 'kenz' }, '666666': { name: 'محطة بين التانك والأرض', role: 'station', scope: 'rahina' }, '777777': { name: 'محطة اللمبي', role: 'station', scope: 'lemby' }, '888888': { name: 'محطة الناظر', role: 'station', scope: 'nazer' },
       '222222': { name: 'لجنة البوسترات 1', role: 'poster', scope: 'poster' }, '333333': { name: 'عمر مسعود', role: 'gt', scope: 'gt' } };
     function norm(v) {
       var s = String(v == null ? '' : v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/\D/g, '');
@@ -94,7 +97,7 @@ var API = (function () {
         zbBestMs: zb ? zb.ms : null, zbBestPts: zb ? zb.points : null, zbMistakes: zb ? zb.mistakes : null, zbAttempts: zb ? zb.attempts : null };
     }
     function scoresFor(d, st) {
-      return Object.keys(d.ledger).map(function (k) { var r = d.ledger[k]; return { key: k, source: r.source, team: r.team, points: r.points, by: r.by, note: r.note || '' }; })
+      return Object.keys(d.ledger).map(function (k) { var r = d.ledger[k]; return { key: k, source: r.source, team: r.team, points: r.points, by: r.by, note: r.note || '', marks: r.marks }; })
         .filter(function (r) { return st.role === 'station' ? r.source === 'station:' + st.scope : st.role === 'poster' ? (r.source === 'poster' && r.by === st.name) : st.role === 'gt' ? r.source === 'gt' : r.source !== 'qr' && r.source.indexOf('game:') !== 0; });
     }
 
@@ -160,7 +163,7 @@ var API = (function () {
     }
     function handle(p) {
       var d = db(), a = p.action, res;
-      if (a === 'config') res = { version: 'demo', demo: true, teams: TEAMS, stations: STATIONS.map(function (s) { return { id: s[0], name: s[1], max: 100 }; }), huw: { open: true, finish: S.finish, perfect: S.perfect, fastSec: S.fastSec, fast: S.fast, goodSec: S.goodSec, good: S.good }, zb: ZS, boardPublic: true };
+      if (a === 'config') res = { version: 'demo', demo: true, teams: TEAMS, stations: STATIONS.map(function (s) { return { id: s[0], name: s[1], max: 100, criteria: crit(s[0]) }; }), huw: { open: true, finish: S.finish, perfect: S.perfect, fastSec: S.fastSec, fast: S.fast, goodSec: S.goodSec, good: S.good }, zb: ZS, boardPublic: true };
       else if (a === 'register') {
         var m = norm(p.mobile); if (!m) fail('bad_mobile'); var n = String(p.name || '').trim(); if (!n) fail('bad_name');
         var tok = 't' + Math.random().toString(36).slice(2); var keep = d.assoc[m] ? d.assoc[m].team : +p.team || 0;
@@ -192,12 +195,21 @@ var API = (function () {
       else if (a === 'staffLogin') { var st = PINS[String(p.pin)]; if (!st) fail('bad_pin'); var t = 's' + Date.now(); d.staff[t] = st; save(d); res = { staffToken: t, staff: st, existing: scoresFor(d, st) }; }
       else if (a === 'score') {
         var s2 = d.staff[p.staffToken]; if (!s2) fail('staff_login_expired'); var kind = p.kind || s2.role, team = +p.team, pts2 = +p.points, key2, src;
-        if (kind === 'station') { var sid = s2.role === 'admin' ? p.scope : s2.scope; key2 = 'station:' + sid + ':' + team; src = 'station:' + sid; }
+        var mk = null;
+        if (kind === 'station') {
+          var sid = s2.role === 'admin' ? p.scope : s2.scope; key2 = 'station:' + sid + ':' + team; src = 'station:' + sid;
+          var cr = crit(sid);
+          if (p.marks && cr.length) {
+            mk = Object.assign({}, (d.ledger[key2] || {}).marks || {});
+            Object.keys(p.marks).forEach(function (id) { var c = cr.filter(function (x) { return x.id === id; })[0]; if (!c) return; if (p.marks[id] === null || p.marks[id] === '') delete mk[id]; else mk[id] = STRULES.clean(c, p.marks[id]); });
+            var sr = STRULES.score(cr, mk); pts2 = sr.pct; p.note = sr.raw + ' / ' + sr.max + ' (' + sr.done + ' / ' + sr.total + ' بند)' + (sr.failed ? ' · صفر: خطأ قاتل' : '') + (p.note ? ' · ' + p.note : '');
+          }
+        }
         else if (kind === 'poster') { key2 = 'poster:' + team + ':' + s2.name; src = 'poster'; }
         else if (kind === 'gt') { key2 = 'gt:' + team; src = 'gt'; }
         else if (kind === 'bonus') { key2 = 'bonus:' + team + ':' + Date.now(); src = 'bonus'; }
         if (!isFinite(pts2) || (kind !== 'bonus' && (pts2 < 0 || pts2 > 100))) fail('bad_points');
-        d.ledger[key2] = { category: 'team', source: src, team: team, points: pts2, by: s2.name, note: p.note || '' }; save(d);
+        d.ledger[key2] = { category: 'team', source: src, team: team, points: pts2, by: s2.name, note: p.note || '' }; if (mk) d.ledger[key2].marks = mk; save(d);
         res = { saved: key2, points: pts2, existing: scoresFor(d, s2) };
       } else if (a.indexOf('gt') === 0) res = gtHandle(d, p);
       else if (a === 'importQR' || a === 'syncTeams' || a === 'recompute') res = { demo: true };
