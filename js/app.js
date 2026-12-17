@@ -2,13 +2,13 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var voteTimer = null, judgeTimer = null, GT = null, VOTE = {}, JUDGE = {};
-  var LS = 'octMe_v1', CFG = null, ME = null, PENDING = null, AFTER_REG = null, STAFF = null, boardTab = 'teams', boardTimer = null, curTeam = null;
+  var LS = 'octMe_v1', CFG = null, ME = null, PENDING = null, AFTER_REG = null, STAFF = null, boardTab = 'teams', boardTimer = null, engTab = 'over', engTimer = null, ENG = null, engQ = '', curTeam = null;
   var ERR = {
     bad_mobile: 'رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 01.', bad_name: 'اكتب اسمك.', bad_team: 'اختار فريقك من القايمة.',
     not_registered: 'محتاج تسجّل الأول.', game_closed: 'اللعبة مقفولة دلوقتي.', huw_done: 'إنت حليتها خلاص ونقطك اتحسبت — كل واحد ليه حل صح واحد بس.', zb_done: 'إنت خلّصتها خلاص ونقطك اتحسبت — كل واحد ليه مرة واحدة محسوبة.', time_up: 'الوقت كان خلص، ماتسجلش.', run_expired: 'المحاولة دي خلص وقتها، ابدأ تاني.',
     too_fast: 'الحل ده أسرع من الطبيعي، ماتسجلش.', bad_pin: 'الرقم السري غلط.', staff_login_expired: 'ادخل بالرقم السري تاني.',
     scoring_closed: 'التسجيل مقفول دلوقتي.', vote_closed: 'التصويت على الفقرة دي اتقفل.', already_voted: 'إنت صوّت للفقرة دي قبل كده ✓', own_team: 'ماينفعش تصوّت لفريقك 😉',
-    act_not_started: 'الفقرة لسه مابدأتش.', act_closed: 'الفقرة اتقفلت، اطلب من رئيس اللجنة يفتحها.', another_live: 'فيه فقرة تانية شغالة، انهيها الأول.', not_live: 'الفقرة مش شغالة.', judges_missing: 'لسه مش كل الحكام سلّموا.', already_started: 'الفقرة بدأت، ماينفعش تتحرك.', bad_device: 'افتح الصفحة من المتصفح العادي.', bad_points: 'السكور برّه الحدود المسموحة.', forbidden: 'مش مسموح لك تسجّل ده.', board_hidden: 'السكوربورد هيظهر قريب 🎬'
+    act_not_started: 'الفقرة لسه مابدأتش.', act_closed: 'الفقرة اتقفلت، اطلب من رئيس اللجنة يفتحها.', another_live: 'فيه فقرة تانية شغالة، انهيها الأول.', not_live: 'الفقرة مش شغالة.', judges_missing: 'لسه مش كل الحكام سلّموا.', already_started: 'الفقرة بدأت، ماينفعش تتحرك.', bad_device: 'افتح الصفحة من المتصفح العادي.', bad_points: 'السكور برّه الحدود المسموحة.', forbidden: 'مش مسموح لك تسجّل ده.', board_hidden: 'السكوربورد هيظهر قريب 🎬', unknown_action: 'السيرفر لسه مااتحدّثش للنسخة دي — جرّب كمان شوية.'
   };
   function err(e) { var c = e && (e.code || e.message); return ERR[c] || (/fetch|network|http_/i.test(String(c)) ? 'مفيش اتصال. اتأكد من النت وجرّب تاني.' : 'حصلت مشكلة: ' + c); }
   function toast(t) { var x = $('toast'); x.textContent = t; x.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { x.classList.remove('on'); }, 2600); }
@@ -26,14 +26,14 @@
     var v = (location.hash || '#home').slice(1).split('?')[0] || 'home';
     if (!$('v-' + v)) v = 'home';
     // scoreboard and «how points work» are for admins only
-    if ((v === 'board' || v === 'how') && !isAdmin()) v = 'home';
+    if ((v === 'board' || v === 'how' || v === 'eng') && !isAdmin()) v = 'home';
     markAdmin(); ['win', 'lose'].forEach(function (i) { $(i).classList.remove('on'); });
     if (v === 'huw' && !ME) { AFTER_REG = 'huw'; v = 'register'; }
     if (v === 'zb' && !ME) { AFTER_REG = 'zb'; v = 'register'; }
     ['zbWin', 'zbLose'].forEach(function (i) { $(i).classList.remove('on'); });
     if (v !== 'zb' && window.ZBG) ZBG.stop();
     document.querySelectorAll('.view').forEach(function (s) { s.classList.toggle('on', s.id === 'v-' + v); });
-    clearInterval(boardTimer); clearInterval(voteTimer); clearInterval(judgeTimer);
+    clearInterval(boardTimer); clearInterval(voteTimer); clearInterval(judgeTimer); clearInterval(engTimer);
     window.scrollTo(0, 0);
     if (v === 'home') renderHome();
     if (v === 'register') renderRegister();
@@ -41,6 +41,7 @@
     if (v === 'zb') renderZbIntro();
     if (v === 'board') { renderBoard(); boardTimer = setInterval(renderBoard, 30000); }
     if (v === 'how') renderHow();
+    if (v === 'eng') { renderEng(true); engTimer = setInterval(function () { renderEng(true); }, 60000); }
     if (v === 'staff') renderStaff();
     if (v === 'vote') renderVote();
   }
@@ -319,6 +320,106 @@
   $('bTabs').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return; boardTab = b.dataset.t;
     this.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); renderBoard();
+  });
+
+  // ---------------- engagement (admin) — Omar, 17 Dec 2026 ----------------
+  // How associates engage with the festival and the app. Read-only; refreshes every minute.
+  function pc(a, b) { return b ? Math.round(a / b * 100) + '%' : '–'; }
+  function engDur(s) { if (s == null) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function kpi(label, value, note, cls) { return '<div class="ek' + (cls ? ' ' + cls : '') + '"><small>' + esc(label) + '</small><b>' + value + '</b>' + (note ? '<i>' + esc(note) + '</i>' : '') + '</div>'; }
+  function meter(v, max, color) { return '<span class="em"><i style="width:' + (max ? Math.min(100, v / max * 100) : 0) + '%' + (color ? ';background:' + color : '') + '"></i></span>'; }
+  function engOver(e) {
+    var s = e.summary, h = '';
+    h += '<div class="egrid">' +
+      kpi('اتفاعلوا', s.reach, 'سجّلوا أو جاوبوا QR') +
+      kpi('سجّلوا في الأبلكيشن', s.registered, s.withTeam + ' بفريق · ' + s.noTeam + ' من غير فريق', s.noTeam ? 'warn' : '') +
+      kpi('لعبوا', s.players, pc(s.players, s.registered) + ' من اللي سجّلوا') +
+      kpi('لعبوا اللعبتين', s.both, pc(s.both, s.players) + ' من اللي لعبوا') +
+      kpi('جاوبوا QR', s.qrPeople, s.qrOnly + ' منهم مش مسجّلين', s.qrOnly ? 'warn' : '') +
+      kpi('أعضاء الفرق في الفورم', s.formMembers, pc(s.withTeam, s.formMembers) + ' منهم في الأبلكيشن') + '</div>';
+    // funnel
+    var f = [['سجّلوا', s.registered], ['لعبوا لعبة', s.players], ['لعبوا الاتنين', s.both]];
+    h += '<div class="card"><h3 class="eh">من التسجيل للعب</h3>' + f.map(function (x) { return '<div class="erow"><span>' + x[0] + '</span>' + meter(x[1], s.registered) + '<b>' + x[1] + '</b></div>'; }).join('') +
+      (s.notPlayed ? '<div class="sub">' + s.notPlayed + ' سجّلوا وما لعبوش' + (s.stuckOnly ? ' (' + s.stuckOnly + ' منهم بدأوا وما خلّصوش)' : '') + '.</div>' : '') + '</div>';
+    // timeline
+    var hrs = e.hours.slice(-36), mx = Math.max.apply(null, [1].concat(hrs.map(function (x) { return x.reg + x.huw + x.zb; })));
+    h += '<div class="card"><h3 class="eh">بالساعة</h3><div class="keyrow"><span style="--c:#ffd24a">تسجيل</span><span style="--c:#7fe3f0">جحيم تحت الماء</span><span style="--c:#9fe8b3">زينب</span></div><div class="ehrs">' +
+      hrs.map(function (x) { var t = x.reg + x.huw + x.zb; return '<div class="eh1" title="' + esc(x.h) + ': ' + x.reg + ' تسجيل · ' + x.huw + ' جحيم · ' + x.zb + ' زينب"><div class="ebar" style="height:' + Math.round(t / mx * 100) + '%"><i style="flex:' + x.zb + ';background:#9fe8b3"></i><i style="flex:' + x.huw + ';background:#7fe3f0"></i><i style="flex:' + x.reg + ';background:#ffd24a"></i></div><small>' + x.h.slice(11, 13) + '</small></div>'; }).join('') +
+      '</div><div class="sub">آخر ' + hrs.length + ' ساعة فيها حركة · ' + (hrs.length ? esc(hrs[0].h.slice(5, 10)) + ' ← ' + esc(hrs[hrs.length - 1].h.slice(5, 10)) : '') + '</div></div>';
+    // needs attention
+    var al = [];
+    if (s.noTeam) al.push(['hi', s.noTeam + ' مسجّلين من غير فريق، نقطهم مش بتروح لأي فريق. غيّر team_no في تاب Associates أو اطلب منهم يسجّلوا تاني بنفس الرقم.']);
+    var zero = e.teams.filter(function (t) { return !t.players; });
+    if (zero.length) al.push(['hi', zero.length + ' فرق مفيش منهم ولا لاعب: ' + zero.map(function (t) { return t.no; }).join('، ') + '.']);
+    if (s.qrOnly) al.push(['mid', s.qrOnly + ' جاوبوا QR ومش مسجّلين في الأبلكيشن، نقطهم مش بتتحسب لفريق.']);
+    var tl = function (t) { return '<bdi dir="ltr">…' + esc(t) + '</bdi>'; };
+    e.flags.dupNames.forEach(function (d) { al.push(['mid', '<b>' + esc(d.name.trim()) + '</b> بـ ' + d.entries.length + ' أرقام مختلفة، فالنقط ممكن تكون متقسمة: ' + d.entries.map(function (x) { return tl(x.tail) + ' (' + (x.app ? 'أبلكيشن' : 'كوادر') + (x.qr != null ? ' · ' + x.qr + ' نقطة كوادر' : '') + ')'; }).join('، ') + '.', 1]); });
+    if (e.flags.testNames.length) al.push(['lo', e.flags.testNames.length + ' تسجيلات شكلها تجربة: ' + e.flags.testNames.map(function (x) { return '«' + esc(x.name) + '» ' + tl(x.tail); }).join('، ') + '.', 1]);
+    if (e.games.huw.players && e.games.huw.full / e.games.huw.players > 0.6) al.push(['lo', '«جحيم تحت الماء» سهلة: ' + pc(e.games.huw.full, e.games.huw.players) + ' خدوا النقط كاملة، فمش بتفرّق بين الناس.']);
+    if (e.games.zb.players && !e.games.zb.full) al.push(['lo', 'محدش خد الـ' + e.games.zb.max + ' في «زينب»: أسرع وقت أبطأ من حد بونص السرعة.']);
+    if (al.length) h += '<div class="card"><h3 class="eh">محتاج انتباه</h3><ul class="eal">' + al.map(function (x) { return '<li class="' + x[0] + '">' + (x[2] ? x[1] : esc(x[1])) + '</li>'; }).join('') + '</ul></div>';
+    return h;
+  }
+  function engTeams(e) {
+    var mx = Math.max.apply(null, [1].concat(e.teams.map(function (t) { return t.pts; })));
+    return '<div class="card" style="padding:8px 10px"><div class="keyrow"><span style="--c:#ffd24a">سجّلوا من أعضاء الفورم</span><span style="--c:#7fe3f0">لعبوا</span></div><ol class="lb">' + e.teams.map(function (t, i) {
+      return '<li><span class="n">' + t.no + '</span><span class="who"><b>' + esc(t.studio) + '</b><div class="ets"><span class="et">سجّلوا ' + t.registered + ' من ' + t.members + '</span><span class="et">لعبوا ' + t.players + '</span><span class="et">الاتنين ' + t.both + '</span><span class="et">كوادر ' + t.qrPeople + '</span><span class="et">' + t.pts + ' نقطة</span></div>' +
+        '<div class="bars"><i style="width:' + Math.round((t.coverage || 0) * 100) + '%;background:#ffd24a"></i></div><div class="bars"><i style="width:' + Math.round((t.playRate || 0) * 100) + '%;background:#7fe3f0"></i></div></span><span class="sc">' + pc(t.players, t.members) + '</span></li>';
+    }).join('') + '</ol><div class="sub">مترتبين بنسبة أعضاء الفريق اللي لعبوا (من عدد الأعضاء في فورم التسجيل).</div></div>';
+  }
+  function engGames(e) {
+    var G = e.games;
+    var card = function (title, g, extra) {
+      return '<div class="card"><h3 class="eh">' + title + (g.open ? '' : ' <span class="pill">مقفولة</span>') + '</h3><div class="egrid">' +
+        kpi('لعيبة', g.players) + kpi('متوسط النقط', (g.avgPts == null ? '–' : g.avgPts) + ' / ' + g.max) + kpi('خدوا ' + g.max + ' كاملة', g.full, pc(g.full, g.players)) +
+        kpi('من أول محاولة', g.firstTry, pc(g.firstTry, g.players)) + kpi('متوسط الوقت', engDur(g.avgSec), 'الوسيط ' + engDur(g.medSec)) + kpi('المحاولات', g.medAtt == null ? '–' : g.medAtt, 'الوسيط · المتوسط ' + (g.avgAtt == null ? '–' : g.avgAtt)) +
+        (extra || '') + '</div>' + (g.maxAtt ? '<div class="sub">أكتر محاولات: ' + esc(g.maxAtt.name) + ' (' + g.maxAtt.att + ')' + (g.stuck ? ' · ' + g.stuck + ' بدأوا وما خلّصوش' : '') + '</div>' : '') + '</div>';
+    };
+    var qr = '<div class="card"><h3 class="eh">كوادر الـQR · أعلى 10</h3><ol class="lb">' + e.qrTop.map(function (p, i) {
+      return '<li><span class="n">' + (i + 1) + '</span><span class="who"><b>' + esc(p.name) + '</b><small><bdi dir="ltr">…' + p.tail + '</bdi>' + (p.app ? (p.team ? ' · فريق ' + p.team : ' · من غير فريق') : ' · مش مسجّل في الأبلكيشن') + '</small></span><span class="sc">' + p.qr + '</span></li>';
+    }).join('') + '</ol></div>';
+    return card('جحيم تحت الماء', G.huw) + card('ازاي تخنق زينب؟', G.zb, kpi('من غير ولا غلطة', G.zb.clean, pc(G.zb.clean, G.zb.players))) + qr;
+  }
+  function engPeople(e) {
+    var q = engQ.trim().toLowerCase();
+    var list = e.people.filter(function (p) { return !q || (p.name + ' ' + p.tail + ' ' + p.studio + ' ' + (p.team || '')).toLowerCase().indexOf(q) >= 0; });
+    var tag = function (ok, txt) { return '<span class="et ' + (ok ? 'ok' : 'no') + '">' + txt + '</span>'; };
+    return '<div class="card" style="padding:8px 10px"><input id="eQ" placeholder="دوّر باسم، آخر 3 أرقام، أو فريق" value="' + esc(engQ) + '" style="font-size:15px;padding:9px 12px">' +
+      '<div class="sub" style="margin:6px 2px">' + list.length + ' من ' + e.people.length + ' · مترتبين بالنقط</div><ol class="lb">' + list.slice(0, 200).map(function (p) {
+        var bits = [];
+        bits.push(p.app ? (p.team ? 'فريق ' + p.team : '<span style="color:var(--bad)">من غير فريق</span>') : '<span style="color:var(--bad)">QR بس</span>');
+        if (p.reg) bits.push('سجّل ' + esc(p.reg.slice(5).replace('-', '/')));
+        var tags = tag(!!p.huw, '💧 ' + (p.huw ? p.huw.pts + (p.huw.att ? ' · ' + p.huw.att + ' مح' : '') : (p.huwTries ? 'بدأ' : '—'))) +
+          tag(!!p.zb, '🗑️ ' + (p.zb ? p.zb.pts + ' · ' + p.zb.mistakes + ' غلط' : (p.zbTries ? 'بدأ' : '—'))) +
+          tag(p.qr != null, '🖼️ ' + (p.qr != null ? p.qr : '—'));
+        return '<li><span class="who"><b>' + esc(p.name) + ' <small><bdi dir="ltr">…' + p.tail + '</bdi></small></b><small>' + bits.join(' · ') + '</small><div class="ets">' + tags + '</div></span><span class="sc">' + p.total + '</span></li>';
+      }).join('') + '</ol></div>';
+  }
+  function engDay(e) {
+    var d = e.eventDay, h = '<div class="card"><h3 class="eh">المحطات</h3>' + d.stations.map(function (s) {
+      return '<div class="erow"><span>' + esc(s.name) + '</span>' + meter(s.teams, s.of) + '<b>' + s.teams + '/' + s.of + '</b></div>';
+    }).join('') + '<div class="sub">عدد الفرق اللي اتسجّلها سكور في كل محطة' + (d.stations.some(function (s) { return s.teams; }) ? '' : ' — لسه محدش سجّل، ده يوم 22 ديسمبر') + '.</div></div>';
+    h += '<div class="card"><h3 class="eh">OCT Got Talent</h3><div class="egrid">' + kpi('فقرات خلصت', d.gt.ended + ' / ' + d.gt.acts.length) + kpi('تقييمات الحكام', d.gt.judgeScores) + kpi('أصوات الجمهور', d.gt.votes, d.gt.voters + ' موبايل') + '</div>' +
+      (d.gt.votes ? '<ol class="lb">' + d.gt.acts.filter(function (a) { return a.votes || a.judges; }).map(function (a) { return '<li><span class="n">' + a.team + '</span><span class="who"><b>' + esc(a.studio) + '</b><small>' + a.judges + ' حكام · ' + a.votes + ' صوت</small></span></li>'; }).join('') + '</ol>' : '') + '</div>';
+    h += '<div class="card"><h3 class="eh">لجنة البوسترات والبونص</h3><div class="egrid">' + kpi('تقييمات البوسترات', d.posters.scores, d.posters.teams + ' فريق') + kpi('بونص / خصم', d.bonus) + kpi('Got Talent يدوي', d.gtManual) + '</div></div>';
+    return h;
+  }
+  function drawEng() {
+    var e = ENG; if (!e) return;
+    var h = engTab === 'teams' ? engTeams(e) : engTab === 'games' ? engGames(e) : engTab === 'people' ? engPeople(e) : engTab === 'day' ? engDay(e) : engOver(e);
+    $('eBody').innerHTML = h;
+    var q = $('eQ'); if (q) q.addEventListener('input', function () { engQ = this.value; var pos = this.selectionStart; drawEng(); var n = $('eQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} });
+    $('eAt').textContent = 'آخر تحديث ' + (e.at || '').slice(11, 16) + ' · بيتحدّث كل دقيقة · الأرقام مش بتظهر غير للأدمن' + (API.demo ? ' · وضع تجربة' : '');
+  }
+  function renderEng(fetch) {
+    if (ENG) drawEng();
+    if (!fetch) return;
+    API.call('engagement', { staffToken: (staffSession() || {}).token }).then(function (e) { ENG = e; if ($('v-eng').classList.contains('on')) drawEng(); })
+      .catch(function (e2) { if (!ENG) $('eBody').innerHTML = '<div class="empty">' + esc(err(e2)) + '</div>'; });
+  }
+  $('eTabs').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return; engTab = b.dataset.t;
+    this.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); drawEng();
   });
 
   // ---------------- staff ----------------

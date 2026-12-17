@@ -208,4 +208,20 @@ console.log('gt OK');
   assert(JSON.stringify(gs.acts).includes('ستوديو متعدّل'), 'Got Talent shows the new studio name');
   console.log('team auto-sync OK');
 }
+// v1.7.0 — engagement dashboard (admin only)
+{
+  assert.strictEqual(call({ action: 'engagement', staffToken: st.staffToken }).error, 'forbidden', 'station PIN cannot open it');
+  assert(!call({ action: 'engagement' }).ok, 'no token');
+  const e = call({ action: 'engagement', staffToken: ad.staffToken, fresh: 1 });
+  assert(e.ok, JSON.stringify(e));
+  assert(e.summary.registered >= 1 && e.summary.huw >= 1, JSON.stringify(e.summary));
+  const om = e.people.find(x => x.name === 'عمر برغش' && x.app);
+  assert(om && om.huw && om.huw.att === 4 && om.qr === 7 && om.tail === '610', JSON.stringify(om));
+  assert(!JSON.stringify(e).includes('01225181610'), 'no full mobile numbers');
+  assert.strictEqual(e.summary.qrOnly, 1, 'QR player who never opened the app');
+  assert(e.teams.find(t => t.no === 1).registered >= 1);
+  assert(e.eventDay.stations.length === 6 && e.eventDay.stations.find(x => x.id === 'nazer').teams === 1);
+  assert(e.eventDay.gt.acts.length >= 2);
+  console.log('engagement OK', JSON.stringify(e.summary));
+}
 console.log('backend OK · board:', JSON.stringify(b.teams.map(t => [t.no, t.total, t.parts])));

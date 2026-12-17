@@ -243,3 +243,32 @@ body.is-admin .publiconly{display:none!important}
 .stotal{position:sticky;bottom:0;margin-top:12px;padding:10px;border-radius:12px;background:#0a1228;border:1px solid var(--gold);text-align:center;font-size:15px}
 .stotal b{font-family:Oswald;font-size:30px;color:var(--gold)}.stotal small{display:block;color:#9fb3d1;font-size:12px}
 .sfail{color:#ff9a8a;font-weight:800;margin-bottom:4px}
+
+/* engagement dashboard (admin) — 17 Dec 2026 */
+.etabs button{font-size:12.5px;padding:9px 2px}
+.egrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
+.card .egrid{margin-top:8px}
+.ek{background:#ffffff0d;border:1px solid var(--line);border-radius:12px;padding:9px 10px;min-width:0}
+.ek small{display:block;color:var(--mute);font-size:12px}
+.ek b{display:block;font-family:Oswald;font-size:26px;color:var(--gold);line-height:1.15;font-variant-numeric:tabular-nums}
+.ek i{display:block;font-style:normal;font-size:11.5px;color:#9fb3d1}
+.ek.warn b{color:var(--bad)}
+.eh{color:var(--gold);font-size:16px;margin-bottom:8px}
+.erow{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:13.5px}
+.erow span:first-child{width:118px;flex:none;color:var(--mute)}
+.erow b{font-family:Oswald;width:46px;text-align:end;flex:none}
+.em{flex:1;height:10px;background:#ffffff14;border-radius:6px;overflow:hidden}
+.em i{display:block;height:100%;background:var(--gold);border-radius:6px}
+.ehrs{display:flex;align-items:flex-end;gap:2px;height:120px;margin-top:6px;direction:ltr}
+.eh1{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+.eh1 small{font-size:9px;color:#9fb3d1;margin-top:3px;font-family:Oswald}
+.ebar{width:100%;display:flex;flex-direction:column;border-radius:3px 3px 0 0;overflow:hidden;min-height:1px}
+.ebar i{display:block;min-height:0}
+.eal{list-style:none;padding:0}
+.eal li{padding:8px 4px 8px 0;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.5;padding-inline-start:18px;position:relative}
+.eal li:before{content:"";position:absolute;inset-inline-start:2px;top:14px;width:9px;height:9px;border-radius:50%;background:#9fb3d1}
+.eal li.hi:before{background:var(--red2)}.eal li.mid:before{background:var(--gold)}
+.ets{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.et{font-size:11.5px;border-radius:20px;padding:1px 8px;border:1px solid var(--line)}
+.et.ok{background:#9fe8b322;border-color:#9fe8b366}.et.no{color:#7f93b3}
+.lb li .who b small{color:#9fb3d1;font-weight:400;font-size:11px}
