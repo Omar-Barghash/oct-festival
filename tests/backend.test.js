@@ -45,7 +45,7 @@ const ctx = {
   console
 };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(__dirname + '/../backend/Code.gs', 'utf8').replace("'1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE'", "'MAIN'") + ';this.API_=API;this.doPost_=doPost;this.setup_=setup;this.cron_=cron;this.reset_=function(){_cache={};};', ctx);
+vm.runInContext(fs.readFileSync(__dirname + '/../backend/Code.gs', 'utf8').replace("'1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE'", "'MAIN'") + ';this.API_=API;this.doPost_=doPost;this.setup_=setup;this.cron_=cron;this.reset_=function(){_cache={};};this.scanAliases=scanAliases;', ctx);
 const call = p => { ctx.reset_(); const r = JSON.parse(ctx.doPost_({ postData: { contents: JSON.stringify(p) } }).text); return r; };
 
 ctx.setup_();
@@ -223,5 +223,50 @@ console.log('gt OK');
   assert(e.eventDay.stations.length === 6 && e.eventDay.stations.find(x => x.id === 'nazer').teams === 1);
   assert(e.eventDay.gt.acts.length >= 2);
   console.log('engagement OK', JSON.stringify(e.summary));
+}
+// v1.8.0 — one person on two numbers (Omar, 18 Dec 2026)
+{
+  const lbs = qr.getSheetByName('Leaderboard');
+  const ar = qr.insertSheet('All Responses');
+  ar.d = [['الوقت', 'الكادر', 'النوع', 'الاسم', 'الموبايل', 'الإجابة', 'إجابة إضافية', 'صح/غلط', 'النقط']];
+  // typo person: main 01011111111 (registered) frames 1,2 ; typo 01011111119 frames 2 (dup, 3 pts) and 3 (5 pts)
+  lbs.d.push([3, 'سعيد', 1011111111, 2, '', 8], [4, 'سعيد', 1011111119, 2, '', 8]);
+  ar.d.push(['d', 1, '', 'سعيد', 1011111111, '', '', '', 5], ['d', 2, '', 'سعيد', 1011111111, '', '', '', 3], ['d', 2, '', 'سعيد', 1011111119, '', '', '', 3], ['d', 3, '', 'سعيد', 1011111119, '', '', '', 5]);
+  // far-away number, same name → different person
+  lbs.d.push([5, 'سعيد', 1099998888, 1, '', 4]); ar.d.push(['d', 1, '', 'سعيد', 1099998888, '', '', '', 4]);
+  // test account on QR
+  lbs.d.push([6, 'A', 1076549876, 1, '', 3]);
+  const rs = call({ action: 'register', name: 'سعيد', mobile: '01011111111', team: 2 }); assert(rs.ok);
+  ctx.reset_(); assert.strictEqual(ctx.scanAliases(), 1, 'one candidate: the 1-digit typo, not the far number');
+  const al = main.getSheetByName('Aliases'); const row = al.d[al.d.length - 1];
+  assert.deepStrictEqual([row[0], row[1], row[4]], ['01011111119', '01011111111', 'FALSE']);
+  row[4] = 'TRUE';
+  main.getSheetByName('Archived').d.push(['t', '01076549876', 'A', 'Ledger', 'test', '']);
+  ctx.reset_(); ctx.cron_();
+  let bb = call({ action: 'board' });
+  const sa = bb.associates.filter(a => a.name === 'سعيد');
+  assert.strictEqual(sa.length, 2, 'main+typo merged, far number separate: ' + JSON.stringify(sa));
+  assert.strictEqual(sa.find(a => a.tail === '111').pts, 13, '8 + 8 − duplicated frame 2 (3)');
+  assert.strictEqual(sa.find(a => a.tail === '111').team, 2);
+  const L = main.getSheetByName('Ledger').d;
+  assert(L.some(r => r[0] === 'qr:01011111119' && +r[7] === 0 && /merged into/.test(r[10])), 'typo row zeroed');
+  assert(!L.some(r => r[0] === 'qr:01076549876'), 'archived number not imported');
+  // merged app accounts: two registrations of one person, both solved «جحيم تحت الماء»
+  const sol = [['R','V'],['R'],['P','W'],['V'],['R','S'],['R','P'],['R','G'],['W'],['V','P'],['R'],['R','W']];
+  const play = (mob, name) => { const r1 = call({ action: 'register', name, mobile: mob, team: 2 }); const g = call({ action: 'gameStart', mobile: mob, token: r1.token }); clock += 100000; const f1 = call({ action: 'gameFinish', mobile: mob, token: r1.token, runId: g.runId, moves: sol }); assert(f1.ok, JSON.stringify(f1)); clock += 60000; return r1.token; };
+  play('01055555551', 'محمد توفيق'); const tk2 = play('01066666662', 'محمد توفيق');
+  al.d.push(['01066666662', '01055555551', 'محمد توفيق', 'merged', 'TRUE', 't', '']);
+  ctx.reset_(); ctx.cron_();
+  bb = call({ action: 'board' });
+  const mt = bb.associates.filter(a => a.name === 'محمد توفيق');
+  assert.strictEqual(mt.length, 1, 'one person'); assert.strictEqual(mt[0].tail, '551'); assert.strictEqual(mt[0].games, 30, 'first try only, not 60');
+  assert(main.getSheetByName('Ledger').d.some(r => r[0] === 'game:huw:01066666662' && +r[7] === 0 && /^voided:/.test(r[10])));
+  assert.strictEqual(call({ action: 'gameStart', mobile: '01066666662', token: tk2 }).error, 'huw_done');
+  assert.strictEqual(call({ action: 'zbStart', mobile: '01066666662', token: tk2 }).runId != null, true, 'zb still open: nobody played it');
+  ctx.reset_(); ctx.cron_(); assert.strictEqual(main.getSheetByName('Ledger').d.filter(r => /^voided:/.test(r[10] || '')).length, 1, 'idempotent');
+  const e2 = call({ action: 'engagement', staffToken: ad.staffToken, fresh: 1 });
+  assert(!e2.flags.dupNames.some(d => /توفيق/.test(d.name)), 'merged person not flagged twice');
+  assert.strictEqual(e2.flags.dupNames.filter(d => d.name === 'سعيد').length, 1, 'far number still shows as same name, different person');
+  console.log('aliases OK');
 }
 console.log('backend OK · board:', JSON.stringify(b.teams.map(t => [t.no, t.total, t.parts])));
