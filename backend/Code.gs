@@ -24,7 +24,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.8.0';
+var VERSION = '1.8.1';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -711,28 +711,54 @@ function qrResponses_() {
   return out;
 }
 
-// Candidates for the Aliases tab: same name, mobile 1–2 digits apart (a typo or a missing digit). Written with active = FALSE
-// for review; existing rows are kept. Run from the editor: scanAliases()
+// Alternate numbers (Omar, 18 Dec 2026 — standing rule): two numbers 1–2 digits apart (a typo or a missing digit) whose
+// names match — same name, or one is the start of the other («محمد» / «محمد عادل») — are one person: added to Aliases
+// with active = TRUE automatically by the cron. Numbers that close with different names are added with active = FALSE for
+// review. A row already in Aliases (TRUE or FALSE) is a decision and is never touched. Both numbers registered in the app →
+// kind merged (first try of each game counts). Run by hand too: scanAliases()
 function scanAliases() {
-  var names = {};
-  var add = function (m, n) { m = normMobile_(m); var k = engName_(n); if (!m || k.replace(/\s/g, '').length <= 2) return; (names[m] = names[m] || {})[k] = String(n).trim(); };
-  rows_('Associates').forEach(function (a) { add(a.mobile, a.name); });
-  var src = SpreadsheetApp.openById(QR_RESULTS_ID).getSheetByName('Leaderboard').getDataRange().getValues(); var h = src.shift().map(String);
-  src.forEach(function (r) { add(r[h.indexOf('الموبايل')], r[h.indexOf('الاسم')]); });
-  var reg = {}; rows_('Associates').forEach(function (a) { var m = normMobile_(a.mobile); if (m) reg[m] = 1; });
-  var have = {}; rows_('Aliases').forEach(function (r) { have[normMobile_(r.alias_mobile)] = 1; });
-  var mobs = Object.keys(names), out = [];
+  var names = {}, pts = {}, reg = {};
+  var add = function (m, n) { m = normMobile_(m); if (!m) return; var k = engName_(n); names[m] = names[m] || {}; if (k.replace(/\s/g, '').length > 1) names[m][k] = String(n).trim(); };
+  rows_('Associates').forEach(function (a) { var m = normMobile_(a.mobile); if (m) reg[m] = 1; add(a.mobile, a.name); });
+  var sh = SpreadsheetApp.openById(QR_RESULTS_ID).getSheetByName('Leaderboard');
+  if (sh) { var src = sh.getDataRange().getValues(), h = src.shift().map(String), iM = h.indexOf('الموبايل'), iN = h.indexOf('الاسم'), iP = h.indexOf('النقط');
+    src.forEach(function (r) { var m = normMobile_(r[iM]); if (!m) return; add(m, r[iN]); pts[m] = +r[iP] || 0; }); }
+  var arch = archivedSet_(), rowsA = rows_('Aliases'), seen = {}, root = {};
+  rowsA.forEach(function (r) { var x = normMobile_(r.alias_mobile), y = normMobile_(r.main_mobile); if (x) seen[x] = 1; if (truthy_(r.active) && x && y) root[x] = y; });
+  var R = function (m) { var k = 0; while (root[m] && k++ < 5) m = root[m]; return m; };
+  var mobs = Object.keys(names).filter(function (m) { return !arch[m]; }).sort(), out = [], auto = 0;
   for (var i = 0; i < mobs.length; i++) for (var j = i + 1; j < mobs.length; j++) {
     var a = mobs[i], b = mobs[j];
-    if (editDist_(a, b) > 2) continue;
-    var same = Object.keys(names[a]).filter(function (k) { return k in names[b]; });
-    if (!same.length) continue;
-    var main = reg[a] && !reg[b] ? a : reg[b] && !reg[a] ? b : a, alias = main === a ? b : a;
-    if (have[alias]) continue;
-    out.push(['\'' + alias, '\'' + main, names[a][same[0]], 'typo', 'FALSE', stamp_(), 'scan: ' + editDist_(a, b) + ' digit(s) apart']);
+    if (Math.abs(a.length - b.length) > 2 || !near_(a, b)) continue;
+    var ra = R(a), rb = R(b); if (ra === rb) continue;
+    // main: registered first, then more QR points, then the number already acting as a main
+    var score = function (m) { return (reg[m] ? 1e6 : 0) + (pts[m] || 0); };
+    var main = score(ra) >= score(rb) ? ra : rb, alias = main === ra ? rb : ra;
+    if (seen[alias]) continue;
+    var hit = nameMatch_(names[main], names[alias]);
+    var kind = reg[main] && reg[alias] ? 'merged' : 'typo';
+    out.push(['\'' + alias, '\'' + main, hit || firstName_(names[main]) || firstName_(names[alias]), kind, hit ? 'TRUE' : 'FALSE', stamp_(),
+      (hit ? 'auto: ' : 'review — names differ: ' + firstName_(names[alias]) + ' / ' + firstName_(names[main]) + ' · ') + editDist_(alias, main) + ' digit(s) apart']);
+    seen[alias] = 1; if (hit) { root[alias] = main; auto++; }
   }
-  if (out.length) sheet_('Aliases').getRange(sheet_('Aliases').getLastRow() + 1, 1, out.length, 7).setValues(out);
+  if (out.length) { var t = sheet_('Aliases'); t.getRange(t.getLastRow() + 1, 1, out.length, 7).setValues(out); delete _cache.Aliases; delete _cache._alias; log_('aliases', 'cron', auto + ' auto, ' + (out.length - auto) + ' for review'); }
   return out.length;
+}
+function near_(a, b) {   // ≤ 2 digits apart; fast path for equal length
+  if (a.length === b.length) { var d = 0; for (var i = 0; i < a.length; i++) if (a[i] !== b[i] && ++d > 2) return false; return true; }
+  return editDist_(a, b) <= 2;
+}
+function firstName_(o) { var k = o && Object.keys(o)[0]; return k ? o[k] : ''; }
+// same name, or one name is the start of the other (whole words): «محمد» ↔ «محمد عادل»
+function nameMatch_(A, B) {
+  if (!A || !B) return '';
+  var ka = Object.keys(A), kb = Object.keys(B);
+  for (var i = 0; i < ka.length; i++) for (var j = 0; j < kb.length; j++) {
+    var x = ka[i], y = kb[j]; if (x === y) return A[x];
+    var s = x.length < y.length ? x : y, l = s === x ? y : x;
+    if (s.replace(/\s/g, '').length >= 3 && (l + ' ').indexOf(s + ' ') === 0) return (s === x ? B[y] : A[x]);
+  }
+  return '';
 }
 function editDist_(a, b) {
   var d = []; for (var i = 0; i <= a.length; i++) { d[i] = [i]; }
@@ -806,6 +832,7 @@ function writeScoreboard_() {
 // every 10 min (setup() installs it)
 function cron() {
   try { syncTeams_(); } catch (e) { log_('error', 'cron.syncTeams', String(e)); }   // form edits (studio, film, director, stars) flow in automatically
+  try { scanAliases(); } catch (e) { log_('error', 'cron.scanAliases', String(e)); }
   try { importQR_(); } catch (e) { log_('error', 'cron.importQR', String(e)); }
   try { applyMerges_(); } catch (e) { log_('error', 'cron.merges', String(e)); }
   try { writeScoreboard_(); } catch (e) { log_('error', 'cron.scoreboard', String(e)); }
