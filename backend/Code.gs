@@ -24,7 +24,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.7.0';
+var VERSION = '1.8.0';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -37,7 +37,12 @@ var TABS = {
   Scoreboard: [],
   Log: ['time', 'action', 'who', 'detail'],
   Criteria: ['station', 'id', 'group', 'text', 'how', 'type', 'points', 'max_count', 'judge', 'critical', 'order', 'active'],
-  Marks: ['key', 'updated_at', 'station', 'team_no', 'marks', 'raw', 'max', 'score', 'by']
+  Marks: ['key', 'updated_at', 'station', 'team_no', 'marks', 'raw', 'max', 'score', 'by'],
+  // v1.8.0 (Omar, 18 Dec 2026): one person on two numbers. alias → main. kind: typo (QR mobile typed with 1–2 digits wrong,
+  // same name) or merged (two app accounts of one person). active = TRUE to apply.
+  Aliases: ['alias_mobile', 'main_mobile', 'name', 'kind', 'active', 'added_at', 'note'],
+  // v1.8.0: test registrations moved out of Associates/Ledger; the QR import skips these mobiles. Delete a row to restore.
+  Archived: ['archived_at', 'mobile', 'name', 'from_tab', 'reason', 'row']
 };
 
 var DEFAULT_SETTINGS = [
@@ -228,7 +233,7 @@ var API = {
     var who = auth_(p);
     var s = settings_();
     if (!truthy_(s.huw_open)) return { ok: false, error: 'game_closed' };
-    if (ledgerGet_('game:huw:' + who.mobile)) return { ok: false, error: 'huw_done' };   // one correct solve per person
+    if (gameDone_('game:huw:', who.mobile)) return { ok: false, error: 'huw_done' };   // one correct solve per person (any of their numbers)
     var attempt = huwAttempt_(who.mobile, true);                                          // every «أكشن» = one attempt
     var runId = Utilities.getUuid();
     CacheService.getScriptCache().put('run_' + runId, JSON.stringify({ m: who.mobile, t0: Date.now() }), 21600);
@@ -255,8 +260,7 @@ var API = {
 
     // only the FIRST correct solve counts; after it the game is locked for this person (Omar, 16 Dec 2026)
     var key = 'game:huw:' + who.mobile;
-    var prev = ledgerGet_(key);
-    if (prev) return { ok: false, error: 'huw_done' };
+    if (gameDone_('game:huw:', who.mobile)) return { ok: false, error: 'huw_done' };
     var attempts = huwAttempt_(who.mobile, false) || 1;
     ledgerUpsert_({ key: key, category: 'associate', source: 'game:huw', team_no: person.team || '', mobile: who.mobile,
       name: person.name, points: pts, max_points: HUW.maxPoints(s), by: 'game', note: 'ms=' + ms + ' trips=' + check.trips + ' attempts=' + attempts });
@@ -272,7 +276,7 @@ var API = {
     var who = auth_(p);
     var s = settings_();
     if (!truthy_(s.zb_open)) return { ok: false, error: 'game_closed' };
-    if (ledgerGet_('game:zb:' + who.mobile)) return { ok: false, error: 'zb_done' };
+    if (gameDone_('game:zb:', who.mobile)) return { ok: false, error: 'zb_done' };
     var attempt = gameAttempt_('zb_att_', who.mobile, true);
     var runId = Utilities.getUuid();
     CacheService.getScriptCache().put('zbrun_' + runId, JSON.stringify({ m: who.mobile, t0: Date.now() }), 21600);
@@ -300,7 +304,7 @@ var API = {
     sheet_('Plays').appendRow([stamp_(), '\'' + who.mobile, person.name, person.team || '', 'zb', ms, check.mistakes || 0, check.ok, pts, reason]);
     if (!check.ok) return { ok: false, error: reason };
     var key = 'game:zb:' + who.mobile;
-    if (ledgerGet_(key)) return { ok: false, error: 'zb_done' };
+    if (gameDone_('game:zb:', who.mobile)) return { ok: false, error: 'zb_done' };
     var attempts = gameAttempt_('zb_att_', who.mobile, false) || 1;
     ledgerUpsert_({ key: key, category: 'associate', source: 'game:zb', team_no: person.team || '', mobile: who.mobile,
       name: person.name, points: pts, max_points: +s.zb_points_finish + +s.zb_points_clean + +s.zb_points_fast, by: 'game',
@@ -527,13 +531,13 @@ function computeBoard_() {
   var stationMaxTotal = stations.reduce(function (a, x) { return a + (+x.max_points || 0); }, 0) || 1;
   var people = {};
   rows_('Associates').forEach(function (a) {
-    var m = normMobile_(a.mobile); if (!m) return;
+    var m = normMobile_(a.mobile); if (!m || mainOf_(m) !== m) return;   // a merged second account counts under the main number
     people[m] = { mobile: m, name: String(a.name || ''), team: +a.team_no || 0, pts: 0, qr: 0, games: 0 };
   });
   rows_('Ledger').forEach(function (r) {
     var pts = +r.points || 0, team = +r.team_no || 0, src = String(r.source);
     if (r.category === 'associate') {
-      var m = normMobile_(r.mobile); if (!m) return;
+      var m = mainOf_(normMobile_(r.mobile)); if (!m) return;
       var pr = people[m] || (people[m] = { mobile: m, name: String(r.name || ''), team: team, pts: 0, qr: 0, games: 0 });
       pr.pts += pts;
       if (src === 'qr') pr.qr += pts; else pr.games += pts;
@@ -575,7 +579,7 @@ function computeBoard_() {
 function me_(mobile) {
   var p = associate_(mobile);
   var b = computeBoard_();
-  var mine = b.associates.filter(function (a) { return a.mobile === mobile; })[0];
+  var mine = b.associates.filter(function (a) { return a.mobile === mainOf_(mobile); })[0];
   var teamRow = b.teams.filter(function (t) { return t.no === p.team; })[0];
   var bestGame = ledgerGet_('game:huw:' + mobile);
   var zbGame = ledgerGet_('game:zb:' + mobile);
@@ -597,7 +601,7 @@ function me_(mobile) {
 function gameTop_(n) {
   var teamName = {};
   rows_('Teams').forEach(function (t) { teamName[+t.team_no] = String(t.studio || ''); });
-  return rows_('Ledger').filter(function (r) { return r.source === 'game:huw'; })
+  return rows_('Ledger').filter(function (r) { return r.source === 'game:huw' && !isVoided_(r); })
     .map(function (r) { var ms = +String(r.note).replace(/^ms=(\d+).*/, '$1'); return { name: String(r.name), team: +r.team_no || 0, studio: teamName[+r.team_no] || '', ms: ms, pts: +r.points, tail: String(r.mobile).slice(-3), trips: +String(r.note).replace(/.*trips=(\d+).*/, '$1'), attempts: noteAttempts_(r.note) }; })
     .sort(function (a, b) { return b.pts - a.pts || (a.attempts || 99) - (b.attempts || 99) || a.ms - b.ms; }).slice(0, n);
 }
@@ -605,7 +609,7 @@ function gameTop_(n) {
 function zbTop_(n) {
   var teamName = {};
   rows_('Teams').forEach(function (t) { teamName[+t.team_no] = String(t.studio || ''); });
-  return rows_('Ledger').filter(function (r) { return r.source === 'game:zb'; })
+  return rows_('Ledger').filter(function (r) { return r.source === 'game:zb' && !isVoided_(r); })
     .map(function (r) { var nt = String(r.note); return { name: String(r.name), team: +r.team_no || 0, studio: teamName[+r.team_no] || '', ms: +nt.replace(/^ms=(\d+).*/, '$1'), pts: +r.points, tail: String(r.mobile).slice(-3), mistakes: +nt.replace(/.*mistakes=(\d+).*/, '$1'), attempts: noteAttempts_(nt) }; })
     .sort(function (a, b) { return b.pts - a.pts || (a.attempts || 99) - (b.attempts || 99) || a.ms - b.ms; }).slice(0, n);
 }
@@ -641,12 +645,34 @@ function importQR_() {
   if (iMob < 0 || iPts < 0) throw new Error('QR leaderboard columns changed');
   var people = {};
   rows_('Associates').forEach(function (a) { var m = normMobile_(a.mobile); if (m) people[m] = a; });
+  var arch = archivedSet_(), map = aliasMap_();
+  var lb = {}, lbName = {};
+  v.forEach(function (r) { var m = normMobile_(r[iMob]); if (!m || arch[m]) return; lb[m] = +r[iPts] || 0; lbName[m] = String(r[iName] || ''); });
+  // v1.8.0: one person on two numbers → one total on the main number. A frame answered from both numbers counts once.
+  var groups = {};
+  Object.keys(lb).forEach(function (m) { var mm = map[m] ? map[m].main : m; (groups[mm] = groups[mm] || []).push(m); });
+  var multi = Object.keys(groups).some(function (k) { return groups[k].length > 1 || groups[k][0] !== k; });
+  var resp = multi ? qrResponses_() : {};
   var list = [];
-  v.forEach(function (r) {
-    var m = normMobile_(r[iMob]); if (!m) return;
-    var p = people[m];
-    list.push({ key: 'qr:' + m, category: 'associate', source: 'qr', team_no: p ? (+p.team_no || '') : '', mobile: m,
-      name: p ? p.name : String(r[iName] || ''), points: +r[iPts] || 0, max_points: '', by: 'qr-import', note: '' });
+  Object.keys(groups).forEach(function (main) {
+    var mobs = groups[main].slice().sort(function (a, b) { return a === main ? -1 : b === main ? 1 : 0; });
+    var total = 0, seen = {};
+    mobs.forEach(function (m) {
+      var pts = lb[m], firsts = {};
+      (resp[m] || []).forEach(function (x) { if (!(x.f in firsts)) firsts[x.f] = x.p; });
+      Object.keys(firsts).forEach(function (f) { if (seen[f]) pts -= firsts[f]; });
+      Object.keys(firsts).forEach(function (f) { seen[f] = 1; });
+      total += Math.max(0, pts);
+    });
+    var p = people[main] || people[mobs[0]];
+    var note = mobs.length > 1 || mobs[0] !== main ? 'numbers: ' + mobs.map(function (m) { return '…' + m.slice(-3); }).join(' + ') : '';
+    list.push({ key: 'qr:' + main, category: 'associate', source: 'qr', team_no: p ? (+p.team_no || '') : '', mobile: main,
+      name: p ? p.name : (lbName[main] || lbName[mobs[0]]), points: total, max_points: '', by: 'qr-import', note: note });
+    mobs.forEach(function (m) {
+      if (m === main) return;
+      list.push({ key: 'qr:' + m, category: 'associate', source: 'qr', team_no: p ? (+p.team_no || '') : '', mobile: m,
+        name: lbName[m], points: 0, max_points: '', by: 'qr-import', note: 'merged into …' + main.slice(-3) });
+    });
   });
   ledgerUpsertMany_(list);
   bust_();
@@ -667,12 +693,52 @@ function ledgerUpsertMany_(list) {
       var i = at[o.key];
       if (i == null) { add.push(row); return; }
       var c = cur[i];
-      if (+c[7] === +o.points && String(c[6]) === String(o.name) && String(c[4]) === String(o.team_no)) return;   // unchanged
+      if (+c[7] === +o.points && String(c[6]) === String(o.name) && String(c[4]) === String(o.team_no) && String(c[10] || '') === String(o.note || '')) return;   // unchanged
       sh.getRange(i + 2, 1, 1, W).setValues([row]);
     });
     if (add.length) sh.getRange(Math.max(last, 1) + 1, 1, add.length, W).setValues(add);
   } finally { lock.releaseLock(); }
   delete _cache.Ledger;
+}
+
+// QR Quest «All Responses»: mobile → [{frame, points}] in sheet order (only read when someone has two numbers)
+function qrResponses_() {
+  var sh = SpreadsheetApp.openById(QR_RESULTS_ID).getSheetByName('All Responses'); if (!sh) return {};
+  var v = sh.getDataRange().getValues(), head = v.shift().map(String);
+  var iF = head.indexOf('الكادر'), iM = head.indexOf('الموبايل'), iP = head.indexOf('النقط'), out = {};
+  if (iF < 0 || iM < 0 || iP < 0) return {};
+  v.forEach(function (r) { var m = normMobile_(r[iM]); if (m) (out[m] = out[m] || []).push({ f: String(r[iF]), p: +r[iP] || 0 }); });
+  return out;
+}
+
+// Candidates for the Aliases tab: same name, mobile 1–2 digits apart (a typo or a missing digit). Written with active = FALSE
+// for review; existing rows are kept. Run from the editor: scanAliases()
+function scanAliases() {
+  var names = {};
+  var add = function (m, n) { m = normMobile_(m); var k = engName_(n); if (!m || k.replace(/\s/g, '').length <= 2) return; (names[m] = names[m] || {})[k] = String(n).trim(); };
+  rows_('Associates').forEach(function (a) { add(a.mobile, a.name); });
+  var src = SpreadsheetApp.openById(QR_RESULTS_ID).getSheetByName('Leaderboard').getDataRange().getValues(); var h = src.shift().map(String);
+  src.forEach(function (r) { add(r[h.indexOf('الموبايل')], r[h.indexOf('الاسم')]); });
+  var reg = {}; rows_('Associates').forEach(function (a) { var m = normMobile_(a.mobile); if (m) reg[m] = 1; });
+  var have = {}; rows_('Aliases').forEach(function (r) { have[normMobile_(r.alias_mobile)] = 1; });
+  var mobs = Object.keys(names), out = [];
+  for (var i = 0; i < mobs.length; i++) for (var j = i + 1; j < mobs.length; j++) {
+    var a = mobs[i], b = mobs[j];
+    if (editDist_(a, b) > 2) continue;
+    var same = Object.keys(names[a]).filter(function (k) { return k in names[b]; });
+    if (!same.length) continue;
+    var main = reg[a] && !reg[b] ? a : reg[b] && !reg[a] ? b : a, alias = main === a ? b : a;
+    if (have[alias]) continue;
+    out.push(['\'' + alias, '\'' + main, names[a][same[0]], 'typo', 'FALSE', stamp_(), 'scan: ' + editDist_(a, b) + ' digit(s) apart']);
+  }
+  if (out.length) sheet_('Aliases').getRange(sheet_('Aliases').getLastRow() + 1, 1, out.length, 7).setValues(out);
+  return out.length;
+}
+function editDist_(a, b) {
+  var d = []; for (var i = 0; i <= a.length; i++) { d[i] = [i]; }
+  for (var j = 1; j <= b.length; j++) d[0][j] = j;
+  for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
 }
 
 function syncTeams_() {
@@ -741,6 +807,7 @@ function writeScoreboard_() {
 function cron() {
   try { syncTeams_(); } catch (e) { log_('error', 'cron.syncTeams', String(e)); }   // form edits (studio, film, director, stars) flow in automatically
   try { importQR_(); } catch (e) { log_('error', 'cron.importQR', String(e)); }
+  try { applyMerges_(); } catch (e) { log_('error', 'cron.merges', String(e)); }
   try { writeScoreboard_(); } catch (e) { log_('error', 'cron.scoreboard', String(e)); }
 }
 
@@ -818,6 +885,49 @@ function normMobile_(v) {
   else if (s.indexOf('20') === 0 && s.length === 12) s = '0' + s.slice(2);
   if (s.length === 10 && s[0] === '1') s = '0' + s;
   return /^01[0125]\d{8}$/.test(s) ? s : '';
+}
+// ---- aliases (v1.8.0) ----
+function aliasMap_() {
+  if (_cache._alias) return _cache._alias;
+  var m = {};
+  rows_('Aliases').forEach(function (r) {
+    var a = normMobile_(r.alias_mobile), b = normMobile_(r.main_mobile);
+    if (a && b && a !== b && truthy_(r.active)) m[a] = { main: b, kind: String(r.kind || 'typo') };
+  });
+  return (_cache._alias = m);
+}
+function mainOf_(mobile) { var a = aliasMap_()[mobile]; return a ? a.main : mobile; }
+function groupOf_(mobile) {
+  var main = mainOf_(mobile), map = aliasMap_(), g = [main];
+  Object.keys(map).forEach(function (a) { if (map[a].main === main) g.push(a); });
+  return g;
+}
+function archivedSet_() { var o = {}; rows_('Archived').forEach(function (r) { var m = normMobile_(r.mobile); if (m) o[m] = 1; }); return o; }
+function isVoided_(r) { return /^voided:/.test(String(r.note || '')); }
+// a game is done for the person if any of their numbers already has a (not voided) result
+function gameDone_(prefix, mobile) {
+  return groupOf_(mobile).some(function (m) { var r = ledgerGet_(prefix + m); return r && !isVoided_(r); });
+}
+// merged accounts: only the FIRST result of each game counts across the person's numbers (Omar, 18 Dec 2026)
+function applyMerges_() {
+  var map = aliasMap_(), mains = {};
+  Object.keys(map).forEach(function (a) { if (map[a].kind === 'merged') (mains[map[a].main] = mains[map[a].main] || []).push(a); });
+  var fixes = [];
+  Object.keys(mains).forEach(function (main) {
+    var g = [main].concat(mains[main]);
+    ['game:huw:', 'game:zb:'].forEach(function (pre) {
+      var live = g.map(function (m) { return ledgerGet_(pre + m); }).filter(function (r) { return r && !isVoided_(r); });
+      if (live.length < 2) return;
+      live.sort(function (x, y) { return engTs_(x.updated_at) < engTs_(y.updated_at) ? -1 : 1; });
+      live.slice(1).forEach(function (r) {
+        fixes.push({ key: r.key, category: r.category, source: r.source, team_no: r.team_no, mobile: normMobile_(r.mobile), name: r.name, points: 0,
+          max_points: r.max_points, by: r.by, note: 'voided: second account of …' + main.slice(-3) + ', first try kept (Omar 18 Dec) | was ' + r.points + ' · ' + r.note });
+      });
+    });
+  });
+  fixes.forEach(ledgerUpsert_);
+  if (fixes.length) { log_('merge', 'cron', fixes.length + ' duplicate game results voided'); bust_(); }
+  return fixes.length;
 }
 function cleanName_(v) { return String(v || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40); }
 function teamExists_(no) { return rows_('Teams').some(function (t) { return +t.team_no === +no && truthy_(t.active); }); }
@@ -916,7 +1026,7 @@ function ledgerUpsert_(o) {
   } finally { lock.releaseLock(); }
   delete _cache.Ledger;
 }
-function bust_() { CacheService.getScriptCache().remove('board'); delete _cache.Ledger; delete _cache.Associates; }
+function bust_() { CacheService.getScriptCache().remove('board'); CacheService.getScriptCache().remove('engagement'); delete _cache.Ledger; delete _cache.Associates; delete _cache._alias; }
 function log_(action, who, detail) {
   try { sheet_('Log').appendRow([stamp_(), action, String(who || ''), String(detail || '').slice(0, 500)]); } catch (e) {}
 }
@@ -1130,7 +1240,7 @@ API.engagement = function (p) {
     teams: rows_('Teams'), associates: rows_('Associates'), ledger: rows_('Ledger'), plays: rows_('Plays'),
     stations: rows_('Stations'), order: has('RunningOrder') ? rows_('RunningOrder') : [],
     gtScores: has('GTScores') ? rows_('GTScores') : [], votes: has('GTVotes') ? rows_('GTVotes') : [],
-    props: props, settings: settings_(), now: stamp_()
+    props: props, settings: settings_(), now: stamp_(), alias: aliasMap_()
   });
   try { cache.put('engagement', JSON.stringify(res), 60); } catch (e) {}
   return res;
@@ -1155,13 +1265,13 @@ function engagementCompute_(d) {
       registered: 0, players: 0, both: 0, qrPeople: 0, gamePts: 0, qrPts: 0, huw: 0, zb: 0 };
     teams[o.no] = o; teamList.push(o);
   });
-  var people = {};
+  var people = {}, AL = d.alias || {}, MAIN = function (m) { return AL[m] ? AL[m].main : m; };
   var person = function (m, name, team) {
     return people[m] || (people[m] = { m: m, name: String(name || ''), team: +team || 0, reg: '', app: false, huw: null, zb: null, qr: null, invalid: 0, huwTries: 0, zbTries: 0 });
   };
   var hours = {}, hour = function (ts) { var h = engTs_(ts).slice(0, 13); if (h.length < 13) return null; return hours[h] || (hours[h] = { h: h, reg: 0, huw: 0, zb: 0 }); };
   (d.associates || []).forEach(function (a) {
-    var m = normMobile_(a.mobile); if (!m) return;
+    var m = normMobile_(a.mobile); if (!m || MAIN(m) !== m) return;
     var pr = person(m, a.name, a.team_no); pr.app = true; pr.name = String(a.name || pr.name); pr.team = +a.team_no || 0;
     pr.reg = engTs_(a.registered_at); var hb = hour(a.registered_at); if (hb) hb.reg++;
   });
@@ -1169,7 +1279,8 @@ function engagementCompute_(d) {
   (d.ledger || []).forEach(function (r) {
     var src = String(r.source || '');
     if (r.category === 'associate') {
-      var m = normMobile_(r.mobile); if (!m) return;
+      var m = MAIN(normMobile_(r.mobile)); if (!m) return;
+      if (/^voided:|^merged into/.test(String(r.note || ''))) return;
       var pr = person(m, r.name, r.team_no); if (!pr.team && +r.team_no) pr.team = +r.team_no;
       var note = String(r.note || ''), ms = +(note.match(/ms=(\d+)/) || [])[1] || null;
       if (src === 'qr') pr.qr = (pr.qr || 0) + (+r.points || 0);
@@ -1184,7 +1295,7 @@ function engagementCompute_(d) {
   });
   var reasons = {};
   (d.plays || []).forEach(function (x) {
-    var m = normMobile_(x.mobile), ok = truthy_(x.valid);
+    var m = MAIN(normMobile_(x.mobile)), ok = truthy_(x.valid);
     if (!ok) { reasons[String(x.reason || 'other')] = (reasons[String(x.reason || 'other')] || 0) + 1; if (m && people[m]) people[m].invalid++; return; }
     var hb = hour(x.time); if (hb && (x.game === 'huw' || x.game === 'zb')) hb[x.game]++;
   });
