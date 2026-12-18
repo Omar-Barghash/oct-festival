@@ -294,7 +294,7 @@
         h += !any ? '<div class="empty">الفرق لسه ماجمعتش نقط. يوم 22 ديسمبر الشاشة دي هتولّع 🔥</div>' : '<ol class="lb">' + b.teams.map(function (t, i) {
           var myTeam = ME && ME.me && ME.me.team === t.no;
           var bars = Object.keys(LABEL).map(function (k) { return '<i style="width:' + ((t.parts[k] || 0) * (w[k] || 0) / 100) + '%;background:' + COLORS[k] + '"></i>'; }).join('');
-          return '<li class="' + (myTeam ? 'me ' : '') + (i === 0 ? 'top1' : '') + '"><span class="n">' + (['🥇', '🥈', '🥉'][i] || i + 1) + '</span><span class="who"><b>فريق ' + t.no + ' · ' + esc(t.studio) + '</b><small>محطات ' + t.raw.stationsDone + '/' + t.raw.stationsCount + (t.raw.gt != null ? ' · Got Talent ' + t.raw.gt : '') + ' · نقط الأفراد ' + t.raw.associatesPts + '</small><div class="bars">' + bars + '</div></span><span class="sc">' + t.total + '</span></li>';
+          return '<li class="' + (myTeam ? 'me ' : '') + (i === 0 ? 'top1' : '') + '"><span class="n">' + (['🥇', '🥈', '🥉'][i] || i + 1) + '</span><span class="who"><b>فريق ' + t.no + ' · ' + esc(t.studio) + '</b><small>محطات ' + t.raw.stationsDone + '/' + t.raw.stationsCount + (t.raw.gt != null ? ' · Got Talent ' + t.raw.gt : '') + ' · نقط الأفراد ' + t.raw.associatesPts + (t.raw.factor && t.raw.factor < 1 ? ' · عددهم ' + t.raw.size + ' (السكور × 15/' + t.raw.size + ' من ' + t.raw.beforeSize + ')' : '') + '</small><div class="bars">' + bars + '</div></span><span class="sc">' + t.total + '</span></li>';
         }).join('') + '</ol>';
       } else if (boardTab === 'people') {
         var myTail = ME && ME.me ? ME.me.tail : null, myName = ME && ME.me ? ME.me.name : null;
