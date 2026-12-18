@@ -24,7 +24,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.8.1';
+var VERSION = '1.8.2';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -779,7 +779,11 @@ function syncTeams_() {
   var byNo = {}; existing.forEach(function (t) { byNo[+t.team_no] = t; });
   src.forEach(function (r) {
     var no = +r[iNo]; if (!no) return;
-    var members = 1 + stars.filter(function (i) { return String(r[i]).trim(); }).length;
+    // members = the stars listed + the director only if he isn't already one of them (Omar, 18 Dec 2026: the form lists
+    // 186 stars; adding every director on top counted most directors twice)
+    var names = stars.map(function (i) { return String(r[i]).trim(); }).filter(String);
+    var dir = String(r[iDir]).trim();
+    var members = names.length + (dir && !names.some(function (n) { return sameMember_(n, dir); }) ? 1 : 0);
     byNo[no] = { team_no: no, studio: String(r[iStudio]).trim(), film: String(r[iFilm]).trim(), director: String(r[iDir]).trim(),
       members: members, active: byNo[no] ? byNo[no].active : 'TRUE' };
   });
@@ -790,6 +794,18 @@ function syncTeams_() {
   addNewTeamsToRunningOrder_(list);
   bust_(); CacheService.getScriptCache().remove('gtState');
   return list.length;
+}
+
+// same person in the team form: «إخراج احمد سعيد» = «احمد سعيد», «Alaa Hashem» = «Alaa Hassan Hashem», «مازن» = «مازن نبيل»;
+// a star marked «مخرج» is the director
+function sameMember_(star, director) {
+  var tag = /(^|\s)(اخراج|مخرج|تاليف|انتاج)(\s|$)/g;
+  var a = engName_(star), b = engName_(director);
+  if (/(^|\s)مخرج(\s|$)/.test(a)) return true;
+  a = a.replace(tag, ' ').trim(); b = b.replace(tag, ' ').trim();
+  if (!a || !b) return false;
+  var ta = a.split(' '), tb = b.split(' '), s = ta.length <= tb.length ? ta : tb, l = s === ta ? tb : ta;
+  return s.every(function (w) { return l.indexOf(w) >= 0; });
 }
 
 // a team that registers after the running order was made goes to the end of the half that keeps the halves equal
