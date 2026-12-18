@@ -24,11 +24,11 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.8.2';
+var VERSION = '1.8.3';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
-  Teams: ['team_no', 'studio', 'film', 'director', 'members', 'active'],
+  Teams: ['team_no', 'studio', 'film', 'director', 'members', 'active', 'size'],   // size: actual team size when it differs from the form (v1.8.3)
   Stations: ['id', 'name_ar', 'name_en', 'max_points', 'active'],
   Staff: ['name', 'role', 'scope', 'pin', 'active'],
   Associates: ['mobile', 'name', 'team_no', 'registered_at', 'token_hash', 'source'],
@@ -524,7 +524,9 @@ function computeBoard_() {
   var wSum = w.stations + w.gt + w.posters + w.associates || 1;
   var teams = {};
   rows_('Teams').filter(function (t) { return truthy_(t.active); }).forEach(function (t) {
-    teams[+t.team_no] = { no: +t.team_no, studio: String(t.studio || ''), film: String(t.film || ''),
+    // team size cap (Omar, 18 Dec 2026): a team bigger than the cap (15) keeps all its people, but its score × cap / size
+    var size = +t.size || +t.members || 0, cap = +s.team_size_cap || 15;
+    teams[+t.team_no] = { no: +t.team_no, studio: String(t.studio || ''), film: String(t.film || ''), size: size, factor: size > cap ? cap / size : 1,
       st: 0, stMax: 0, stDone: 0, gt: null, posters: [], assoc: 0, bonus: 0, members: 0 };
   });
   var stations = rows_('Stations').filter(function (x) { return truthy_(x.active); });
@@ -564,9 +566,11 @@ function computeBoard_() {
     var poN = t.posters.length ? t.posters.reduce(function (a, b) { return a + b; }, 0) / t.posters.length : 0;
     var asN = t.assoc / maxAssoc * 100;
     t.parts = { stations: r1_(stN), gt: r1_(gtN), posters: r1_(poN), associates: r1_(asN) };
-    t.total = r1_((stN * w.stations + gtN * w.gt + poN * w.posters + asN * w.associates) / wSum + t.bonus);
-    t.raw = { stations: t.st, stationsDone: t.stDone, stationsCount: stations.length, gt: t.gt, posterVotes: t.posters.length, associatesPts: t.assoc, activeMembers: t.members, bonus: t.bonus };
-    delete t.st; delete t.stMax; delete t.stDone; delete t.posters; delete t.assoc; delete t.members; delete t.gt; delete t.bonus;
+    var before = (stN * w.stations + gtN * w.gt + poN * w.posters + asN * w.associates) / wSum + t.bonus;
+    t.total = r1_(before * t.factor);
+    t.raw = { stations: t.st, stationsDone: t.stDone, stationsCount: stations.length, gt: t.gt, posterVotes: t.posters.length, associatesPts: t.assoc, activeMembers: t.members, bonus: t.bonus,
+      size: t.size, factor: Math.round(t.factor * 1000) / 1000, beforeSize: r1_(before) };
+    delete t.st; delete t.stMax; delete t.stDone; delete t.posters; delete t.assoc; delete t.members; delete t.gt; delete t.bonus; delete t.factor;
   });
   list.sort(function (a, b) { return b.total - a.total || a.no - b.no; });
   var teamName = {}; list.forEach(function (t) { teamName[t.no] = t.studio; });

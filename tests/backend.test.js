@@ -45,7 +45,7 @@ const ctx = {
   console
 };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(__dirname + '/../backend/Code.gs', 'utf8').replace("'1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE'", "'MAIN'") + ';this.API_=API;this.doPost_=doPost;this.setup_=setup;this.cron_=cron;this.reset_=function(){_cache={};};this.scanAliases=scanAliases;', ctx);
+vm.runInContext(fs.readFileSync(__dirname + '/../backend/Code.gs', 'utf8').replace("'1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE'", "'MAIN'") + ';this.API_=API;this.doPost_=doPost;this.setup_=setup;this.cron_=cron;this.reset_=function(){_cache={};};this.scanAliases=scanAliases;this.bust_=bust_;', ctx);
 const call = p => { ctx.reset_(); const r = JSON.parse(ctx.doPost_({ postData: { contents: JSON.stringify(p) } }).text); return r; };
 
 ctx.setup_();
@@ -274,5 +274,19 @@ console.log('gt OK');
   assert(!e2.flags.dupNames.some(d => /توفيق/.test(d.name)), 'merged person not flagged twice');
   assert.strictEqual(e2.flags.dupNames.filter(d => d.name === 'سعيد').length, 1, 'far number still shows as same name, different person');
   console.log('aliases OK');
+}
+// v1.8.3 team size cap: bigger than 15 → score × 15/size
+{
+  const T = main.getSheetByName('Teams'); if (T.d[0].indexOf('size') < 0) T.d[0].push('size');
+  const iNo = T.d[0].indexOf('team_no'), iSz = T.d[0].indexOf('size');
+  const row = T.d.find((r, i) => i > 0 && +r[iNo] === 2);
+  ctx.bust_(); ctx.reset_(); const b0 = call({ action: 'board' }).teams.find(t => t.no === 2);
+  row[iSz] = 18; ctx.bust_(); ctx.reset_();
+  const b1 = call({ action: 'board', fresh: 1 }).teams.find(t => t.no === 2);
+  assert.strictEqual(b1.raw.size, 18); assert.strictEqual(b1.raw.factor, 0.833);
+  assert(Math.abs(b1.total - Math.round(b0.total * 15 / 18 * 10) / 10) <= 0.1, b0.total + ' → ' + b1.total);
+  row[iSz] = 14; ctx.bust_(); ctx.reset_(); const b2 = call({ action: 'board', fresh: 1 }).teams.find(t => t.no === 2);
+  assert.strictEqual(b2.total, b0.total, '15 or fewer → no change'); row[iSz] = '';
+  console.log('team size OK', b0.total, '→', b1.total);
 }
 console.log('backend OK · board:', JSON.stringify(b.teams.map(t => [t.no, t.total, t.parts])));
