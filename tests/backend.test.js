@@ -239,8 +239,14 @@ console.log('gt OK');
   const rs = call({ action: 'register', name: 'سعيد', mobile: '01011111111', team: 2 }); assert(rs.ok);
   ctx.reset_(); assert.strictEqual(ctx.scanAliases(), 1, 'one candidate: the 1-digit typo, not the far number');
   const al = main.getSheetByName('Aliases'); const row = al.d[al.d.length - 1];
-  assert.deepStrictEqual([row[0], row[1], row[4]], ['01011111119', '01011111111', 'FALSE']);
-  row[4] = 'TRUE';
+  assert.deepStrictEqual([row[0], row[1], row[4]], ['01011111119', '01011111111', 'TRUE'], 'same name → applied automatically');
+  // short name of the full name, 2 digits apart → same person, automatic; different name, 1 digit apart → review only
+  lbs.d.push([7, 'محمد عادل', 1002849536, 5, '', 42], [8, 'محمد ', 1002849525, 1, '', 3], [9, 'Ahmed Ali', 1055550000, 1, '', 5], [10, 'Mona Samir', 1055550001, 1, '', 7]);
+  ctx.reset_(); assert.strictEqual(ctx.scanAliases(), 2);
+  const r2 = al.d.slice(-2);
+  assert.deepStrictEqual([r2[0][0], r2[0][1], r2[0][4]], ['01002849525', '01002849536', 'TRUE'], 'محمد ↔ محمد عادل');
+  assert.strictEqual(r2[1][4], 'FALSE', 'different names → review'); assert(/review/.test(r2[1][6]));
+  ctx.reset_(); assert.strictEqual(ctx.scanAliases(), 0, 'nothing new on a second run');
   main.getSheetByName('Archived').d.push(['t', '01076549876', 'A', 'Ledger', 'test', '']);
   ctx.reset_(); ctx.cron_();
   let bb = call({ action: 'board' });
