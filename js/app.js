@@ -21,14 +21,14 @@
   function staffSession() { try { return JSON.parse(sessionStorage.getItem('octStaff') || 'null'); } catch (e) { return null; } }
   function isAdmin() { var s = staffSession(); return !!(s && s.staff && s.staff.role === 'admin'); }
   function isStaff() { var s = staffSession(); return !!(s && s.staff); }
-  // «من سيربح المليون» is shown to admins and moderators (any PIN) only for now (Omar, 20 Dec 2026)
+  // «من سيوفر المليون» is shown to admins and moderators (any PIN) only for now (Omar, 20 Dec 2026)
   // team agenda: admins and moderators see it now, everyone from Tuesday morning (Omar, 20 Dec 2026)
   function agOpen() { var A = window.OCT_AGENDA; return !!A && Date.now() >= Date.parse(A.openAt); }
   function markAdmin() { document.body.classList.toggle('is-admin', isAdmin()); document.body.classList.toggle('is-staff', isStaff()); document.body.classList.toggle('ag-open', agOpen()); }
   function go(v) { if (location.hash !== '#' + v) location.hash = v; else route(); }
   function route() {
     var v = (location.hash || '#home').slice(1).split('?')[0] || 'home';
-    // «من سيربح المليون» is its own full-screen page (mil/); registration first
+    // «من سيوفر المليون» is its own full-screen page (mil/); registration first
     if (v === 'mil' && !isStaff()) v = 'home';
     if (v === 'agenda' && !isStaff() && !agOpen()) v = 'home';
     if (v === 'agenda' && !isStaff() && !ME) { AFTER_REG = 'agenda'; v = 'register'; }
@@ -405,12 +405,12 @@
             }).join('') + '</ol>';
         });
       } else if (boardTab === 'mil') {
-        // «من سيربح المليون» — admins & moderators (Omar, 20 Dec 2026)
+        // «من سيوفر المليون» — admins & moderators (Omar, 20 Dec 2026)
         return API.call('milBoard', { staffToken: (staffSession() || {}).token }).then(function (m) {
           var st = m.stats || {}, PR = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000];
           var x = '<div class="keyrow"><span style="--c:#ffd24a">لعبوا ' + (st.people || 0) + '</span><span style="--c:#7fe3f0">متوسط الوصول: سؤال ' + (st.avgLevel || 0) + '</span><span style="--c:#9fe8b3">كسبوا المليون ' + (st.won || 0) + '</span></div>';
-          x += !(m.top || []).length ? '<div class="empty">لسه محدش لعب «من سيربح المليون» 💰</div>' : '<ol class="lb">' + m.top.map(function (r, i) {
-            return '<li class="' + (i === 0 ? 'top1' : '') + '"><span class="n">' + (['🥇', '🥈', '🥉'][i] || i + 1) + '</span><span class="who"><b>' + esc(r.name) + '</b><small>' + (r.team ? 'فريق ' + r.team + ' · ' + esc(r.studio) + ' · ' : '') + 'جاوب ' + r.level + ' صح · ' + r.pts + ' نقطة</small></span><span class="sc">' + (r.level ? PR[r.level - 1].toLocaleString('en-US') : 0) + '</span></li>';
+          x += !(m.top || []).length ? '<div class="empty">لسه محدش لعب «من سيوفر المليون» 💰</div>' : '<ol class="lb">' + m.top.map(function (r, i) {
+            return '<li class="' + (i === 0 ? 'top1' : '') + '"><span class="n">' + (['🥇', '🥈', '🥉'][i] || i + 1) + '</span><span class="who"><b>' + esc(r.name) + '</b><small>' + (r.team ? 'فريق ' + r.team + ' · ' + esc(r.studio) + ' · ' : '') + 'جاوب ' + r.level + ' صح · ' + r.pts + ' نقطة</small></span><span class="sc">' + (r.level ? PR[r.level - 1].toLocaleString('en-US') + '<small style="display:block;font-size:10px">توفير</small>' : 0) + '</span></li>';
           }).join('') + '</ol>';
           if ((st.hardest || []).length) x += '<h3 style="margin:14px 4px 6px;color:var(--gold);font-size:15px">أصعب الأسئلة (وقّعت ناس أكتر)</h3><ol class="lb">' + st.hardest.map(function (q) {
             return '<li><span class="n">' + q.level + '</span><span class="who"><b style="font-size:13px;line-height:1.5">' + esc(q.q) + '</b><small>السؤال رقم ' + q.level + '</small></span><span class="sc">' + q.out + '</span></li>';

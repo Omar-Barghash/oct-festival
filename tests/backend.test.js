@@ -289,7 +289,7 @@ console.log('gt OK');
   assert.strictEqual(b2.total, b0.total, '15 or fewer → no change'); row[iSz] = '';
   console.log('team size OK', b0.total, '→', b1.total);
 }
-// v1.10.0 «من سيربح المليون»: answers only on the server, one counted run, resume, lifelines, safe havens
+// v1.10.0 «من سيوفر المليون»: answers only on the server, one counted run, resume, lifelines, safe havens
 {
   const MB = main.getSheetByName('MilBank'); assert(MB, 'MilBank tab created');
   for (let l = 1; l <= 15; l++) for (let k = 0; k < 2; k++) MB.d.push(['q' + l + k, l, 'مناخ', 'سؤال ' + l + '-' + k, 'صح' + l, 'غلط1', 'غلط2', 'غلط3', 'شرح', 'test', 'TRUE']);
