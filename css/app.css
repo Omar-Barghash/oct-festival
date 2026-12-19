@@ -276,3 +276,31 @@ body:not(.is-staff) .staffonly{display:none!important}
 
 .tile.big.miltile{background:linear-gradient(90deg,#050a35f0 35%,#050a3555),url(../assets/mil/studio.jpg) center/cover;min-height:170px}
 .miltile .zbthumb{position:absolute;top:12px;left:12px;width:74px;height:74px;border-radius:50%;border:3px solid var(--gold);object-fit:cover;box-shadow:0 4px 14px #0008}
+
+/* ---- team agenda (v1.11.0) ---- */
+body:not(.is-staff):not(.ag-open) .agtile{display:none!important}
+.agpick select{margin-top:6px}
+.agenda{list-style:none;padding:0;margin:14px 0 0;position:relative}
+.agenda:before{content:"";position:absolute;top:8px;bottom:8px;right:52px;width:2px;background:linear-gradient(var(--gold2),var(--gold3))}
+.agenda li{position:relative;display:flex;gap:12px;align-items:stretch;margin-bottom:10px}
+.agenda .t{width:44px;flex:none;text-align:center;font-family:Oswald,sans-serif;font-size:15px;color:var(--gold);padding-top:10px;line-height:1.1}
+.agenda .t small{display:block;font-size:11px;color:var(--mute)}
+.agenda .dot{position:absolute;right:46px;top:14px;width:14px;height:14px;border-radius:50%;background:var(--navy);border:2px solid var(--gold);z-index:1}
+.agenda .box{flex:1;min-width:0;margin-right:16px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center}
+.agenda .box img{width:56px;height:80px;object-fit:cover;border-radius:6px;border:1px solid var(--gold2);flex:none}
+.agenda .box img.wide{width:80px;height:80px}
+.agenda .box b{display:block;font-size:17px;color:var(--ink)}
+.agenda .box .n{font-size:13px;color:var(--mute);line-height:1.45}
+.agenda .box .tag{display:inline-block;font-size:11px;color:var(--navy);background:var(--gold);border-radius:20px;padding:1px 8px;margin-top:4px;font-weight:700}
+.agenda li.big .box{border-color:var(--gold2);background:linear-gradient(135deg,#1a2c62,#0c1838)}
+.agenda li.big .box b{color:var(--gold);font-family:"Aref Ruqaa",Cairo,serif;font-size:21px}
+.agenda li.sep .box{background:none;border-style:dashed;padding:8px 12px}
+.agenda li.hd{margin:16px 0 6px}
+.agenda li.hd .box{background:none;border:0;padding:0 2px;color:var(--gold);font-weight:800;font-size:15px}
+.agenda li.hd .dot{display:none}
+.agenda li.now .box{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 22px #ffd24a55}
+.agenda li.now .dot{background:var(--gold);animation:bl 1.3s steps(2) infinite}
+.agenda li.done{opacity:.5}
+.agenda .live{display:inline-block;font-size:11px;color:#fff;background:var(--red2);border-radius:20px;padding:1px 8px;margin-inline-start:6px;vertical-align:middle;font-weight:700}
+.agenda .live[hidden]{display:none}
+.agenda li.hd .box b{font-size:15px;color:var(--gold)}

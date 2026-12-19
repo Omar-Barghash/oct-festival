@@ -11,7 +11,7 @@ async def main():
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: m.type == 'error' and errs.append(m.text))
         await pg.goto(URL + '#home'); await pg.wait_for_timeout(800)
         await pg.screenshot(path=f'{OUT}/01_home.png', full_page=True)
-        await pg.click('.tile.big'); await pg.wait_for_timeout(500)
+        await pg.click('.tile.big[data-go=huw]'); await pg.wait_for_timeout(500)
         assert await pg.is_visible('#v-register'), 'game asks to register first'
         await pg.fill('#rName', 'عمر برغش'); await pg.fill('#rMobile', '٠١٢٢٥١٨١٦١٠'); await pg.select_option('#rTeam', '1')
         await pg.screenshot(path=f'{OUT}/02_register.png', full_page=True)
