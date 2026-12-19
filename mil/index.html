@@ -241,7 +241,9 @@ let NEXT=null,END=null,timeLim=30,llUsed={};
 async function call(a,p,tries=3){let e;for(let i=0;i<tries;i++){try{return await API.call(a,Object.assign(AUTH(),p||{}))}catch(x){e=x;if(x.code)throw x;await wait(1200*(i+1))}}throw e}
 async function goLandscape(){const d=document.documentElement;try{if(!document.fullscreenElement&&d.requestFullscreen)await d.requestFullscreen({navigationUI:'hide'});else if(d.webkitRequestFullscreen)d.webkitRequestFullscreen()}catch(e){}try{await screen.orientation.lock('landscape')}catch(e){}fit()}
 function home(){location.href='../'}
+let STAFFOK=false;try{STAFFOK=!!(JSON.parse(sessionStorage.getItem('octStaff')||'null')||{}).staff}catch(e){}
 window.start=async()=>{ac();introOn=true;goLandscape();
+ if(!STAFFOK){$('intro').hidden=true;return showMsg('«من سيربح المليون» لسه في التجربة… قريباً للكل 🎬','🏠 ارجع للتطبيق','home()')}
  if(!ME||!ME.token){$('intro').hidden=true;return showMsg('محتاج تسجّل في تطبيق المهرجان الأول، وبعدها ارجع العب.','سجّل دلوقتي','home()')}
  $('introBtn').disabled=true;$('introBtn').firstChild.textContent='… جاري التحضير';
  let s;try{s=await call('milStart')}catch(e){$('introBtn').disabled=false;$('introBtn').firstChild.textContent='▶ يلا نلعب';

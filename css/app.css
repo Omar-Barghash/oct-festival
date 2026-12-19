@@ -176,6 +176,7 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--gold);he
 /* board + scoring rules: admins only (v1.2.0) */
 body:not(.is-admin) .adminonly{display:none!important}
 body.is-admin .publiconly{display:none!important}
+body:not(.is-staff) .staffonly{display:none!important}
 /* game loading cover (v1.2.0): shows while the server starts the official timer */
 #huwLoad{position:fixed;inset:0;z-index:41;display:none;align-items:center;justify-content:center;background:linear-gradient(#050a1ea0,#050a1ef0),url(../assets/huw-river.jpg) center/cover;text-align:center;padding:24px}
 #huwLoad.on{display:flex}
