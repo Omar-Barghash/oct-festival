@@ -223,6 +223,11 @@ var API = (function () {
           else { var nx = Object.assign(mkQ(R.lv + 1), { ll: R.ll }); d.mil[mm] = nx; var pb = pub(nx); res.lv = pb.lv; res.q = pb.q; res.time = pb.time; } }
         save(d);
       }
+      else if (a === 'milBoard') {
+        var mtop = Object.keys(d.ledger).filter(function (k) { return /^game:mil:/.test(k); }).map(function (k) { var r = d.ledger[k]; return { name: r.name, team: r.team, studio: '', pts: r.points, level: r.points / 2, prize: r.prize }; })
+          .sort(function (x, y) { return y.level - x.level; }).slice(0, 10);
+        res = { top: mtop, stats: { plays: mtop.length, people: mtop.length, avgLevel: mtop.length ? mtop.reduce(function (a2, r) { return a2 + r.level; }, 0) / mtop.length : 0, won: 0, hardest: [] } };
+      }
       else if (a === 'board') { var b = board(d); res = { teams: b.teams, associates: b.associates.slice(0, 20), game: gameTop(d), zb: zbTop(d), weights: W, at: Date.now() }; }
       else if (a === 'staffLogin') { var st = PINS[String(p.pin)]; if (!st) fail('bad_pin'); var t = 's' + Date.now(); d.staff[t] = st; save(d); res = { staffToken: t, staff: st, existing: scoresFor(d, st) }; }
       else if (a === 'score') {
