@@ -204,7 +204,7 @@ var API = (function () {
         d.ledger[zk] = { category: 'associate', source: 'game:zb', team: d.assoc[z2].team, mobile: z2, name: d.assoc[z2].name, points: zp, ms: zms, mistakes: zc.mistakes, attempts: (d.zatt || {})[z2] || 1 };
         save(d); res = { ms: zms, mistakes: zc.mistakes, points: zp, attempts: d.ledger[zk].attempts, done: true, top: zbTop(d), me: me(d, z2) };
       } else if (a === 'zbBoard') res = { top: zbTop(d) };
-      // «من سيربح المليون» demo: a made-up bank (the real questions live only in the sheet's MilBank tab)
+      // «من سيوفر المليون» demo: a made-up bank (the real questions live only in the sheet's MilBank tab)
       else if (a === 'milStart' || a === 'milAnswer' || a === 'milLL' || a === 'milWalk') {
         var mm = auth(d, p), key3 = 'game:mil:' + mm, R = (d.mil = d.mil || {})[mm];
         var PRZ = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000];

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>من سيربح المليون · مهرجان OCT السينمائي</title>
-<meta name="claude:search" content="لعبة مسابقات عربية بشكل برنامج من سيربح المليون عن المناخ وانبعاثات الكربون، فيها فقرة سينما وفوازير مصرية. ستوديو ليلي أزرق، خانات أسئلة سوداء بإطار فضي، سلّم جوائز برتقالي، ثلاث وسائل مساعدة، ومذيع يقدّم كل سؤال، وموسيقى قابلة للتبديل بملفات صوت.">
+<title>من سيوفر المليون · مهرجان OCT السينمائي</title>
+<meta name="claude:search" content="لعبة مسابقات عربية بشكل برنامج من سيوفر المليون عن المناخ وانبعاثات الكربون، فيها فقرة سينما وفوازير مصرية. ستوديو ليلي أزرق، خانات أسئلة سوداء بإطار فضي، سلّم جوائز برتقالي، ثلاث وسائل مساعدة، ومذيع يقدّم كل سؤال، وموسيقى قابلة للتبديل بملفات صوت.">
 <meta name="theme-color" content="#000">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="../assets/icon-192.png">
@@ -163,13 +163,13 @@ button{font-family:inherit;cursor:pointer}
  <div class="row arow two" id="ar1"><div class="loz ans" id="a0" onclick="sel(0)"><i></i></div><div class="loz ans" id="a1" onclick="sel(1)"><i></i></div></div>
  <div class="row arow two" id="ar2"><div class="loz ans" id="a2" onclick="sel(2)"><i></i></div><div class="loz ans" id="a3" onclick="sel(3)"><i></i></div></div>
 
- <div id="amt"><div class="loz"><i><small id="amtL">معاك دلوقتي</small><span id="amtV"></span></i></div></div>
+ <div id="amt"><div class="loz"><i><small id="amtL">وفّرت لحد دلوقتي</small><span id="amtV"></span></i></div></div>
  <div class="panel" id="pan" hidden></div>
- <div id="lad"><div id="ladT">سلّم الجوائز · جنيه</div><div id="ladR"></div></div>
+ <div id="lad"><div id="ladT">سلّم التوفير · جنيه</div><div id="ladR"></div></div>
 
  <section id="intro" onpointerdown="introMusic()">
   <div class="hostbg"></div>
-  <div class="logo"><div class="r1"></div><div class="r2"></div><div class="r3"></div><div class="tx">من سيربح<br>المليون<small>نسخة المناخ</small></div></div>
+  <div class="logo"><div class="r1"></div><div class="r2"></div><div class="r3"></div><div class="tx">من سيوفر<br>المليون<small>نسخة المناخ</small></div></div>
   <div class="cta"><p>تقديم <b>محمد رشاد</b> · OCT Film Festival · HSE Day 2026</p><button class="big" id="introBtn" onclick="start()"><i>▶ يلا نلعب</i></button><p style="font-size:19px;opacity:.8;max-width:900px;line-height:1.6">مرة واحدة بس محسوبة · كل إجابة صح = نقط ليك ولفريقك · المحطات الآمنة 1,000 و 32,000 · لو النت فصل ارجع وكمّل من نفس السؤال</p><p class="sndhint">🔊 شغّل الصوت وعلّي الموبايل — اللعبة بموسيقى البرنامج الأصلية</p></div>
  </section>
  <section id="end" hidden></section>
@@ -270,7 +270,7 @@ async function goLandscape(){const d=document.documentElement;try{if(!document.f
 function home(){location.href='../'}
 let STAFFOK=false;try{STAFFOK=!!(JSON.parse(sessionStorage.getItem('octStaff')||'null')||{}).staff}catch(e){}
 window.start=async()=>{ac();introOn=true;goLandscape();
- if(!STAFFOK){$('intro').hidden=true;return showMsg('«من سيربح المليون» لسه في التجربة… قريباً للكل 🎬','🏠 ارجع للتطبيق','home()')}
+ if(!STAFFOK){$('intro').hidden=true;return showMsg('«من سيوفر المليون» لسه في التجربة… قريباً للكل 🎬','🏠 ارجع للتطبيق','home()')}
  if(!ME||!ME.token){$('intro').hidden=true;return showMsg('محتاج تسجّل في تطبيق المهرجان الأول، وبعدها ارجع العب.','سجّل دلوقتي','home()')}
  $('introBtn').disabled=true;$('introBtn').firstChild.textContent='… جاري التحضير';
  let s;try{s=await call('milStart')}catch(e){$('introBtn').disabled=false;$('introBtn').firstChild.textContent='▶ يلا نلعب';
@@ -281,34 +281,34 @@ window.start=async()=>{ac();introOn=true;goLandscape();
  lv=s.lv;phase='open';$('studio').classList.add('zoom');sweep();pstrap();tint();
  if(s.resumed){cam('happy');say('أهلاً تاني يا '+FN()+'! نكمّل من السؤال رقم '+(lv+1)+'…');ladder(true);await wait(2600);ladder(false);await wait(400);return ask(s)}
  sfx('letsplay');preload(0);
- cam('happy');voice('welcome');say('أهلاً بيك يا '+FN()+' في «من سيربح المليون»… 15 سؤال بيفصلونا عن المليون!');
+ cam('happy');voice('welcome');say('أهلاً بيك يا '+FN()+' في «من سيوفر المليون»… 15 سؤال بيفصلونا عن توفير المليون!');
  ladder(true);await wait(3800);ladder(false);await wait(700);ask(s)};
 window.retryStart=()=>{$('end').hidden=true;$('intro').hidden=false;start()};
 function showMsg(t,b,fn){phase='end';$('end').hidden=false;$('end').innerHTML=`<div class="cta" style="animation-delay:0s"><p style="font-size:34px;max-width:1000px;line-height:1.6">${t}</p><button class="big" onclick="${fn}"><i>${b}</i></button>${fn==='home()'?'':'<button class="big k" onclick="home()"><i>🏠 التطبيق</i></button>'}</div>`}
-function showDone(){const m=ME&&ME.me||{};showMsg(m.milPts!=null?`إنت لعبتها خلاص 🎬<br>وصلت لـ <b style="color:var(--gold)">${f(m.milPrize||0)} جنيه</b> وأخدت <b style="color:var(--gold)">${m.milPts} نقطة</b> لفريقك.`:ERRS.mil_done,'🏠 ارجع للتطبيق','home()')}
+function showDone(){const m=ME&&ME.me||{};showMsg(m.milPts!=null?`إنت لعبتها خلاص 🎬<br>وفّرت <b style="color:var(--gold)">${f(m.milPrize||0)} جنيه</b> وأخدت <b style="color:var(--gold)">${m.milPts} نقطة</b> لفريقك.`:ERRS.mil_done,'🏠 ارجع للتطبيق','home()')}
 async function ask(s){
  phase='load';lock=true;pend=-1;clearBoard();lv=s.lv;timeLim=s.time||TIME(lv);const q=s.q;cur={q,removed:s.removed||[]};
  tint();cam('think');dim(false);preload(lv);preload(lv+1);lights();
- const intro=lv==14?`سؤال المليون… ${f(PR[lv])} جنيه!`:q.type=='سينما'?'فقرة السينما المصرية 🎬 السؤال على '+f(PR[lv])+' جنيه':q.type=='فوازير'?'فقرة الفوازير 🌙 السؤال على '+f(PR[lv])+' جنيه':`السؤال رقم ${lv+1}… على ${f(PR[lv])} جنيه`;
+ const intro=lv==14?`سؤال المليون… توفير ${f(PR[lv])} جنيه!`:q.type=='سينما'?'فقرة السينما المصرية 🎬 السؤال ده يوفّر '+f(PR[lv])+' جنيه':q.type=='فوازير'?'فقرة الفوازير 🌙 السؤال ده يوفّر '+f(PR[lv])+' جنيه':`السؤال رقم ${lv+1}… يوفّر ${f(PR[lv])} جنيه`;
  say(intro);
  $('qt').textContent=q.text;$('qt').style.fontSize=q.text.length>110?'26px':q.text.length>75?'30px':'';
  q.opts.forEach((t,i)=>{const a=$('a'+i);a.className='loz ans';a.firstChild.style.fontSize=t.length>44?'21px':t.length>32?'24px':'';a.firstChild.innerHTML=`<b>${L[i]}:</b><span></span>`;a.firstChild.lastChild.textContent=t;if(cur.removed.includes(i))a.classList.add('gone')});
  await wait(1200);dim(true);$('qrow').classList.add('on');await wait(1100);
  $('ar1').classList.add('on');await wait(500);$('ar2').classList.add('on');await wait(400);
  tm=timeLim;clock();$('clock').classList.add('on');bed(lv==0||lv>=5?1500:400);phase='q';lock=false;
- btns([['💰 انسحب'+(lv?' بـ '+f(PR[lv-1]):''),'walk()','k']]);
+ btns([['💰 انسحب'+(lv?' بتوفير '+f(PR[lv-1]):''),'walk()','k']]);
  if(!HINTED){$('hint').hidden=false}
  clearInterval(tmr);tmr=setInterval(()=>{if(phase!='q')return;tm--;clock();if(tm<=0){clearInterval(tmr);timeout()}},1000)}
 function clock(){$('tm').textContent=Math.max(0,tm);$('clock').style.setProperty('--p',Math.max(0,tm/timeLim*100)+'%');$('clock').classList.toggle('warn',tm<=10)}
 window.sel=i=>{if(lock||phase!='q'||$('a'+i).classList.contains('gone'))return;hideHint();document.querySelectorAll('.ans').forEach(b=>b.classList.remove('sel'));$('a'+i).classList.add('sel');pend=i;
  voice('final');say(rnd([`«${L[i]}»… إجابة نهائية يا ${FN()}؟`,`متأكد من «${L[i]}»؟ دي إجابتك النهائية؟`,`«${L[i]}»… أقفلها يا ${FN()}؟`]));
  btns([['✔ إجابة نهائية','final()'],['✋ استنى','unsel()','k']])};
-window.unsel=()=>{if(lock||pend<0)return;$('a'+pend).classList.remove('sel');pend=-1;say('براحتك… بس الوقت شغّال');btns([['💰 انسحب'+(lv?' بـ '+f(PR[lv-1]):''),'walk()','k']])};
+window.unsel=()=>{if(lock||pend<0)return;$('a'+pend).classList.remove('sel');pend=-1;say('براحتك… بس الوقت شغّال');btns([['💰 انسحب'+(lv?' بتوفير '+f(PR[lv-1]):''),'walk()','k']])};
 async function answer(choice){
  for(;;){try{return await call('milAnswer',{choice})}catch(e){if(e.code){showMsg(errTxt(e),'🏠 ارجع للتطبيق','home()');throw e}
   say('النت فصل… بنحاول تاني');await new Promise(r=>{btns([['↻ إعادة الإرسال','retryAns()']]);window.retryAns=()=>{btns([]);r()}})}}}
 window.final=async()=>{if(lock||pend<0)return;lock=true;phase='lock';clearInterval(tmr);finalCue();btns([]);hideHint();cam('think');
- say(lv<5?'خلّينا نشوف…':rnd(['السؤال ده على '+f(PR[lv])+'… ولو غلط هترجع لـ '+f(lv>=10?PR[9]:lv>=5?PR[4]:0),'لحظة…','الإجابة الصحيحة هي…']));
+ say(lv<5?'خلّينا نشوف…':rnd(['السؤال ده يوفّر '+f(PR[lv])+'… ولو غلط توفيرك يرجع لـ '+f(lv>=10?PR[9]:lv>=5?PR[4]:0),'لحظة…','الإجابة الصحيحة هي…']));
  const [r]=await Promise.all([answer(pend),wait(lv<5?2200:lv<10?3600:5200)]);reveal(pend,r)};
 let wasTimeout=false;async function timeout(){if(lock)return;lock=true;phase='lock';wasTimeout=true;const r=await answer(-1);reveal(-1,r)}
 async function reveal(i,r){
@@ -317,16 +317,16 @@ async function reveal(i,r){
  if(good){lv==14?(stopAll(),sfx('win')):correctCue();dim(false);cam('happy');sweep();
   if(END){await wait(1800);return end(END)}
   if(lv==4||lv==9)setTimeout(()=>voice('safe'),900);else setTimeout(()=>voice(rnd(['correct1','correct2'])),900);
-  $('amtL').textContent=lv==4||lv==9?'مبلغ مضمون! ✔':'معاك دلوقتي';$('amtV').textContent=f(PR[lv])+' جنيه';await wait(1500);$('amt').classList.add('on');if(lv==4||lv==9)burst(120);
+  $('amtL').textContent=lv==4||lv==9?'توفير مضمون! ✔':'وفّرت لحد دلوقتي';$('amtV').textContent=f(PR[lv])+' جنيه';await wait(1500);$('amt').classList.add('on');if(lv==4||lv==9)burst(120);
   say(rnd(['برافو يا '+FN()+'! 👏','صح… الله ينوّر!','إجابة صحيحة!','عظمة على عظمة يا '+FN()+'!'])+(r.expl?' · '+r.expl:''));
   await wait(2600);$('amt').classList.remove('on');btns([['السؤال اللي بعده ▶','nextQ()']])}
  else{const to=wasTimeout;wrongCue(wasTimeout);wasTimeout=false;dim(false);cam('sad');setTimeout(()=>voice(to?'timeup':'wrong'),1200);say((i<0?'الوقت خلص! ':'للأسف الإجابة الصحيحة «'+L[ci]+'». ')+(r.expl||''));
   btns([['النتيجة','lose()']])}}
 window.nextQ=async()=>{if(phase=='next'||!NEXT)return;phase='next';btns([]);clearBoard();lv=NEXT.lv;ladder(true);await wait(2300);ladder(false);await wait(500);ask(NEXT)};
 window.lose=()=>end(END);
-window.walk=async()=>{if(lock)return;lock=true;clearInterval(tmr);btns([]);voice('walk');say('متأكد يا '+FN()+' إنك عايز تنسحب بـ '+f(lv?PR[lv-1]:0)+' جنيه؟');
+window.walk=async()=>{if(lock)return;lock=true;clearInterval(tmr);btns([]);voice('walk');say('متأكد يا '+FN()+' إنك عايز تنسحب وتوفيرك '+f(lv?PR[lv-1]:0)+' جنيه؟');
  btns([['✔ أيوه، انسحب','doWalk()'],['✋ لأ، كمّل','cancelWalk()','k']])};
-window.cancelWalk=()=>{lock=false;btns([['💰 انسحب'+(lv?' بـ '+f(PR[lv-1]):''),'walk()','k']]);say('تمام… نكمّل!')};
+window.cancelWalk=()=>{lock=false;btns([['💰 انسحب'+(lv?' بتوفير '+f(PR[lv-1]):''),'walk()','k']]);say('تمام… نكمّل!')};
 window.doWalk=async()=>{btns([]);phase='lock';stopBed();stopFx();sfx('exit');let r;try{r=await call('milWalk')}catch(e){return showMsg(errTxt(e),'↻ جرّب تاني','doWalk()')}end(r.end,true)};
 const TT=n=>n>=15?'بطل المناخ الأول 🏆':n>=11?'خبير الانبعاثات 🔥':n>=5?'صديق البيئة 🌱':'لسه بنتعلم 💡';
 function end(e,walked){phase='end';clearInterval(tmr);stopBed();clearBoard();$('strap').classList.remove('on');$('lad').classList.remove('on');$('pstrap').classList.remove('on');LAST=e;
@@ -334,8 +334,8 @@ function end(e,walked){phase='end';clearInterval(tmr);stopBed();clearBoard();$('
  const win=e.reason==='won';if(e.me&&ME){ME.me=e.me;try{localStorage.setItem(LSK,JSON.stringify(ME))}catch(x){}}
  if(win){burst(260);setTimeout(()=>{stopAll();sfx('closing')},22000)}else setTimeout(()=>{stopAll();sfx('winnings');setTimeout(()=>{if(phase=='end')sfx('closing')},10500)},walked?11000:5500);
  $('end').hidden=false;$('end').innerHTML=`<div class="logo" style="width:230px;height:230px;animation-duration:1s"><div class="r1"></div><div class="r2" style="background:var(--host) 78% 18%/420% no-repeat"></div></div>
- <div class="cta" style="animation-delay:.4s;margin-top:20px"><p style="font-size:32px">${win?'🎉 مبروك… كسبت المليون!':walked?'انسحاب ذكي 👌':'انتهت اللعبة'}</p>
- <div style="width:640px;height:100px;position:relative"><div class="loz" style="opacity:1;transform:none;margin:0;height:100%"><i style="justify-content:center;flex-direction:column"><span style="font:600 52px Oswald,Arial,sans-serif;color:var(--gold)">${f(e.prize)} جنيه</span></i></div></div>
+ <div class="cta" style="animation-delay:.4s;margin-top:20px"><p style="font-size:32px">${win?'🎉 مبروك… وفّرت المليون!':walked?'انسحاب ذكي 👌':'انتهت اللعبة'}</p>
+ <div style="width:640px;height:100px;position:relative"><div class="loz" style="opacity:1;transform:none;margin:0;height:100%"><i style="justify-content:center;flex-direction:column"><span style="font:600 52px Oswald,Arial,sans-serif;color:var(--gold)">${f(e.prize)} جنيه توفير</span></i></div></div>
  <p style="font-size:30px">+<b>${e.points}</b> نقطة اتحسبت ليك ولفريقك ✔</p><p>لقبك: <b>${TT(e.count)}</b></p>
  <div style="display:flex;gap:16px"><button class="big" onclick="shareCard()"><i>📤 شارك نتيجتك</i></button><button class="big k" onclick="home()"><i>🏠 ارجع للتطبيق</i></button></div></div>`}
 
@@ -350,18 +350,18 @@ window.shareCard=async()=>{const e=LAST;if(!e)return;
  const g=x.createLinearGradient(0,0,0,1350);g.addColorStop(0,'#061347');g.addColorStop(.55,'#020826');g.addColorStop(1,'#000');x.fillStyle=g;x.fillRect(0,0,1080,1350);
  if(ph){x.drawImage(ph,180,0,1100,720,0,0,1080,707);const fg=x.createLinearGradient(0,420,0,707);fg.addColorStop(0,'#02082600');fg.addColorStop(1,'#020826');x.fillStyle=fg;x.fillRect(0,420,1080,290)}
  x.direction='rtl';x.textAlign='center';
- x.font='900 64px Cairo';x.fillStyle='#ffd45a';x.fillText('من سيربح المليون',540,770);
+ x.font='900 64px Cairo';x.fillStyle='#ffd45a';x.fillText('من سيوفر المليون',540,770);
  x.font='700 42px Cairo';x.fillStyle='#fff';x.fillText(MEP().name||'',540,850);
  if(MEP().team){x.font='500 30px Cairo';x.fillStyle='#cfd8ff';x.fillText('فريق '+MEP().team+(MEP().studio?' · '+MEP().studio:''),540,900)}
  const lz=(y,h,w)=>{x.beginPath();x.moveTo(540-w/2,y+h/2);x.lineTo(540-w/2+40,y);x.lineTo(540+w/2-40,y);x.lineTo(540+w/2,y+h/2);x.lineTo(540+w/2-40,y+h);x.lineTo(540-w/2+40,y+h);x.closePath()};
  lz(940,140,760);x.fillStyle='#cfd8ff';x.fill();lz(944,132,752);x.fillStyle='#000';x.fill();
- x.font='600 76px Oswald';x.fillStyle='#ffb81c';x.direction='ltr';x.fillText(f(e.prize)+' EGP',540,1036);x.direction='rtl';
+ x.font='600 70px Oswald';x.fillStyle='#ffb81c';x.direction='ltr';x.fillText(f(e.prize),540,1010);x.direction='rtl';x.font='700 30px Cairo';x.fillStyle='#cfd8ff';x.fillText('جنيه توفير',540,1054);
  x.font='700 36px Cairo';x.fillStyle='#fff';x.fillText(TT(e.count)+' · +'+e.points+' نقطة لفريقي',540,1140);
  x.font='500 26px Cairo';x.fillStyle='#9fb0e8';x.fillText('مهرجان OCT السينمائي · HSE Day 2026 · تقديم محمد رشاد',540,1195);
  if(logo){const w=380,h=w*logo.height/logo.width;x.drawImage(logo,540-w/2,1235,w,Math.min(h,90))}
- const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));const file=new File([blob],'OCT-Millionaire.jpg',{type:'image/jpeg'});
- try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:'أنا وصلت لـ '+f(e.prize)+' جنيه في «من سيربح المليون» · مهرجان OCT السينمائي 🎬'});return}}catch(err){if(err&&err.name==='AbortError')return}
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='OCT-Millionaire.jpg';document.body.appendChild(a);a.click();a.remove()};
+ const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));const file=new File([blob],'OCT-Tawfeer-Million.jpg',{type:'image/jpeg'});
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:'أنا وفّرت '+f(e.prize)+' جنيه في «من سيوفر المليون» · مهرجان OCT السينمائي 🎬'});return}}catch(err){if(err&&err.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='OCT-Tawfeer-Million.jpg';document.body.appendChild(a);a.click();a.remove()};
 
 /* ---------- first-time hint ---------- */
 let HINTED=false;try{HINTED=!!localStorage.getItem('milHint1')}catch(e){}

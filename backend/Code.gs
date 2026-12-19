@@ -9,7 +9,7 @@
  * Sources that write to the Ledger:
  *   game:huw      — «جحيم تحت الماء» online game (server-verified moves + server time)
  *   game:zb       — «ازاي تخنق زينب؟» sorting game (server replays the deposit log + server time)
- *   game:mil      — «من سيربح المليون» quiz (v1.10.0): the answers live only in the MilBank tab; the server checks every answer
+ *   game:mil      — «من سيوفر المليون» quiz (v1.10.0): the answers live only in the MilBank tab; the server checks every answer
  *   qr            — QR quest points, imported from the QR Quest Results sheet (read-only)
  *   station:<id>  — activity station score per team /100 (station scorer, PIN). Since v1.6.0 the scorer ticks the
  *                   station's scoring sheet (Criteria tab) and the server computes the /100; ticks are kept in Marks.
@@ -44,7 +44,7 @@ var TABS = {
   Aliases: ['alias_mobile', 'main_mobile', 'name', 'kind', 'active', 'added_at', 'note'],
   // v1.8.0: test registrations moved out of Associates/Ledger; the QR import skips these mobiles. Delete a row to restore.
   Archived: ['archived_at', 'mobile', 'name', 'from_tab', 'reason', 'row'],
-  // v1.10.0 «من سيربح المليون»: a1 = the correct answer (the app shuffles). level 1–15. Not in the public repo on purpose.
+  // v1.10.0 «من سيوفر المليون»: a1 = the correct answer (the app shuffles). level 1–15. Not in the public repo on purpose.
   MilBank: ['id', 'level', 'type', 'q', 'a1', 'a2', 'a3', 'a4', 'expl', 'source', 'active']
 };
 
@@ -70,8 +70,8 @@ var DEFAULT_SETTINGS = [
   ['zb_good_sec', 130, 'لو الوقت أقل من أو يساوي ده (ثانية)…'],
   ['zb_points_good', 3, '…ياخد البونص ده'],
   ['zb_min_sec', 25, 'أي فرز أسرع من كده يترفض (غش)'],
-  ['mil_open', 'TRUE', '«من سيربح المليون» مفتوحة؟ TRUE / FALSE'],
-  ['mil_points_per_q', 2, 'نقط كل إجابة صح في «من سيربح المليون» (15 سؤال = 30)'],
+  ['mil_open', 'TRUE', '«من سيوفر المليون» مفتوحة؟ TRUE / FALSE'],
+  ['mil_points_per_q', 2, 'نقط كل إجابة صح في «من سيوفر المليون» (15 سؤال = 30)'],
   ['mil_grace_sec', 20, 'سماح النت فوق وقت السؤال (ثانية)'],
   ['qr_import', 'TRUE', 'سحب نقط كوادر الـQR أوتوماتيك؟'],
   ['board_public', 'TRUE', 'السكوربورد ظاهر للناس؟'],
@@ -321,7 +321,7 @@ var API = {
              top: truthy_(s.board_public) ? zbTop_(10) : [], me: me_(who.mobile) };
   },
 
-  // ---- game: «من سيربح المليون» (v1.10.0, Omar 20 Dec 2026): one counted run per person; a dropped connection resumes the same run ----
+  // ---- game: «من سيوفر المليون» (v1.10.0, Omar 20 Dec 2026): one counted run per person; a dropped connection resumes the same run ----
   milStart: function (p) {
     var who = auth_(p), s = settings_();
     if (!truthy_(s.mil_open)) return { ok: false, error: 'game_closed' };
@@ -567,7 +567,7 @@ var ZB = (function () {
 })();
 
 
-// ===================== «من سيربح المليون» (v1.10.0) =====================
+// ===================== «من سيوفر المليون» (v1.10.0) =====================
 var MIL = (function () {
   var PRIZE = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000];
   function bank() { return rows_('MilBank').filter(function (r) { return truthy_(r.active === '' ? 'TRUE' : r.active) && r.q && r.a1; }); }
