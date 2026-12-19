@@ -97,7 +97,7 @@
       rows.push({ k: 'hd', from: list[0][1], title: (slot === 1 ? 'الفترة الأولى · ' : 'الفترة التانية · ') + (gt ? 'OCT Got Talent' : 'سينما السلامة والاستدامة') });
       list.forEach(function (it, i) {
         var st = A.stations[it[0]], note = [];
-        if (it[0] === 'gt') note.push('العرض الكبير على المسرح — اتفرّجوا على فقرات الفرق وصوّتوا من الأبلكيشن بعد كل فقرة');
+        if (it[0] === 'gt') note.push('ادخلوا المسرح واقعدوا — سينما كل الفرق: اتفرّجوا على أفلام زمايلكم وصوّتوا من الأبلكيشن بعد كل فيلم');
         else {
           note.push('محطة ' + arNum(i + 1) + ' من ' + arNum(list.length));
           if (st.topic) note.push(st.topic);
