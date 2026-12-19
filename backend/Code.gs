@@ -25,7 +25,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.10.0';
+var VERSION = '1.11.0';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -361,6 +361,9 @@ var API = {
     return { end: milFinish_(run, 'walk') };
   },
 
+  // admins & moderators: top 10, how many played, average level, the questions that knock people out (Omar, 20 Dec 2026)
+  milBoard: function (p) { staff_(p); return { top: milTop_(10), stats: milStats_() }; },
+
   zbBoard: function (p) { return truthy_(settings_().board_public) || isAdmin_(p) ? { top: zbTop_(10) } : { top: [] }; },
 
   // ---- scoreboard ----
@@ -584,13 +587,22 @@ var MIL = (function () {
     var cur = run.q, ci = cur.perm.indexOf(0), live = [0, 1, 2, 3].filter(function (i) { return cur.removed.indexOf(i) < 0; });
     var wrong = live.filter(function (i) { return i !== ci; });
     if (kind === 'fifty') { cur.removed = shuffle(wrong).slice(0, 2); return { removed: cur.removed }; }
-    var acc = Math.max(0.35, 0.92 - run.lv * 0.045), sure = Math.random() < acc;
-    if (kind === 'phone') { cur.extra += 35; return { idx: sure ? ci : shuffle(wrong)[0], sure: sure }; }
+    // Omar 20 Dec 2026: the audience and the friend are ALWAYS right — the majority goes to the correct answer, the margin shrinks with the level
+    if (kind === 'phone') { cur.extra += 35; return { idx: ci, sure: run.lv < 10 || Math.random() < 0.5 }; }
     cur.extra += 15;
-    var v = [0, 0, 0, 0], rest = 100, top = sure ? ci : shuffle(wrong)[0];
-    v[top] = Math.min(92, Math.round(acc * 100 * (0.7 + Math.random() * 0.4))); rest -= v[top];
-    var others = live.filter(function (i) { return i !== top; });
-    others.forEach(function (i, k) { var x = k === others.length - 1 ? rest : Math.round(rest * Math.random() * 0.8); v[i] = x; rest -= x; });
+    var lo = run.lv < 5 ? 70 : run.lv < 10 ? 55 : 40, hi = run.lv < 5 ? 85 : run.lv < 10 ? 70 : 55;
+    var v = [0, 0, 0, 0], others = live.filter(function (i) { return i !== ci; });
+    v[ci] = lo + Math.floor(Math.random() * (hi - lo + 1));
+    var rest = 100 - v[ci];
+    others.forEach(function (i, k) {
+      var x = k === others.length - 1 ? rest : Math.round(rest * (0.35 + Math.random() * 0.4));
+      v[i] = x; rest -= x;
+    });
+    var mx = Math.max.apply(null, others.map(function (i) { return v[i]; }));
+    if (mx >= v[ci]) {   // keep the correct answer strictly on top (at least 1% ahead)
+      var j = others.filter(function (i) { return v[i] === mx; })[0], d = mx - v[ci] + 1;
+      v[j] -= d; v[ci] += d;
+    }
     return { votes: v };
   }
   function result(lv, reason) {   // lv = correct answers so far
@@ -613,7 +625,8 @@ function milFinish_(run, reason) {
   var s = settings_(), r = MIL.result(run.lv, reason), per = +s.mil_points_per_q || 0, pts = r.count * per;
   CacheService.getScriptCache().remove('milrun_' + mainOf_(run.m));
   var person = associate_(run.m), ms = Date.now() - run.t0;
-  sheet_('Plays').appendRow([stamp_(), '\'' + run.m, person.name, person.team || '', 'mil', ms, run.lv, true, pts, reason]);
+  var lostAt = reason === 'wrong' || reason === 'time_up' ? '|' + run.q.id : '';
+  sheet_('Plays').appendRow([stamp_(), '\'' + run.m, person.name, person.team || '', 'mil', ms, run.lv, true, pts, reason + lostAt]);
   if (!gameDone_('game:mil:', run.m)) {
     ledgerUpsert_({ key: 'game:mil:' + run.m, category: 'associate', source: 'game:mil', team_no: person.team || '', mobile: run.m,
       name: person.name, points: pts, max_points: 15 * per, by: 'game',
@@ -725,6 +738,27 @@ function zbTop_(n) {
   return rows_('Ledger').filter(function (r) { return r.source === 'game:zb' && !isVoided_(r); })
     .map(function (r) { var nt = String(r.note); return { name: String(r.name), team: +r.team_no || 0, studio: teamName[+r.team_no] || '', ms: +nt.replace(/^ms=(\d+).*/, '$1'), pts: +r.points, tail: String(r.mobile).slice(-3), mistakes: +nt.replace(/.*mistakes=(\d+).*/, '$1'), attempts: noteAttempts_(nt) }; })
     .sort(function (a, b) { return b.pts - a.pts || (a.attempts || 99) - (b.attempts || 99) || a.ms - b.ms; }).slice(0, n);
+}
+function milTop_(n) {
+  var teamName = {};
+  rows_('Teams').forEach(function (t) { teamName[+t.team_no] = String(t.studio || ''); });
+  return rows_('Ledger').filter(function (r) { return r.source === 'game:mil' && !isVoided_(r); })
+    .map(function (r) { var nt = String(r.note), num = function (k) { var m = nt.match(new RegExp(k + '=(\\d+)')); return m ? +m[1] : 0; };
+      return { name: String(r.name), team: +r.team_no || 0, studio: teamName[+r.team_no] || '', pts: +r.points, prize: num('prize'), level: num('reached'), ms: num('ms'), tail: String(r.mobile).slice(-3) }; })
+    .sort(function (a, b) { return b.level - a.level || b.prize - a.prize || a.ms - b.ms; }).slice(0, n);
+}
+function milStats_() {
+  var plays = rows_('Plays').filter(function (r) { return r.game === 'mil'; }), people = {}, lost = {}, sum = 0, won = 0;
+  plays.forEach(function (r) {
+    people[String(r.mobile)] = 1; sum += +r.trips || 0;
+    var rs = String(r.reason).split('|');
+    if (rs[0] === 'won') won++;
+    if (rs[1]) lost[rs[1]] = (lost[rs[1]] || 0) + 1;
+  });
+  var bank = MIL.bank(), qOf = {}; bank.forEach(function (q) { qOf[String(q.id)] = q; });
+  var hardest = Object.keys(lost).map(function (id) { var q = qOf[id] || {}; return { id: id, level: +q.level || 0, q: String(q.q || id), out: lost[id] }; })
+    .sort(function (a, b) { return b.out - a.out || a.level - b.level; }).slice(0, 5);
+  return { plays: plays.length, people: Object.keys(people).length, avgLevel: plays.length ? Math.round(sum / plays.length * 10) / 10 : 0, won: won, hardest: hardest };
 }
 function zbCfg_(s) {
   return { open: truthy_(s.zb_open), timeSec: +s.zb_time_sec, finish: +s.zb_points_finish, clean: +s.zb_points_clean,

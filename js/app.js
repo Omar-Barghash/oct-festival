@@ -316,6 +316,19 @@
               return '<li class="' + (i === 0 ? 'top1' : '') + '"><span class="n">' + (['🥇', '🥈', '🥉'][i] || i + 1) + '</span><span class="who"><b>فريق ' + t.team + ' · ' + esc(t.studio) + '</b><small>«' + esc(t.film) + '» · اللجنة ' + t.panel + (t.audience != null ? ' · الجمهور ' + t.audience : '') + (t.overtime ? ' · خصم وقت' : '') + '</small></span><span class="sc">' + t.best + '</span></li>';
             }).join('') + '</ol>';
         });
+      } else if (boardTab === 'mil') {
+        // «من سيربح المليون» — admins & moderators (Omar, 20 Dec 2026)
+        return API.call('milBoard', { staffToken: (staffSession() || {}).token }).then(function (m) {
+          var st = m.stats || {}, PR = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000];
+          var x = '<div class="keyrow"><span style="--c:#ffd24a">لعبوا ' + (st.people || 0) + '</span><span style="--c:#7fe3f0">متوسط الوصول: سؤال ' + (st.avgLevel || 0) + '</span><span style="--c:#9fe8b3">كسبوا المليون ' + (st.won || 0) + '</span></div>';
+          x += !(m.top || []).length ? '<div class="empty">لسه محدش لعب «من سيربح المليون» 💰</div>' : '<ol class="lb">' + m.top.map(function (r, i) {
+            return '<li class="' + (i === 0 ? 'top1' : '') + '"><span class="n">' + (['🥇', '🥈', '🥉'][i] || i + 1) + '</span><span class="who"><b>' + esc(r.name) + '</b><small>' + (r.team ? 'فريق ' + r.team + ' · ' + esc(r.studio) + ' · ' : '') + 'جاوب ' + r.level + ' صح · ' + r.pts + ' نقطة</small></span><span class="sc">' + (r.level ? PR[r.level - 1].toLocaleString('en-US') : 0) + '</span></li>';
+          }).join('') + '</ol>';
+          if ((st.hardest || []).length) x += '<h3 style="margin:14px 4px 6px;color:var(--gold);font-size:15px">أصعب الأسئلة (وقّعت ناس أكتر)</h3><ol class="lb">' + st.hardest.map(function (q) {
+            return '<li><span class="n">' + q.level + '</span><span class="who"><b style="font-size:13px;line-height:1.5">' + esc(q.q) + '</b><small>السؤال رقم ' + q.level + '</small></span><span class="sc">' + q.out + '</span></li>';
+          }).join('') + '</ol>';
+          $('bBody').innerHTML = x;
+        });
       } else if (boardTab === 'zb') h = '<ol class="lb">' + zbList(b.zb) + '</ol>';
       else h = '<ol class="lb">' + gameList(b.game) + '</ol>';
       $('bBody').innerHTML = h;

@@ -302,6 +302,16 @@ console.log('gt OK');
   let s2 = call({ action: 'milStart', mobile: M2, token: T2 }); assert(s2.resumed && s2.q.text === s.q.text);
   let f = call({ action: 'milLL', mobile: M2, token: T2, kind: 'fifty' }); assert.strictEqual(f.removed.length, 2); assert(!f.removed.includes(ci(s.q)));
   assert.strictEqual(call({ action: 'milLL', mobile: M2, token: T2, kind: 'fifty' }).error, 'll_used');
+  // audience + friend always on the correct answer (Omar 20 Dec 2026)
+  const au = call({ action: 'milLL', mobile: M2, token: T2, kind: 'aud' });
+  assert.strictEqual(au.votes.reduce((a, b) => a + b, 0), 100); assert(au.votes.every((v, i) => i === ci(s.q) || v < au.votes[ci(s.q)]), JSON.stringify(au));
+  assert.strictEqual(call({ action: 'milLL', mobile: M2, token: T2, kind: 'phone' }).idx, ci(s.q));
+  { const C = ctx.MIL; for (let lv = 0; lv < 15; lv++) for (let k = 0; k < 200; k++) {
+      const run = { lv, q: { perm: [2, 0, 3, 1], removed: k % 3 ? [] : [0, 2], extra: 0 } }, c = run.q.perm.indexOf(0);
+      if (run.q.removed.includes(c)) run.q.removed = [];
+      const v = C.lifeline(run, 'aud').votes; assert.strictEqual(v.reduce((a, b) => a + b, 0), 100);
+      assert(v.every((x, i) => i === c || (x < v[c] && x >= 0)), lv + ' ' + JSON.stringify(v));
+      assert(run.q.removed.every(i => v[i] === 0)); } }
   let q = s.q;
   for (let i = 0; i < 6; i++) { const a = call({ action: 'milAnswer', mobile: M2, token: T2, choice: ci(q) }); assert(a.correct, JSON.stringify(a)); q = a.q; }
   // too late on question 7 → falls back to the 1,000 safe haven (5 correct)
@@ -310,6 +320,10 @@ console.log('gt OK');
   assert(!w.correct && w.timeUp && w.end.count === 5 && w.end.prize === 1000 && w.end.points === 10, JSON.stringify(w.end));
   assert.strictEqual(call({ action: 'milStart', mobile: M2, token: T2 }).error, 'mil_done', 'one counted run');
   assert.strictEqual(call({ action: 'me', mobile: M2, token: T2 }).me.milPts, 10);
+  const ad2 = ad;
+  const mb = call({ action: 'milBoard', staffToken: ad2.staffToken });
+  assert(mb.top.length === 1 && mb.top[0].level === 6 && mb.stats.plays === 1 && mb.stats.hardest.length === 1 && mb.stats.hardest[0].level === 7, JSON.stringify(mb));
+  assert.strictEqual(call({ action: 'milBoard' }).ok, false, 'staff only');
   // walk away keeps the current level
   const r3 = call({ action: 'register', name: 'منسحب', mobile: '01011113333', team: 1 });
   let t3 = call({ action: 'milStart', mobile: '01011113333', token: r3.token });
