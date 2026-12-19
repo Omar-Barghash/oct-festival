@@ -176,6 +176,7 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--gold);he
 /* board + scoring rules: admins only (v1.2.0) */
 body:not(.is-admin) .adminonly{display:none!important}
 body.is-admin .publiconly{display:none!important}
+body:not(.is-staff) .staffonly{display:none!important}
 /* game loading cover (v1.2.0): shows while the server starts the official timer */
 #huwLoad{position:fixed;inset:0;z-index:41;display:none;align-items:center;justify-content:center;background:linear-gradient(#050a1ea0,#050a1ef0),url(../assets/huw-river.jpg) center/cover;text-align:center;padding:24px}
 #huwLoad.on{display:flex}
@@ -272,3 +273,6 @@ body.is-admin .publiconly{display:none!important}
 .et{font-size:11.5px;border-radius:20px;padding:1px 8px;border:1px solid var(--line)}
 .et.ok{background:#9fe8b322;border-color:#9fe8b366}.et.no{color:#7f93b3}
 .lb li .who b small{color:#9fb3d1;font-weight:400;font-size:11px}
+
+.tile.big.miltile{background:linear-gradient(90deg,#050a35f0 35%,#050a3555),url(../assets/mil/studio.jpg) center/cover;min-height:170px}
+.miltile .zbthumb{position:absolute;top:12px;left:12px;width:74px;height:74px;border-radius:50%;border:3px solid var(--gold);object-fit:cover;box-shadow:0 4px 14px #0008}

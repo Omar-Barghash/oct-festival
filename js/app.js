@@ -20,10 +20,15 @@
   // ---------------- router ----------------
   function staffSession() { try { return JSON.parse(sessionStorage.getItem('octStaff') || 'null'); } catch (e) { return null; } }
   function isAdmin() { var s = staffSession(); return !!(s && s.staff && s.staff.role === 'admin'); }
-  function markAdmin() { document.body.classList.toggle('is-admin', isAdmin()); }
+  function isStaff() { var s = staffSession(); return !!(s && s.staff); }
+  // «من سيربح المليون» is shown to admins and moderators (any PIN) only for now (Omar, 20 Dec 2026)
+  function markAdmin() { document.body.classList.toggle('is-admin', isAdmin()); document.body.classList.toggle('is-staff', isStaff()); }
   function go(v) { if (location.hash !== '#' + v) location.hash = v; else route(); }
   function route() {
     var v = (location.hash || '#home').slice(1).split('?')[0] || 'home';
+    // «من سيربح المليون» is its own full-screen page (mil/); registration first
+    if (v === 'mil' && !isStaff()) v = 'home';
+    if (v === 'mil') { if (ME) { location.href = 'mil/'; return; } AFTER_REG = 'mil'; v = 'register'; }
     if (!$('v-' + v)) v = 'home';
     // scoreboard and «how points work» are for admins only
     if ((v === 'board' || v === 'how' || v === 'eng') && !isAdmin()) v = 'home';

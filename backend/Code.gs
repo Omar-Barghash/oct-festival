@@ -9,6 +9,7 @@
  * Sources that write to the Ledger:
  *   game:huw      — «جحيم تحت الماء» online game (server-verified moves + server time)
  *   game:zb       — «ازاي تخنق زينب؟» sorting game (server replays the deposit log + server time)
+ *   game:mil      — «من سيربح المليون» quiz (v1.10.0): the answers live only in the MilBank tab; the server checks every answer
  *   qr            — QR quest points, imported from the QR Quest Results sheet (read-only)
  *   station:<id>  — activity station score per team /100 (station scorer, PIN). Since v1.6.0 the scorer ticks the
  *                   station's scoring sheet (Criteria tab) and the server computes the /100; ticks are kept in Marks.
@@ -24,7 +25,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.8.3';
+var VERSION = '1.10.0';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -42,7 +43,9 @@ var TABS = {
   // same name) or merged (two app accounts of one person). active = TRUE to apply.
   Aliases: ['alias_mobile', 'main_mobile', 'name', 'kind', 'active', 'added_at', 'note'],
   // v1.8.0: test registrations moved out of Associates/Ledger; the QR import skips these mobiles. Delete a row to restore.
-  Archived: ['archived_at', 'mobile', 'name', 'from_tab', 'reason', 'row']
+  Archived: ['archived_at', 'mobile', 'name', 'from_tab', 'reason', 'row'],
+  // v1.10.0 «من سيربح المليون»: a1 = the correct answer (the app shuffles). level 1–15. Not in the public repo on purpose.
+  MilBank: ['id', 'level', 'type', 'q', 'a1', 'a2', 'a3', 'a4', 'expl', 'source', 'active']
 };
 
 var DEFAULT_SETTINGS = [
@@ -67,6 +70,9 @@ var DEFAULT_SETTINGS = [
   ['zb_good_sec', 130, 'لو الوقت أقل من أو يساوي ده (ثانية)…'],
   ['zb_points_good', 3, '…ياخد البونص ده'],
   ['zb_min_sec', 25, 'أي فرز أسرع من كده يترفض (غش)'],
+  ['mil_open', 'TRUE', '«من سيربح المليون» مفتوحة؟ TRUE / FALSE'],
+  ['mil_points_per_q', 2, 'نقط كل إجابة صح في «من سيربح المليون» (15 سؤال = 30)'],
+  ['mil_grace_sec', 20, 'سماح النت فوق وقت السؤال (ثانية)'],
   ['qr_import', 'TRUE', 'سحب نقط كوادر الـQR أوتوماتيك؟'],
   ['board_public', 'TRUE', 'السكوربورد ظاهر للناس؟'],
   ['scoring_open', 'TRUE', 'الحكام والمحطات يقدروا يسجلوا؟']
@@ -190,6 +196,7 @@ var API = {
       huw: { open: truthy_(s.huw_open), finish: +s.huw_points_finish, perfect: +s.huw_points_perfect,
              fastSec: +s.huw_fast_sec, fast: +s.huw_points_fast, goodSec: +s.huw_good_sec, good: +s.huw_points_good },
       zb: zbCfg_(s),
+      mil: { open: truthy_(s.mil_open), perQ: +s.mil_points_per_q, max: 15 * (+s.mil_points_per_q) },
       boardPublic: truthy_(s.board_public)
     };
   },
@@ -312,6 +319,46 @@ var API = {
     bust_();
     return { ms: ms, mistakes: check.mistakes, points: pts, attempts: attempts, done: true,
              top: truthy_(s.board_public) ? zbTop_(10) : [], me: me_(who.mobile) };
+  },
+
+  // ---- game: «من سيربح المليون» (v1.10.0, Omar 20 Dec 2026): one counted run per person; a dropped connection resumes the same run ----
+  milStart: function (p) {
+    var who = auth_(p), s = settings_();
+    if (!truthy_(s.mil_open)) return { ok: false, error: 'game_closed' };
+    if (gameDone_('game:mil:', who.mobile)) return { ok: false, error: 'mil_done' };
+    var run = milRun_(who.mobile);
+    if (run) return milPub_(run, { resumed: true });
+    if (!MIL.bank().length) return { ok: false, error: 'game_closed' };
+    run = { m: who.mobile, lv: 0, used: [], ll: {}, t0: Date.now(), attempt: gameAttempt_('mil_att_', who.mobile, true) };
+    MIL.next(run); milSave_(run);
+    return milPub_(run, { resumed: false });
+  },
+  milAnswer: function (p) {
+    var who = auth_(p), run = milRun_(who.mobile);
+    if (!run) return gameDone_('game:mil:', who.mobile) ? { ok: false, error: 'mil_done' } : { ok: false, error: 'run_expired' };
+    var s = settings_(), cur = run.q, ci = cur.perm.indexOf(0), choice = +p.choice;
+    var late = Date.now() - cur.at > (MIL.time(run.lv) + (cur.extra || 0) + (+s.mil_grace_sec || 20)) * 1000;
+    var q = MIL.byId(cur.id), good = !late && choice === ci && choice >= 0;
+    var res = { correct: good, correctIdx: ci, expl: q ? String(q.expl || '') : '', timeUp: late || choice < 0 };
+    if (!good) { res.end = milFinish_(run, late || choice < 0 ? 'time_up' : 'wrong'); return res; }
+    run.lv++;
+    if (run.lv >= 15) { res.end = milFinish_(run, 'won'); return res; }
+    MIL.next(run); milSave_(run);
+    var pub = milPub_(run, {}); res.lv = pub.lv; res.q = pub.q; res.time = pub.time;
+    return res;
+  },
+  milLL: function (p) {
+    var who = auth_(p), run = milRun_(who.mobile), kind = String(p.kind);
+    if (!run) return { ok: false, error: 'run_expired' };
+    if (['fifty', 'aud', 'phone'].indexOf(kind) < 0) return { ok: false, error: 'bad_ll' };
+    if (run.ll[kind]) return { ok: false, error: 'll_used' };
+    var res = MIL.lifeline(run, kind); run.ll[kind] = 1; milSave_(run);
+    return res;
+  },
+  milWalk: function (p) {
+    var who = auth_(p), run = milRun_(who.mobile);
+    if (!run) return { ok: false, error: 'run_expired' };
+    return { end: milFinish_(run, 'walk') };
   },
 
   zbBoard: function (p) { return truthy_(settings_().board_public) || isAdmin_(p) ? { top: zbTop_(10) } : { top: [] }; },
@@ -517,6 +564,65 @@ var ZB = (function () {
 })();
 
 
+// ===================== «من سيربح المليون» (v1.10.0) =====================
+var MIL = (function () {
+  var PRIZE = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000];
+  function bank() { return rows_('MilBank').filter(function (r) { return truthy_(r.active === '' ? 'TRUE' : r.active) && r.q && r.a1; }); }
+  function byId(id) { return bank().filter(function (r) { return String(r.id) === String(id); })[0]; }
+  function time(lv) { return lv < 5 ? 30 : lv < 10 ? 45 : 60; }
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+  function next(run) {
+    var all = bank(), lvl = run.lv + 1;
+    var pool = all.filter(function (r) { return +r.level === lvl && run.used.indexOf(String(r.id)) < 0; });
+    if (!pool.length) pool = all.filter(function (r) { return +r.level === lvl; });
+    if (!pool.length) pool = all.filter(function (r) { return Math.abs(+r.level - lvl) <= 1; });
+    var q = pool[Math.floor(Math.random() * pool.length)];
+    run.used.push(String(q.id));
+    run.q = { id: String(q.id), perm: shuffle([0, 1, 2, 3]), at: Date.now(), extra: 0, removed: [] };
+  }
+  function lifeline(run, kind) {
+    var cur = run.q, ci = cur.perm.indexOf(0), live = [0, 1, 2, 3].filter(function (i) { return cur.removed.indexOf(i) < 0; });
+    var wrong = live.filter(function (i) { return i !== ci; });
+    if (kind === 'fifty') { cur.removed = shuffle(wrong).slice(0, 2); return { removed: cur.removed }; }
+    var acc = Math.max(0.35, 0.92 - run.lv * 0.045), sure = Math.random() < acc;
+    if (kind === 'phone') { cur.extra += 35; return { idx: sure ? ci : shuffle(wrong)[0], sure: sure }; }
+    cur.extra += 15;
+    var v = [0, 0, 0, 0], rest = 100, top = sure ? ci : shuffle(wrong)[0];
+    v[top] = Math.min(92, Math.round(acc * 100 * (0.7 + Math.random() * 0.4))); rest -= v[top];
+    var others = live.filter(function (i) { return i !== top; });
+    others.forEach(function (i, k) { var x = k === others.length - 1 ? rest : Math.round(rest * Math.random() * 0.8); v[i] = x; rest -= x; });
+    return { votes: v };
+  }
+  function result(lv, reason) {   // lv = correct answers so far
+    var n = reason === 'won' ? 15 : reason === 'walk' ? lv : (lv >= 10 ? 10 : lv >= 5 ? 5 : 0);
+    return { count: n, prize: n ? PRIZE[n - 1] : 0 };
+  }
+  return { PRIZE: PRIZE, bank: bank, byId: byId, time: time, next: next, lifeline: lifeline, result: result };
+})();
+function milRun_(mobile) { var raw = CacheService.getScriptCache().get('milrun_' + mainOf_(mobile)); return raw ? JSON.parse(raw) : null; }
+function milSave_(run) { CacheService.getScriptCache().put('milrun_' + mainOf_(run.m), JSON.stringify(run), 21600); }
+function milPub_(run, extra) {
+  var q = MIL.byId(run.q.id), opts = [q.a1, q.a2, q.a3, q.a4].map(String), cur = run.q;
+  var left = Math.max(5, Math.round(MIL.time(run.lv) + (cur.extra || 0) - (Date.now() - cur.at) / 1000));
+  var o = { lv: run.lv, time: extra.resumed ? Math.min(left, MIL.time(run.lv)) : MIL.time(run.lv), ll: run.ll, removed: cur.removed || [],
+    q: { text: String(q.q), type: String(q.type || 'مناخ'), opts: cur.perm.map(function (i) { return opts[i]; }) } };
+  if (extra.resumed) { o.resumed = true; cur.at = Date.now() - (MIL.time(run.lv) - o.time) * 1000; milSave_(run); }
+  return o;
+}
+function milFinish_(run, reason) {
+  var s = settings_(), r = MIL.result(run.lv, reason), per = +s.mil_points_per_q || 0, pts = r.count * per;
+  CacheService.getScriptCache().remove('milrun_' + mainOf_(run.m));
+  var person = associate_(run.m), ms = Date.now() - run.t0;
+  sheet_('Plays').appendRow([stamp_(), '\'' + run.m, person.name, person.team || '', 'mil', ms, run.lv, true, pts, reason]);
+  if (!gameDone_('game:mil:', run.m)) {
+    ledgerUpsert_({ key: 'game:mil:' + run.m, category: 'associate', source: 'game:mil', team_no: person.team || '', mobile: run.m,
+      name: person.name, points: pts, max_points: 15 * per, by: 'game',
+      note: 'ms=' + ms + ' level=' + r.count + ' prize=' + r.prize + ' reached=' + run.lv + ' reason=' + reason + ' attempts=' + (run.attempt || 1) });
+    bust_();
+  }
+  return { reason: reason, count: r.count, prize: r.prize, points: pts, max: 15 * per, me: me_(run.m) };
+}
+
 // ===================== scoring model =====================
 function computeBoard_() {
   var s = settings_();
@@ -587,6 +693,7 @@ function me_(mobile) {
   var teamRow = b.teams.filter(function (t) { return t.no === p.team; })[0];
   var bestGame = ledgerGet_('game:huw:' + mobile);
   var zbGame = ledgerGet_('game:zb:' + mobile);
+  var milGame = ledgerGet_('game:mil:' + mobile);
   return {
     name: p.name, team: p.team, studio: teamRow ? teamRow.studio : '', tail: mobile.slice(-3),
     points: mine ? mine.pts : 0, qr: mine ? mine.qr : 0, games: mine ? mine.games : 0,
@@ -598,7 +705,9 @@ function me_(mobile) {
     zbBestMs: zbGame ? +String(zbGame.note).replace(/^ms=(\d+).*/, '$1') : null,
     zbBestPts: zbGame ? +zbGame.points : null,
     zbMistakes: zbGame ? +String(zbGame.note).replace(/.*mistakes=(\d+).*/, '$1') : null,
-    zbAttempts: zbGame ? noteAttempts_(zbGame.note) : null
+    zbAttempts: zbGame ? noteAttempts_(zbGame.note) : null,
+    milPts: milGame ? +milGame.points : null,
+    milPrize: milGame ? +String(milGame.note).replace(/.*prize=(\d+).*/, '$1') : null
   };
 }
 
@@ -962,7 +1071,7 @@ function applyMerges_() {
   var fixes = [];
   Object.keys(mains).forEach(function (main) {
     var g = [main].concat(mains[main]);
-    ['game:huw:', 'game:zb:'].forEach(function (pre) {
+    ['game:huw:', 'game:zb:', 'game:mil:'].forEach(function (pre) {
       var live = g.map(function (m) { return ledgerGet_(pre + m); }).filter(function (r) { return r && !isVoided_(r); });
       if (live.length < 2) return;
       live.sort(function (x, y) { return engTs_(x.updated_at) < engTs_(y.updated_at) ? -1 : 1; });

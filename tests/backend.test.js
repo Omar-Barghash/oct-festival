@@ -289,4 +289,32 @@ console.log('gt OK');
   assert.strictEqual(b2.total, b0.total, '15 or fewer → no change'); row[iSz] = '';
   console.log('team size OK', b0.total, '→', b1.total);
 }
+// v1.10.0 «من سيربح المليون»: answers only on the server, one counted run, resume, lifelines, safe havens
+{
+  const MB = main.getSheetByName('MilBank'); assert(MB, 'MilBank tab created');
+  for (let l = 1; l <= 15; l++) for (let k = 0; k < 2; k++) MB.d.push(['q' + l + k, l, 'مناخ', 'سؤال ' + l + '-' + k, 'صح' + l, 'غلط1', 'غلط2', 'غلط3', 'شرح', 'test', 'TRUE']);
+  const r2 = call({ action: 'register', name: 'لاعب المليون', mobile: '01011112222', team: 2 }); const T2 = r2.token, M2 = '01011112222';
+  let s = call({ action: 'milStart', mobile: M2, token: T2 });
+  assert(s.ok && s.lv === 0 && s.q.opts.length === 4 && !('a1' in s.q), JSON.stringify(s));
+  assert(!JSON.stringify(s).includes('"perm"'), 'no answer order leaks');
+  const ci = q => q.opts.findIndex(o => /^صح/.test(o));
+  // resume returns the same question
+  let s2 = call({ action: 'milStart', mobile: M2, token: T2 }); assert(s2.resumed && s2.q.text === s.q.text);
+  let f = call({ action: 'milLL', mobile: M2, token: T2, kind: 'fifty' }); assert.strictEqual(f.removed.length, 2); assert(!f.removed.includes(ci(s.q)));
+  assert.strictEqual(call({ action: 'milLL', mobile: M2, token: T2, kind: 'fifty' }).error, 'll_used');
+  let q = s.q;
+  for (let i = 0; i < 6; i++) { const a = call({ action: 'milAnswer', mobile: M2, token: T2, choice: ci(q) }); assert(a.correct, JSON.stringify(a)); q = a.q; }
+  // too late on question 7 → falls back to the 1,000 safe haven (5 correct)
+  clock += 200000;
+  let w = call({ action: 'milAnswer', mobile: M2, token: T2, choice: ci(q) });
+  assert(!w.correct && w.timeUp && w.end.count === 5 && w.end.prize === 1000 && w.end.points === 10, JSON.stringify(w.end));
+  assert.strictEqual(call({ action: 'milStart', mobile: M2, token: T2 }).error, 'mil_done', 'one counted run');
+  assert.strictEqual(call({ action: 'me', mobile: M2, token: T2 }).me.milPts, 10);
+  // walk away keeps the current level
+  const r3 = call({ action: 'register', name: 'منسحب', mobile: '01011113333', team: 1 });
+  let t3 = call({ action: 'milStart', mobile: '01011113333', token: r3.token });
+  call({ action: 'milAnswer', mobile: '01011113333', token: r3.token, choice: ci(t3.q) });
+  let wk = call({ action: 'milWalk', mobile: '01011113333', token: r3.token }); assert(wk.end.count === 1 && wk.end.prize === 100 && wk.end.points === 2, JSON.stringify(wk));
+  console.log('millionaire OK');
+}
 console.log('backend OK · board:', JSON.stringify(b.teams.map(t => [t.no, t.total, t.parts])));
