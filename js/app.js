@@ -61,7 +61,7 @@
   function meCard(m) {
     if (!m) return '<div class="ticket"><div class="row"><div><div class="en" style="font-size:11px;color:var(--gold)">ADMIT ONE</div><h3>احجز تذكرتك للمهرجان</h3><div class="sub">سجّل اسمك وموبايلك وفريقك عشان نقطك تتجمع.</div></div><div class="stub"><div style="font-size:34px">🎟️</div></div></div><button class="btn g" data-go="register" style="margin-top:12px">سجّل دلوقتي</button></div>';
     return '<div class="ticket"><div class="row"><div style="min-width:0"><div class="en" style="font-size:11px;color:var(--gold)">ADMIT ONE · ' + esc(m.tail ? '•••' + m.tail : '') + '</div><h3 style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(m.name) + '</h3><div class="sub">' + (m.team ? 'فريق ' + m.team + (m.studio ? ' · ' + esc(m.studio) : '') : 'من غير فريق') + '</div></div>' +
-      '<div class="stub"><div class="k">نقطك</div><div class="v">' + (m.points || 0) + '</div><div class="k">' + (m.rank ? 'الترتيب ' + m.rank + ' من ' + m.of : 'لسه مالكش نقط') + '</div></div></div></div>';
+      '<div class="stub"><div class="k">نقطك</div><div class="v">' + (m.points || 0) + '</div><div class="k">' + (!m.points ? 'لسه مالكش نقط' : isAdmin() && m.rank ? 'الترتيب ' + m.rank + ' من ' + m.of : 'بتتحسب لفريقك') + '</div></div></div></div>';
   }
   function renderHome() {
     $('meCard').innerHTML = meCard(ME && ME.me);
