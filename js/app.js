@@ -1,7 +1,7 @@
 // OCT Film Festival app — screens and flow.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var voteTimer = null, judgeTimer = null, GT = null, VOTE = {}, JUDGE = {};
+  var agTimer = null, voteTimer = null, judgeTimer = null, GT = null, VOTE = {}, JUDGE = {};
   var LS = 'octMe_v1', CFG = null, ME = null, PENDING = null, AFTER_REG = null, STAFF = null, boardTab = 'teams', boardTimer = null, engTab = 'over', engTimer = null, ENG = null, engQ = '', curTeam = null;
   var ERR = {
     bad_mobile: 'رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 01.', bad_name: 'اكتب اسمك.', bad_team: 'اختار فريقك من القايمة.',
@@ -22,12 +22,16 @@
   function isAdmin() { var s = staffSession(); return !!(s && s.staff && s.staff.role === 'admin'); }
   function isStaff() { var s = staffSession(); return !!(s && s.staff); }
   // «من سيربح المليون» is shown to admins and moderators (any PIN) only for now (Omar, 20 Dec 2026)
-  function markAdmin() { document.body.classList.toggle('is-admin', isAdmin()); document.body.classList.toggle('is-staff', isStaff()); }
+  // team agenda: admins and moderators see it now, everyone from Tuesday morning (Omar, 20 Dec 2026)
+  function agOpen() { var A = window.OCT_AGENDA; return !!A && Date.now() >= Date.parse(A.openAt); }
+  function markAdmin() { document.body.classList.toggle('is-admin', isAdmin()); document.body.classList.toggle('is-staff', isStaff()); document.body.classList.toggle('ag-open', agOpen()); }
   function go(v) { if (location.hash !== '#' + v) location.hash = v; else route(); }
   function route() {
     var v = (location.hash || '#home').slice(1).split('?')[0] || 'home';
     // «من سيربح المليون» is its own full-screen page (mil/); registration first
     if (v === 'mil' && !isStaff()) v = 'home';
+    if (v === 'agenda' && !isStaff() && !agOpen()) v = 'home';
+    if (v === 'agenda' && !isStaff() && !ME) { AFTER_REG = 'agenda'; v = 'register'; }
     if (v === 'mil') { if (ME) { location.href = 'mil/'; return; } AFTER_REG = 'mil'; v = 'register'; }
     if (!$('v-' + v)) v = 'home';
     // scoreboard and «how points work» are for admins only
@@ -38,7 +42,7 @@
     ['zbWin', 'zbLose'].forEach(function (i) { $(i).classList.remove('on'); });
     if (v !== 'zb' && window.ZBG) ZBG.stop();
     document.querySelectorAll('.view').forEach(function (s) { s.classList.toggle('on', s.id === 'v-' + v); });
-    clearInterval(boardTimer); clearInterval(voteTimer); clearInterval(judgeTimer); clearInterval(engTimer);
+    clearInterval(boardTimer); clearInterval(voteTimer); clearInterval(judgeTimer); clearInterval(engTimer); clearInterval(agTimer);
     window.scrollTo(0, 0);
     if (v === 'home') renderHome();
     if (v === 'register') renderRegister();
@@ -49,6 +53,7 @@
     if (v === 'eng') { renderEng(true); engTimer = setInterval(function () { renderEng(true); }, 60000); }
     if (v === 'staff') renderStaff();
     if (v === 'vote') renderVote();
+    if (v === 'agenda') { renderAgenda(); agTimer = setInterval(paintAgendaNow, 30000); }
   }
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-go]'); if (!t) return;
@@ -72,6 +77,89 @@
     $('meCard').innerHTML = meCard(ME && ME.me);
     if (ME) API.call('me', { mobile: ME.mobile, token: ME.token }).then(function (r) { ME.me = r.me; store(ME); $('meCard').innerHTML = meCard(r.me); })
       .catch(function (e) { if ((e.code || e.message) === 'not_registered') { ME = null; store(null); $('meCard').innerHTML = meCard(null); } });
+  }
+
+
+  // ---------------- team agenda ----------------
+  var AR_D = '٠١٢٣٤٥٦٧٨٩';
+  function arNum(n) { return String(n).replace(/\d/g, function (d) { return AR_D[d]; }); }
+  function hm(t) { var p = t.split(':'), h = +p[0], h12 = h > 12 ? h - 12 : h; return { t: h12 + ':' + p[1], ap: h < 12 ? 'ص' : 'م' }; }
+  function agTeamNo() {
+    if (isStaff()) { var k = +sessionStorage.getItem('octAgTeam'); if (k) return k; return (ME && ME.me && +ME.me.team) || 1; }
+    return (ME && ME.me && +ME.me.team) || 0;
+  }
+  function agRows(no) {
+    var A = window.OCT_AGENDA, tm = A.teams[no], rows = [];
+    rows.push({ k: 'big', from: '09:00', to: '09:30', title: 'الافتتاح', note: 'على المسرح · كلنا مع بعض', img: 'assets/lockup-primary.png', wide: true });
+    function block(list, slot) {
+      if (!list.length) return;
+      var gt = list[0][0] === 'gt';
+      rows.push({ k: 'hd', from: list[0][1], title: (slot === 1 ? 'الفترة الأولى · ' : 'الفترة التانية · ') + (gt ? 'OCT Got Talent' : 'سينما السلامة والاستدامة') });
+      list.forEach(function (it, i) {
+        var st = A.stations[it[0]], note = [];
+        if (it[0] === 'gt') note.push('العرض الكبير على المسرح — اتفرّجوا على فقرات الفرق وصوّتوا من الأبلكيشن بعد كل فقرة');
+        else {
+          note.push('محطة ' + arNum(i + 1) + ' من ' + arNum(list.length));
+          if (st.topic) note.push(st.topic);
+        }
+        var tag = '';
+        if (it[3]) tag = it[3];
+        if (it[4]) { var o = (CFG && CFG.teams || []).filter(function (t) { return +t.no === +it[4]; })[0]; tag = 'ضد فريق ' + arNum(it[4]) + (o && o.studio ? ' · ' + o.studio : ''); }
+        rows.push({ k: it[0] === 'gt' ? 'big' : '', from: it[1], to: it[2], title: st.name, note: note.join(' · '), tag: tag, img: st.img, wide: it[0] === 'gt' });
+      });
+    }
+    if (tm) {
+      var am = tm.items.filter(function (x) { return x[1] < '12:30'; }), pm = tm.items.filter(function (x) { return x[1] >= '12:30'; });
+      block(am, 1);
+      rows.push({ k: 'sep', from: '12:10', to: '13:40', title: 'بريك · ساعة ونص', note: 'أكل وصلاة وراحة — وجرّب ألعاب الأبلكيشن 🎮' });
+      block(pm, 2);
+    } else {
+      rows.push({ k: 'sep', from: '09:30', to: '16:20', title: 'محطات سينما السلامة والاستدامة وOCT Got Talent', note: 'اختار فريقك من «سجّل» عشان تشوف مواعيد فريقك بالظبط.' });
+    }
+    rows.push({ k: 'big', from: '16:30', to: '17:00', title: 'الختام وجوايز الأوسكار', note: 'على المسرح · أحسن فريق وأحسن أسوشيت وتماثيل «النجم»', img: 'assets/agenda/gt.jpg', wide: true });
+    return rows;
+  }
+  function renderAgenda() {
+    var A = window.OCT_AGENDA; if (!A) return;
+    var sel = $('agTeam');
+    function draw() {
+      var no = agTeamNo(), tm = A.teams[no], t = CFG && (CFG.teams || []).filter(function (x) { return +x.no === no; })[0];
+      $('agHead').innerHTML = '<div class="row"><div style="min-width:0"><div class="en" style="font-size:11px;color:var(--gold)">YOUR DAY · 22.12.2026</div><h3>' + (no ? 'أجندة فريق ' + arNum(no) : 'أجندة اليوم') + '</h3><div class="sub">' +
+        (t && t.studio ? esc(t.studio) + (t.film ? ' · «' + esc(t.film) + '»' : '') : (no ? '' : 'من 9 الصبح لـ 5 بالليل')) + '</div></div><div class="stub"><div class="k">' + (tm ? 'الصبح' : '') + '</div><div class="v" style="font-size:15px">' +
+        (tm ? (tm.batch === 1 ? 'المحطات' : 'Got Talent') : '🎬') + '</div><div class="k">' + (tm ? 'بعد البريك: ' + (tm.batch === 1 ? 'Got Talent' : 'المحطات') : '') + '</div></div></div>';
+      $('agList').innerHTML = agRows(no).map(function (r) {
+        var a = hm(r.from), b = r.to ? hm(r.to) : null;
+        return '<li class="' + r.k + '" data-from="' + r.from + '" data-to="' + (r.to || '') + '">' +
+          (r.k === 'hd' ? '<div class="t"></div>' : '<div class="t">' + a.t + '<small>' + a.ap + '</small></div>') + '<span class="dot"></span>' +
+          '<div class="box">' + (r.img ? '<img src="' + r.img + '" alt="" loading="lazy"' + (r.wide ? ' class="wide"' : '') + '>' : '') +
+          '<div style="min-width:0"><b>' + esc(r.title) + '<span class="live" hidden>دلوقتي</span></b>' + (b ? '<div class="n">' + a.t + ' ' + a.ap + ' ← ' + b.t + ' ' + b.ap + '</div>' : '') +
+          (r.note ? '<div class="n">' + esc(r.note) + '</div>' : '') + (r.tag ? '<span class="tag">' + esc(r.tag) + '</span>' : '') + '</div></div></li>';
+      }).join('');
+      paintAgendaNow();
+    }
+    if (isStaff()) {
+      var opts = Object.keys(A.teams).map(Number).sort(function (a, b) { return a - b; });
+      sel.innerHTML = opts.map(function (n) { var t = CFG && (CFG.teams || []).filter(function (x) { return +x.no === n; })[0]; return '<option value="' + n + '">فريق ' + n + (t && t.studio ? ' · ' + esc(t.studio) : '') + '</option>'; }).join('');
+      sel.value = agTeamNo(); sel.onchange = function () { sessionStorage.setItem('octAgTeam', sel.value); draw(); };
+      $('agGate').textContent = agOpen() ? 'الأجندة ظاهرة للكل دلوقتي.' : 'ظاهرة ليك إنت بس دلوقتي — هتظهر لكل الزملاء الثلاثاء 22 ديسمبر الساعة 6 الصبح.';
+    }
+    draw();
+    config().then(function () { if ($('v-agenda').classList.contains('on')) { if (isStaff()) { var v = sel.value; renderAgendaOptsOnly(); sel.value = v; } draw(); } }).catch(function () {});
+    function renderAgendaOptsOnly() {
+      var opts = Object.keys(A.teams).map(Number).sort(function (a, b) { return a - b; });
+      sel.innerHTML = opts.map(function (n) { var t = CFG && (CFG.teams || []).filter(function (x) { return +x.no === n; })[0]; return '<option value="' + n + '">فريق ' + n + (t && t.studio ? ' · ' + esc(t.studio) : '') + '</option>'; }).join('');
+    }
+    if (ME && !isStaff()) API.call('me', { mobile: ME.mobile, token: ME.token }).then(function (r) { var old = ME.me && ME.me.team; ME.me = r.me; store(ME); if (+old !== +(r.me && r.me.team)) draw(); }).catch(function () {});
+  }
+  function paintAgendaNow() {
+    var A = window.OCT_AGENDA, n = new Date(), loc = new Date(n.getTime() + (n.getTimezoneOffset() + 120) * 60000);   // Cairo time
+    var day = loc.getFullYear() + '-' + String(loc.getMonth() + 1).padStart(2, '0') + '-' + String(loc.getDate()).padStart(2, '0');
+    var hhmm = String(loc.getHours()).padStart(2, '0') + ':' + String(loc.getMinutes()).padStart(2, '0'), onDay = A && day === A.day;
+    document.querySelectorAll('#agList li').forEach(function (li) {
+      var f = li.dataset.from, t = li.dataset.to, now = onDay && t && f <= hhmm && hhmm < t, done = onDay && t && hhmm >= t;
+      li.classList.toggle('now', !!now); li.classList.toggle('done', !!done && !now);
+      var l = li.querySelector('.live'); if (l) l.hidden = !now;
+    });
   }
 
   // ---------------- register ----------------

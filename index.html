@@ -10,8 +10,8 @@
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/fonts.css?v=1.11.0">
-<link rel="stylesheet" href="css/app.css?v=1.11.0">
+<link rel="stylesheet" href="css/fonts.css?v=1.12.0">
+<link rel="stylesheet" href="css/app.css?v=1.12.0">
 </head>
 <body>
 <div class="curt l"></div><div class="curt r"></div>
@@ -27,6 +27,12 @@
   </div>
   <div id="meCard"></div>
   <div class="tiles">
+    <div class="tile big agtile" data-go="agenda">
+      <span class="tag" id="agTag">جدول يومك · الثلاثاء 22 ديسمبر</span>
+      <span class="ico">🎬</span>
+      <b class="ruqaa" style="font-size:30px;color:var(--gold)">أجندة فريقك</b>
+      <small>اليوم كله من 9 الصبح لـ 5 بالليل: محطات سينما السلامة والاستدامة وOCT Got Talent بمواعيد فريقك.</small>
+    </div>
     <div class="tile big" data-go="huw">
       <span class="tag">العب واكسب نقط</span>
       <span class="ico">🚣</span>
@@ -54,6 +60,15 @@
     <div class="brand"><img src="assets/mars-evexia.png" alt="Mars Snacking · Evexía"></div><br>
     <a href="#staff">دخول الحكام والمحطات</a>
   </div>
+</section>
+
+<!-- ================= TEAM AGENDA ================= -->
+<section class="view" id="v-agenda">
+  <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
+  <div class="ticket" id="agHead"></div>
+  <div class="card staffonly agpick"><label for="agTeam">اعرض أجندة فريق</label><select id="agTeam"></select><div class="hint" id="agGate"></div></div>
+  <ol class="agenda" id="agList"></ol>
+  <div class="sub" style="text-align:center;margin-top:12px;font-size:12px">نفس المواعيد المطبوعة على تذاكر فريقك. لو فيه حاجة اتغيرت هتلاقيها هنا.</div>
 </section>
 
 <!-- ================= REGISTER ================= -->
@@ -313,14 +328,15 @@
 </div></div>
 <div class="toast" id="toast"></div>
 
-<script src="js/config.js?v=1.11.0"></script>
-<script src="js/huw-rules.js?v=1.11.0"></script>
-<script src="js/zb-rules.js?v=1.11.0"></script>
-<script src="js/station-criteria.js?v=1.11.0"></script>
-<script src="js/station-rules.js?v=1.11.0"></script>
-<script src="js/api.js?v=1.11.0"></script>
-<script src="js/huw.js?v=1.11.0"></script>
-<script src="js/zb.js?v=1.11.0"></script>
-<script src="js/app.js?v=1.11.0"></script>
+<script src="js/config.js?v=1.12.0"></script>
+<script src="js/agenda.js?v=1.12.0"></script>
+<script src="js/huw-rules.js?v=1.12.0"></script>
+<script src="js/zb-rules.js?v=1.12.0"></script>
+<script src="js/station-criteria.js?v=1.12.0"></script>
+<script src="js/station-rules.js?v=1.12.0"></script>
+<script src="js/api.js?v=1.12.0"></script>
+<script src="js/huw.js?v=1.12.0"></script>
+<script src="js/zb.js?v=1.12.0"></script>
+<script src="js/app.js?v=1.12.0"></script>
 </body>
 </html>
