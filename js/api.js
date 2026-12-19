@@ -94,7 +94,7 @@ var API = (function () {
       var tr = b.teams.filter(function (t) { return t.no === a.team; })[0];
       return { name: a.name, team: a.team, studio: a.team ? 'ستوديو ' + a.team : '', tail: m.slice(-3), points: mine ? mine.pts : 0, qr: mine ? mine.qr : 0, games: mine ? mine.games : 0,
         rank: mine ? mine.rank : null, of: b.associates.length, teamRank: tr ? b.teams.indexOf(tr) + 1 : null, huwBestMs: best ? best.ms : null, huwBestPts: best ? best.points : null, huwAttempts: best ? best.attempts : null,
-        zbBestMs: zb ? zb.ms : null, zbBestPts: zb ? zb.points : null, zbMistakes: zb ? zb.mistakes : null, zbAttempts: zb ? zb.attempts : null };
+        zbBestMs: zb ? zb.ms : null, zbBestPts: zb ? zb.points : null, zbMistakes: zb ? zb.mistakes : null, zbAttempts: zb ? zb.attempts : null, milPts: d.ledger['game:mil:' + m] ? d.ledger['game:mil:' + m].points : null, milPrize: d.ledger['game:mil:' + m] ? d.ledger['game:mil:' + m].prize : null };
     }
     function scoresFor(d, st) {
       return Object.keys(d.ledger).map(function (k) { var r = d.ledger[k]; return { key: k, source: r.source, team: r.team, points: r.points, by: r.by, note: r.note || '', marks: r.marks }; })
@@ -176,7 +176,7 @@ var API = (function () {
     }
     function handle(p) {
       var d = db(), a = p.action, res;
-      if (a === 'config') res = { version: 'demo', demo: true, teams: TEAMS, stations: STATIONS.map(function (s) { return { id: s[0], name: s[1], max: 100, criteria: crit(s[0]) }; }), huw: { open: true, finish: S.finish, perfect: S.perfect, fastSec: S.fastSec, fast: S.fast, goodSec: S.goodSec, good: S.good }, zb: ZS, boardPublic: true };
+      if (a === 'config') res = { version: 'demo', demo: true, teams: TEAMS, stations: STATIONS.map(function (s) { return { id: s[0], name: s[1], max: 100, criteria: crit(s[0]) }; }), huw: { open: true, finish: S.finish, perfect: S.perfect, fastSec: S.fastSec, fast: S.fast, goodSec: S.goodSec, good: S.good }, zb: ZS, mil: { open: true, perQ: 2, max: 30 }, boardPublic: true };
       else if (a === 'register') {
         var m = norm(p.mobile); if (!m) fail('bad_mobile'); var n = String(p.name || '').trim(); if (!n) fail('bad_name');
         var tok = 't' + Math.random().toString(36).slice(2); var keep = d.assoc[m] ? d.assoc[m].team : +p.team || 0;
@@ -204,6 +204,25 @@ var API = (function () {
         d.ledger[zk] = { category: 'associate', source: 'game:zb', team: d.assoc[z2].team, mobile: z2, name: d.assoc[z2].name, points: zp, ms: zms, mistakes: zc.mistakes, attempts: (d.zatt || {})[z2] || 1 };
         save(d); res = { ms: zms, mistakes: zc.mistakes, points: zp, attempts: d.ledger[zk].attempts, done: true, top: zbTop(d), me: me(d, z2) };
       } else if (a === 'zbBoard') res = { top: zbTop(d) };
+      // «من سيربح المليون» demo: a made-up bank (the real questions live only in the sheet's MilBank tab)
+      else if (a === 'milStart' || a === 'milAnswer' || a === 'milLL' || a === 'milWalk') {
+        var mm = auth(d, p), key3 = 'game:mil:' + mm, R = (d.mil = d.mil || {})[mm];
+        var PRZ = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000];
+        var mkQ = function (lv) { var perm = [0, 1, 2, 3].sort(function () { return Math.random() - .5; }); return { lv: lv, perm: perm, at: Date.now() }; };
+        var pub = function (r) { var o = ['إجابة صحيحة (تجربة)', 'إجابة غلط 1', 'إجابة غلط 2', 'إجابة غلط 3']; return { lv: r.lv, time: r.lv < 5 ? 30 : r.lv < 10 ? 45 : 60, ll: r.ll, removed: r.rm || [], q: { text: 'سؤال تجريبي رقم ' + (r.lv + 1) + ' — الإجابة الصحيحة مكتوب عليها «صحيحة»', type: r.lv === 4 ? 'سينما' : 'مناخ', opts: r.perm.map(function (i) { return o[i]; }) } }; };
+        var fin = function (r, why) { var n = why === 'won' ? 15 : why === 'walk' ? r.lv : (r.lv >= 10 ? 10 : r.lv >= 5 ? 5 : 0); delete d.mil[mm];
+          d.ledger[key3] = { category: 'associate', source: 'game:mil', team: d.assoc[mm].team, mobile: mm, name: d.assoc[mm].name, points: n * 2, prize: n ? PRZ[n - 1] : 0 };
+          return { reason: why, count: n, prize: n ? PRZ[n - 1] : 0, points: n * 2, max: 30, me: me(d, mm) }; };
+        if (a === 'milStart') { if (d.ledger[key3]) fail('mil_done'); if (R) res = Object.assign(pub(R), { resumed: true }); else { R = d.mil[mm] = Object.assign(mkQ(0), { ll: {} }); res = pub(R); } }
+        else if (!R) fail('run_expired');
+        else if (a === 'milWalk') res = { end: fin(R, 'walk') };
+        else if (a === 'milLL') { if (R.ll[p.kind]) fail('ll_used'); R.ll[p.kind] = 1; var ci0 = R.perm.indexOf(0), wr = [0, 1, 2, 3].filter(function (i) { return i !== ci0; });
+          res = p.kind === 'fifty' ? { removed: (R.rm = wr.slice(0, 2)) } : p.kind === 'phone' ? { idx: ci0, sure: true } : { votes: [0, 1, 2, 3].map(function (i) { return i === ci0 ? 70 : 10; }) }; }
+        else { var ci = R.perm.indexOf(0), ok = +p.choice === ci; res = { correct: ok, correctIdx: ci, expl: 'شرح تجريبي.' };
+          if (!ok) res.end = fin(R, +p.choice < 0 ? 'time_up' : 'wrong'); else if (R.lv + 1 >= 15) { R.lv = 15; res.end = fin(R, 'won'); }
+          else { var nx = Object.assign(mkQ(R.lv + 1), { ll: R.ll }); d.mil[mm] = nx; var pb = pub(nx); res.lv = pb.lv; res.q = pb.q; res.time = pb.time; } }
+        save(d);
+      }
       else if (a === 'board') { var b = board(d); res = { teams: b.teams, associates: b.associates.slice(0, 20), game: gameTop(d), zb: zbTop(d), weights: W, at: Date.now() }; }
       else if (a === 'staffLogin') { var st = PINS[String(p.pin)]; if (!st) fail('bad_pin'); var t = 's' + Date.now(); d.staff[t] = st; save(d); res = { staffToken: t, staff: st, existing: scoresFor(d, st) }; }
       else if (a === 'score') {

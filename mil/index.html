@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>من سيربح المليون · مهرجان OCT السينمائي</title>
+<meta name="claude:search" content="لعبة مسابقات عربية بشكل برنامج من سيربح المليون عن المناخ وانبعاثات الكربون، فيها فقرة سينما وفوازير مصرية. ستوديو ليلي أزرق، خانات أسئلة سوداء بإطار فضي، سلّم جوائز برتقالي، ثلاث وسائل مساعدة، ومذيع يقدّم كل سؤال، وموسيقى قابلة للتبديل بملفات صوت.">
+<meta name="theme-color" content="#000">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="../assets/icon-192.png">
+<link rel="stylesheet" href="../css/fonts.css?v=1.10.0">
+<style>
+:root{--gold:#ffb81c;--org1:#ffa000;--org2:#ff6d00;--green:#11c04b;--sil1:#f4f7ff;--sil2:#8a96b8;--ink:#000}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{font-family:Cairo,Tahoma,Arial,sans-serif;color:#fff;user-select:none}
+button{font-family:inherit;cursor:pointer}
+[hidden]{display:none!important}
+#stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;transform-origin:0 0;overflow:hidden;background:#01030f}
+/* ---- studio ---- */
+#studio{position:absolute;inset:0;background:var(--studio) center/cover no-repeat;transition:filter 1.2s,transform 8s ease-out}
+#studio.dim{filter:brightness(.45) saturate(1.2)}
+#studio.zoom{transform:scale(1.06)}
+#vign{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 35%,transparent 40%,#000a 100%),linear-gradient(transparent 52%,#000c 70%,#000 100%);pointer-events:none}
+.beam{position:absolute;top:-120px;width:160px;height:1200px;background:linear-gradient(#9fc4ff55,transparent 70%);transform-origin:50% 0;filter:blur(6px);mix-blend-mode:screen;opacity:0;pointer-events:none}
+.sweep .beam{animation:sw 3.2s ease-in-out}
+@keyframes sw{0%{opacity:0}30%{opacity:1}100%{opacity:0;transform:rotate(var(--r2))}}
+/* ---- lozenges ---- */
+.row{position:absolute;left:0;right:0;height:var(--h);display:flex;align-items:center}
+.row:before{content:"";position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;background:linear-gradient(90deg,transparent,#c9d3ef 8%,#fff 50%,#c9d3ef 92%,transparent);box-shadow:0 0 8px #7fa3ff;transform:scaleX(0);transition:transform .5s}
+.row.on:before{transform:scaleX(1)}
+.loz{position:relative;height:100%;flex:1;margin:0 70px;clip-path:polygon(44px 0,calc(100% - 44px) 0,100% 50%,calc(100% - 44px) 100%,44px 100%,0 50%);background:linear-gradient(#ffffff,#9aa6c7 45%,#e8edff 55%,#7d89ad);opacity:0;transform:scaleX(.2);transition:opacity .35s,transform .45s cubic-bezier(.2,.9,.3,1.2)}
+.row.on .loz{opacity:1;transform:none}
+.loz>i{position:absolute;inset:3px;clip-path:polygon(42px 0,calc(100% - 42px) 0,100% 50%,calc(100% - 42px) 100%,42px 100%,0 50%);background:linear-gradient(#0b1533,#000 45%,#000 60%,#0a1430);display:flex;align-items:center;font-style:normal;padding:0 62px;font-weight:700}
+.two{display:flex;gap:0}
+.two .loz{margin:0 70px}
+.two .loz:first-child{margin-left:28px}.two .loz:last-child{margin-right:28px}
+#qrow{--h:118px;top:598px}
+#qrow i{justify-content:center;text-align:center;font-size:34px;line-height:1.45}
+.arow{--h:70px}
+#ar1{top:736px}#ar2{top:818px}
+.ans i{font-size:27px;gap:14px}
+.ans b{color:var(--gold);font-weight:700;display:flex;align-items:center;gap:10px}
+.ans b:before{content:"◆";font-size:16px;color:var(--gold)}
+.ans{cursor:pointer}
+.ans.sel{background:linear-gradient(#fff,#ffd59a)}
+.ans.sel i{background:linear-gradient(#ffc24a,var(--org1) 45%,var(--org2));color:#111}
+.ans.sel b,.ans.sel b:before{color:#111}
+.ans.ok i{background:linear-gradient(#7dff9e,var(--green) 50%,#06802c);color:#fff}
+.ans.ok b,.ans.ok b:before{color:#fff}
+.ans.flash i{animation:fl .22s 7 alternate}
+@keyframes fl{from{filter:brightness(1)}to{filter:brightness(1.8)}}
+.ans.gone i>*{visibility:hidden}
+/* ---- lifelines strip ---- */
+#lls{position:absolute;top:26px;left:30px;display:flex;gap:16px;z-index:5}
+.ll{width:104px;height:64px;border-radius:50%;border:3px solid #dfe7ff;background:radial-gradient(ellipse at 50% 35%,#4a72ff,#0b1f8a 70%,#04104d);box-shadow:0 0 16px #4a72ffaa,inset 0 0 12px #0008;display:grid;place-items:center;position:relative;color:#fff;font:600 26px Oswald,sans-serif;padding:0}
+.ll svg{width:40px;height:40px;fill:#fff}
+.ll:disabled{cursor:default}
+.ll:disabled:after{content:"";position:absolute;inset:6px 18px;background:linear-gradient(45deg,transparent 45%,#ff2a2a 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,#ff2a2a 45% 55%,transparent 55%)}
+.ll:disabled{filter:saturate(.4) brightness(.8)}
+#lls small{display:block;text-align:center;font-size:14px;margin-top:4px;color:#cfd8ff}
+/* ---- clock ---- */
+#clock{position:absolute;left:50%;top:516px;width:84px;height:84px;margin-left:-42px;border-radius:50%;background:conic-gradient(var(--gold) var(--p,100%),#ffffff22 0);display:grid;place-items:center;opacity:0;transition:opacity .4s;box-shadow:0 0 20px #000}
+#clock span{width:68px;height:68px;border-radius:50%;background:radial-gradient(#1a2a6b,#02061c);display:grid;place-items:center;font:600 34px Oswald,sans-serif}
+#clock.on{opacity:1}
+.pclock{width:84px;height:84px;border-radius:50%;background:conic-gradient(var(--gold) var(--p),#ffffff22 0);display:grid;place-items:center;flex:none}.pclock span{width:68px;height:68px;border-radius:50%;background:#02061c;display:grid;place-items:center;font:600 34px Oswald,sans-serif}
+#clock.warn{background:conic-gradient(#ff3046 var(--p),#ffffff22 0)}
+#clock.warn span{color:#ff6070}
+/* ---- host strap ---- */
+#strap{position:absolute;top:118px;right:40px;display:flex;align-items:stretch;max-width:760px;opacity:0;transform:translateX(40px);transition:.45s}
+#strap.on{opacity:1;transform:none}
+#strap .nm{background:linear-gradient(var(--org1),var(--org2));color:#111;font-weight:700;font-size:22px;padding:8px 18px;display:flex;align-items:center;white-space:nowrap}
+#strap .tx{background:linear-gradient(270deg,#0b1a55e6,#000d);border:1px solid #ffffff33;border-right:0;border-left:1px solid #ffffff33;font-size:25px;padding:8px 22px;line-height:1.5}
+/* ---- ladder ---- */
+#lad{position:absolute;top:0;bottom:0;left:0;width:440px;background:linear-gradient(90deg,#030a33,#061a6a 60%,#0a2a99f5);border-right:2px solid #8fb0ff66;box-shadow:20px 0 60px #000a;transform:translateX(-470px);transition:transform .7s cubic-bezier(.2,.8,.2,1);z-index:6;padding:120px 26px 30px;direction:ltr;overflow:hidden}
+#lad:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 60px,#ffffff08 60px 64px);pointer-events:none}
+#lad.on{transform:none}
+#lad .r{display:flex;align-items:center;height:47px;padding:0 18px;font:500 30px Oswald,sans-serif;color:var(--org1);letter-spacing:1px;position:relative;border-radius:4px}
+#lad .r .n{width:56px}
+#lad .r .dm{width:30px;font-size:16px;color:#fff;opacity:.9}
+#lad .r.ms{color:#fff}
+#lad .r.done .dm:before{content:"◆";color:var(--gold)}
+#lad .r .dm:before{content:"◆";color:#ffffff88}
+#lad .r.cur{background:linear-gradient(90deg,#ffcf6b,var(--org1) 40%,var(--org2));color:#000;box-shadow:0 0 22px #ff9d00aa}
+#lad .r.cur .dm:before{color:#000}
+#ladT{position:absolute;top:34px;left:0;right:0;text-align:center;font:900 26px Cairo;color:var(--gold);direction:rtl}
+/* ---- center panels ---- */
+.panel{position:absolute;left:50%;top:190px;transform:translateX(-50%);background:linear-gradient(#081a5ef2,#000e);border:3px solid #cfd8ff;border-radius:16px;padding:18px 30px;box-shadow:0 0 40px #3b6bff88;z-index:7;text-align:center;min-width:560px}
+.panel h3{margin:0 0 10px;font-size:28px;color:var(--gold)}
+.aud{display:flex;gap:34px;justify-content:center;align-items:flex-end;height:200px;background:repeating-linear-gradient(#ffffff14 0 1px,transparent 1px 50px);padding:0 20px;border-bottom:2px solid #cfd8ff}
+.aud div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;width:70px;font:600 26px Oswald,sans-serif}
+.aud span{width:56px;height:0;background:linear-gradient(90deg,#3b82ff,#9cc4ff 50%,#2b5fe0);transition:height 2.2s cubic-bezier(.2,.8,.2,1);box-shadow:0 0 12px #3b82ff}
+.audL{display:flex;gap:34px;justify-content:center;padding:6px 20px 0;font-size:28px;color:var(--gold)}
+.audL b{width:70px}
+#amt{position:absolute;left:50%;top:330px;width:760px;height:120px;margin-left:-380px;z-index:8;opacity:0;transform:scale(.4);transition:.5s cubic-bezier(.2,.9,.3,1.3);pointer-events:none}
+#amt.on{opacity:1;transform:none}
+#amt .loz{opacity:1;transform:none;margin:0;height:100%}
+#amt i{justify-content:center;flex-direction:column;line-height:1.1}
+#amt small{font-size:22px;color:#cfd8ff}
+#amt span{font:600 58px Oswald,sans-serif;color:var(--gold);text-shadow:0 0 18px #ffb81c99}
+/* ---- intro / end ---- */
+#intro,#end{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 42%,#173aa8 0,#061347 38%,#00030f 75%)}
+#intro:before,#end:before{content:"";position:absolute;inset:-50%;background:repeating-conic-gradient(from 0deg at 50% 50%,#7fa8ff1a 0 3deg,transparent 3deg 10deg);animation:rot 60s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.logo{position:relative;width:420px;height:420px;border-radius:50%;display:grid;place-items:center;animation:lz 1.6s cubic-bezier(.2,.9,.3,1.15) both}
+@keyframes lz{from{transform:scale(.1) rotate(-60deg);opacity:0;filter:brightness(4)}}
+.logo .r1{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,#fff3c4,#c48a12,#ffe28a,#8a5a00,#ffd45a,#b07a10,#fff3c4);box-shadow:0 0 60px #ffbe2e88,0 0 0 4px #00000055 inset}
+.logo .r2{position:absolute;inset:22px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#2848c8,#0a1a6a 60%,#030a35);box-shadow:inset 0 0 30px #000}
+.logo .r3{position:absolute;inset:40px;border-radius:50%;border:2px solid #ffd45a88}
+.logo .r3:before{content:"";position:absolute;inset:-2px;border-radius:50%;background:conic-gradient(transparent 0 70%,#fff8 80%,transparent 90%);animation:rot 4s linear infinite;mask:radial-gradient(circle,transparent 66%,#000 67%);-webkit-mask:radial-gradient(circle,transparent 66%,#000 67%)}
+.logo .tx{position:relative;text-align:center;font:900 64px/1.15 Cairo,sans-serif;background:linear-gradient(#fff,#ffe9a8 50%,#e3a52a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #000) drop-shadow(0 0 14px #5b7cff)}
+.logo .tx small{display:block;font-size:30px;margin-top:6px}
+.cta{position:relative;margin-top:34px;display:flex;flex-direction:column;align-items:center;gap:10px;animation:fi 1s 1.3s both}
+@keyframes fi{from{opacity:0;transform:translateY(20px)}}
+.cta p{margin:0;font-size:26px;color:#dfe6ff}
+.cta p b{color:var(--gold)}
+.big{position:relative;height:74px;min-width:360px;border:0;padding:0;background:linear-gradient(#fff,#8a96b8);clip-path:polygon(30px 0,calc(100% - 30px) 0,100% 50%,calc(100% - 30px) 100%,30px 100%,0 50%)}
+.big i{position:absolute;inset:3px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:30px;font-weight:700;color:#fff;background:linear-gradient(#ffc24a,var(--org1) 45%,var(--org2));clip-path:polygon(28px 0,calc(100% - 28px) 0,100% 50%,calc(100% - 28px) 100%,28px 100%,0 50%);color:#111}
+.big.k i{background:linear-gradient(#0b1533,#000);color:#fff}
+#ctl{position:absolute;bottom:0;left:0;right:0;height:0;z-index:9}
+#btns{position:absolute;top:516px;right:60px;display:flex;gap:14px;z-index:9}
+#btns .big{min-width:220px;height:62px}
+#btns .big i{font-size:24px}
+#tools{position:absolute;top:30px;right:30px;display:flex;gap:10px;z-index:21}
+#tools button{width:52px;height:52px;border-radius:50%;background:#000a;border:2px solid #cfd8ff88;color:#fff;font-size:22px}
+#set{position:absolute;inset:0;z-index:30;background:#000c;display:grid;place-items:center}
+#set .panel{position:static;transform:none;text-align:right;min-width:780px}
+#set label{display:flex;justify-content:space-between;align-items:center;gap:20px;font-size:22px;padding:8px 0;border-bottom:1px solid #ffffff22}
+#set input{font-size:16px;color:#cfd8ff}
+#set em{font-style:normal;font-size:16px;color:#7dff9e}
+#conf{position:absolute;inset:0;z-index:25;pointer-events:none}
+#rot{display:none}
+</style></head><body style="--studio:url('../assets/mil/studio.jpg');--host:url('../assets/mil/host.jpg')">
+<div id="stage">
+ <div id="studio"></div><div id="vign"></div>
+ <div class="beam" style="left:18%;transform:rotate(-25deg);--r2:15deg"></div><div class="beam" style="left:48%;transform:rotate(18deg);--r2:-22deg"></div><div class="beam" style="left:76%;transform:rotate(30deg);--r2:-10deg"></div>
+
+ <div id="lls">
+  <div><button class="ll" id="l50" onclick="fifty()">50:50</button><small>حذف إجابتين</small></div>
+  <div><button class="ll" id="lph" onclick="phone()"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg></button><small>اتصل بصديق</small></div>
+  <div><button class="ll" id="lau" onclick="audience()"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.2"/><path d="M5.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5z"/><circle cx="4.5" cy="9" r="2.2"/><circle cx="19.5" cy="9" r="2.2"/><path d="M0 19c0-2.6 1.8-4.6 4.4-4.6 1 0 1.8.3 2.5.8A8 8 0 0 0 4.2 19zM24 19c0-2.6-1.8-4.6-4.4-4.6-1 0-1.8.3-2.5.8a8 8 0 0 1 2.7 3.8z"/></svg></button><small>اسأل الجمهور</small></div>
+ </div>
+
+ <div id="strap"><div class="nm">محمد رشاد</div><div class="tx" id="say"></div></div>
+ <div id="clock"><span id="tm">30</span></div>
+ <div id="btns"></div>
+
+ <div class="row" id="qrow"><div class="loz"><i id="qt"></i></div></div>
+ <div class="row arow two" id="ar1"><div class="loz ans" id="a0" onclick="sel(0)"><i></i></div><div class="loz ans" id="a1" onclick="sel(1)"><i></i></div></div>
+ <div class="row arow two" id="ar2"><div class="loz ans" id="a2" onclick="sel(2)"><i></i></div><div class="loz ans" id="a3" onclick="sel(3)"><i></i></div></div>
+
+ <div id="amt"><div class="loz"><i><small id="amtL">معاك دلوقتي</small><span id="amtV"></span></i></div></div>
+ <div class="panel" id="pan" hidden></div>
+ <div id="lad"><div id="ladT">سلّم الجوائز · جنيه</div><div id="ladR"></div></div>
+
+ <section id="intro" onpointerdown="introMusic()">
+  <div class="logo"><div class="r1"></div><div class="r2"></div><div class="r3"></div><div class="tx">من سيربح<br>المليون<small>نسخة المناخ</small></div></div>
+  <div class="cta"><p>تقديم <b>محمد رشاد</b> · OCT Film Festival · HSE Day 2026</p><button class="big" id="introBtn" onclick="start()"><i>▶ يلا نلعب</i></button><p style="font-size:19px;opacity:.8;max-width:900px;line-height:1.6">مرة واحدة بس محسوبة · كل إجابة صح = نقط ليك ولفريقك · المحطات الآمنة 1,000 و 32,000 · لو النت فصل ارجع وكمّل من نفس السؤال</p></div>
+ </section>
+ <section id="end" hidden></section>
+
+ <div id="tools"><button onclick="toggleSnd()" id="snd" title="الصوت (M)">🔊</button><button onclick="$('lad').classList.toggle('on')" title="السلّم (L)">🪜</button><button onclick="fs()" title="ملء الشاشة (F)">⛶</button></div>
+ <canvas id="conf" width="1600" height="900"></canvas>
+</div>
+<div id="rot">لف الموبايل بالعرض عشان تشوف اللعبة كاملة 📱↻</div>
+<script src="../js/config.js?v=1.10.0"></script>
+<script src="../js/api.js?v=1.10.0"></script>
+<script>
+{
+const $=id=>document.getElementById(id);window.$=$;
+const PR=[100,200,300,500,1000,2000,4000,8000,16000,32000,64000,125000,250000,500000,1000000];
+const f=n=>n.toLocaleString('en-US'),L='أبجد',TIME=l=>l<5?30:l<10?45:60;
+const sh=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]),rnd=a=>a[Math.floor(Math.random()*a.length)];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let lv=0,cur,tm,tmr,lock=true,pend=-1,sndOn=true,phase='intro';
+
+/* ---------- fit 1600x900 stage; on a phone held upright the stage turns sideways ---------- */
+function fit(){const W=innerWidth,H=innerHeight,rot=H>W*1.1;const s=rot?Math.min(H/1600,W/900):Math.min(W/1600,H/900);
+ const st=$('stage');st.style.left='50%';st.style.top='50%';st.style.transformOrigin='50% 50%';st.style.transform=`translate(-50%,-50%) ${rot?'rotate(90deg) ':''}scale(${s})`}
+addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300));fit();
+window.fs=()=>{try{document.fullscreenElement?document.exitFullscreen():goLandscape()}catch(e){}};
+
+/* ---------- audio: موسيقى البرنامج الأصلية مقسّمة لنغمات في فولدر audio + صوت مدمج احتياطي ---------- */
+const CUE=k=>'audio/'+k+'.mp3',P2=n=>String(n).padStart(2,'0');
+const EL={},BAD=new Set();window._EL=EL;window._BAD=BAD;let curBed=null,bedKey=null;
+function el(k){if(BAD.has(k))return null;if(!EL[k]){const a=new Audio();a.preload='auto';a.onerror=()=>{BAD.add(k);delete EL[k]};a.src=CUE(k);EL[k]=a}return EL[k]}
+function preload(level){const L2=P2(level);[level>=5?'l'+L2:null,level==0?'l00':null,level>=5?'b'+L2:'b00',level>=5?'f'+L2:null,level>=4?'c'+L2:null,level>=4?'w'+L2:'w04'].forEach(k=>k&&el(k))}
+function fade(a,to,ms,then){if(!a)return;const from=a.volume,t0=performance.now();clearInterval(a._f);a._f=setInterval(()=>{const p=Math.min(1,(performance.now()-t0)/ms);a.volume=Math.max(0,Math.min(1,from+(to-from)*p));if(p>=1){clearInterval(a._f);then&&then()}},40)}
+function cue(k,{loop=false,vol=1,fadeIn=0}={}){if(!sndOn)return null;const a=el(k);if(!a)return null;a.loop=loop;try{a.currentTime=0}catch(e){}a.volume=fadeIn?0:vol;const p=a.play();p&&p.catch(e=>{if(e&&e.name=='NotSupportedError')BAD.add(k)});if(fadeIn)fade(a,vol,fadeIn);return a}
+function stopCue(k,ms=400){const a=EL[k];if(a&&!a.paused)fade(a,0,ms,()=>a.pause())}
+const NON_BED=()=>Object.keys(EL).filter(k=>!/^b\d\d$/.test(k));
+function stopFx(ms=300){NON_BED().forEach(k=>stopCue(k,ms))}
+function bed(fadeIn=1200){if(!sndOn)return;stopFx(900);const k=lv>=5?'b'+P2(lv):'b00';
+ if(bedKey==k&&curBed&&!curBed.paused){fade(curBed,1,600);return}
+ stopBed(300);const a=cue(k,{loop:true,fadeIn});if(a){curBed=a;bedKey=k}else synthBed()}
+function pauseBed(){if(curBed&&!curBed.paused)fade(curBed,0,500,()=>curBed.pause());stopSynthBed()}
+function resumeBed(){if(!sndOn)return;if(curBed){curBed.volume=0;curBed.play().catch(()=>{});fade(curBed,1,900)}else synthBed()}
+function stopBed(ms=500){if(curBed){const a=curBed;fade(a,0,ms,()=>a.pause())}curBed=null;bedKey=null;stopSynthBed()}
+function stopAll(){Object.values(EL).forEach(a=>{clearInterval(a._f);a.pause()});curBed=null;bedKey=null;stopSynthBed()}
+function lights(){const k=lv==0?'l00':lv>=5?'l'+P2(lv):null;if(!k)return;if(!cue(k))S.letsplay()}
+function finalCue(){if(lv<5)return;pauseBed();stopBed(200);if(!cue('f'+P2(lv)))S.final()}
+function correctCue(){stopFx(250);if(lv<4){S.ding();return}stopBed(300);if(!cue('c'+P2(lv)))S.correct()}
+function wrongCue(timeout){stopBed(200);stopFx(200);const k='w'+P2(Math.max(4,lv));if(timeout){const a=cue('klaxon');if(a){setTimeout(()=>{stopCue('klaxon',200);cue(k)},2600);return}}if(!cue(k))S.wrong()}
+function sfx(k){if(!sndOn)return;const map={letsplay:'letsplay',win:'c14',fifty:'fifty',winnings:'winnings',closing:'closing',exit:'exit',opening:'opening'};
+ const a=map[k]?cue(map[k],{loop:k=='closing'}):null;if(!a&&S[k])S[k]()}
+// صوت مدمج احتياطي (لو ملفات audio مش موجودة جنب الصفحة)
+let AC,master;
+function ac(){if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.45;master.connect(AC.destination)}if(AC.state=='suspended')AC.resume();return AC}
+const hz=m=>440*Math.pow(2,(m-69)/12);
+function v(m,t,d,{type='sawtooth',vol=.08,att=.02,rel=.3,cut=2200}={}){const c=ac(),o=c.createOscillator(),g=c.createGain(),fl=c.createBiquadFilter();fl.type='lowpass';fl.frequency.value=cut;o.type=type;o.frequency.value=hz(m);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.setValueAtTime(vol,t+Math.max(att,d-rel));g.gain.linearRampToValueAtTime(0,t+d);o.connect(fl);fl.connect(g);g.connect(master);o.start(t);o.stop(t+d+.05);return{o,g}}
+function timp(t,vol=.7,p=55){const c=ac(),o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.setValueAtTime(p*2,t);o.frequency.exponentialRampToValueAtTime(p,t+.25);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+1.3);o.connect(g);g.connect(master);o.start(t);o.stop(t+1.4)}
+const S={
+ letsplay(){const t=ac().currentTime+.03;timp(t+.4);[57,61,64].forEach(n=>v(n,t+.4,1.2,{vol:.05}))},
+ final(){const t=ac().currentTime+.02;timp(t,.8,44);[44,47,51].forEach(n=>v(n+lv,t,5,{vol:.03,att:.3,cut:900}))},
+ ding(){const t=ac().currentTime+.02;[72,76,79,84].forEach((n,i)=>v(n,t+i*.06,.5,{type:'triangle',vol:.06}))},
+ correct(){const t=ac().currentTime+.02;timp(t,.6);[60,64,67,72].forEach((n,i)=>v(n,t+i*.08,.8,{type:'triangle',vol:.08}))},
+ wrong(){const t=ac().currentTime+.02;timp(t,.8,41);[58,53,49].forEach((n,i)=>v(n,t+i*.3,.8,{vol:.07,cut:1000}))},
+ fifty(){const t=ac().currentTime;v(84,t,.15,{type:'square',vol:.04});v(72,t+.12,.3,{type:'square',vol:.04})},
+ win(){const t=ac().currentTime+.02;timp(t,1);[[57,61,64],[59,62,66],[61,64,69]].forEach((c,i)=>c.forEach(n=>v(n,t+i*.4,i==2?3:.45,{vol:.06})))}
+};
+let sbT,sbP=[];
+function synthBed(){stopSynthBed();if(!sndOn)return;const c=ac(),root=41+lv,sp=60/(lv<5?96:lv<10?104:116)/2;let st=0,nx=c.currentTime+.05;
+ [root,root+7,root+12].forEach(n=>sbP.push(v(n,c.currentTime,600,{vol:.02,att:2,rel:.2,cut:700})));
+ sbT=setInterval(()=>{while(nx<c.currentTime+.25){const s=st%16;if(s==0||s==8)timp(nx,.2,40);if([3,7,11,15].includes(s))v(root+24,nx,.06,{type:'sine',vol:.025,rel:.04});nx+=sp;st++}},60)}
+function stopSynthBed(){clearInterval(sbT);sbP.forEach(p=>{try{p.g.gain.cancelScheduledValues(0);p.g.gain.setTargetAtTime(0,ac().currentTime,.15)}catch(e){}});sbP=[]}
+window.toggleSnd=()=>{sndOn=!sndOn;$('snd').textContent=sndOn?'🔊':'🔇';if(!sndOn)stopAll();else if(phase=='q')bed()};
+let introOn=false;window.introMusic=()=>{if(introOn)return;introOn=true;const a=cue('opening');if(a)a.onended=()=>{if($('intro').hidden==false)cue('rules',{loop:true,vol:.7,fadeIn:800})}};
+
+/* ---------- presentation helpers ---------- */
+let sayT;
+function say(t,ms){$('say').textContent=t;$('strap').classList.add('on');clearTimeout(sayT);if(ms)sayT=setTimeout(()=>$('strap').classList.remove('on'),ms)}
+function btns(b){$('btns').innerHTML=b.map(x=>`<button class="big ${x[2]||''}" onclick="${x[1]}"><i>${x[0]}</i></button>`).join('')}
+function ladder(show){$('ladR').innerHTML=PR.map((p,i)=>i).reverse().map(i=>`<div class="r ${i==lv?'cur':''} ${i<lv?'done':''} ${[4,9,14].includes(i)?'ms':''}"><span class="n">${i+1}</span><span class="dm"></span><span>${i==14?'1 MILLION':f(PR[i])}</span></div>`).join('');if(show!=null)$('lad').classList.toggle('on',show)}
+function clearBoard(){['qrow','ar1','ar2'].forEach(r=>$(r).classList.remove('on'));$('clock').classList.remove('on');$('pan').hidden=true;btns([])}
+function sweep(){$('stage').classList.remove('sweep');void $('stage').offsetWidth;$('stage').classList.add('sweep')}
+
+/* ---------- flow (festival app: the server holds the answers) ---------- */
+const LSK='octMe_v1';let ME=null;try{ME=JSON.parse(localStorage.getItem(LSK)||'null')}catch(e){}
+const AUTH=()=>({mobile:ME&&ME.mobile,token:ME&&ME.token});
+const ERRS={not_registered:'محتاج تسجّل في التطبيق الأول.',game_closed:'اللعبة مقفولة دلوقتي.',mil_done:'إنت لعبتها خلاص ونقطك اتحسبت — كل واحد ليه مرة واحدة.',run_expired:'المحاولة دي خلص وقتها.',ll_used:'وسيلة المساعدة دي استخدمتها قبل كده.'};
+const errTxt=e=>ERRS[e&&(e.code||e.message)]||(/http_|Failed|NetworkError|Load failed/i.test(String(e&&e.message))?'مفيش اتصال بالنت… جرّب تاني':'حصلت مشكلة… جرّب تاني');
+let NEXT=null,END=null,timeLim=30,llUsed={};
+async function call(a,p,tries=3){let e;for(let i=0;i<tries;i++){try{return await API.call(a,Object.assign(AUTH(),p||{}))}catch(x){e=x;if(x.code)throw x;await wait(1200*(i+1))}}throw e}
+async function goLandscape(){const d=document.documentElement;try{if(!document.fullscreenElement&&d.requestFullscreen)await d.requestFullscreen({navigationUI:'hide'});else if(d.webkitRequestFullscreen)d.webkitRequestFullscreen()}catch(e){}try{await screen.orientation.lock('landscape')}catch(e){}fit()}
+function home(){location.href='../'}
+window.start=async()=>{ac();introOn=true;goLandscape();
+ if(!ME||!ME.token){$('intro').hidden=true;return showMsg('محتاج تسجّل في تطبيق المهرجان الأول، وبعدها ارجع العب.','سجّل دلوقتي','home()')}
+ $('introBtn').disabled=true;$('introBtn').firstChild.textContent='… جاري التحضير';
+ let s;try{s=await call('milStart')}catch(e){$('introBtn').disabled=false;$('introBtn').firstChild.textContent='▶ يلا نلعب';
+  if((e.code||e.message)==='not_registered'){try{localStorage.removeItem(LSK)}catch(x){}}
+  if((e.code||e.message)==='mil_done'){$('intro').hidden=true;return showDone()}
+  $('intro').hidden=true;return showMsg(errTxt(e),'جرّب تاني','retryStart()')}
+ $('intro').hidden=true;$('end').hidden=true;stopAll();llUsed=s.ll||{};['l50','lph','lau'].forEach((k,i)=>$(k).disabled=!!llUsed[['fifty','phone','aud'][i]]);
+ lv=s.lv;phase='open';$('studio').classList.add('zoom');sweep();
+ if(s.resumed){say('أهلاً تاني! نكمّل من السؤال رقم '+(lv+1)+'…');ladder(true);await wait(2600);ladder(false);await wait(400);return ask(s)}
+ sfx('letsplay');preload(0);
+ say('أهلاً بيك يا '+((ME.me&&ME.me.name)||'نجمنا')+' في «من سيربح المليون»… 15 سؤال بيفصلونا عن المليون!');
+ ladder(true);await wait(3800);ladder(false);await wait(700);ask(s)};
+window.retryStart=()=>{$('end').hidden=true;$('intro').hidden=false;start()};
+function showMsg(t,b,fn){phase='end';$('end').hidden=false;$('end').innerHTML=`<div class="cta" style="animation-delay:0s"><p style="font-size:34px;max-width:1000px;line-height:1.6">${t}</p><button class="big" onclick="${fn}"><i>${b}</i></button>${fn==='home()'?'':'<button class="big k" onclick="home()"><i>🏠 التطبيق</i></button>'}</div>`}
+function showDone(){const m=ME&&ME.me||{};showMsg(m.milPts!=null?`إنت لعبتها خلاص 🎬<br>وصلت لـ <b style="color:var(--gold)">${f(m.milPrize||0)} جنيه</b> وأخدت <b style="color:var(--gold)">${m.milPts} نقطة</b> لفريقك.`:ERRS.mil_done,'🏠 ارجع للتطبيق','home()')}
+async function ask(s){
+ phase='load';lock=true;pend=-1;clearBoard();lv=s.lv;timeLim=s.time||TIME(lv);const q=s.q;cur={q,removed:s.removed||[]};
+ $('studio').classList.add('dim');preload(lv);preload(lv+1);lights();
+ const intro=lv==14?`سؤال المليون… ${f(PR[lv])} جنيه!`:q.type=='سينما'?'فقرة السينما المصرية 🎬 السؤال على '+f(PR[lv])+' جنيه':q.type=='فوازير'?'فقرة الفوازير 🌙 السؤال على '+f(PR[lv])+' جنيه':`السؤال رقم ${lv+1}… على ${f(PR[lv])} جنيه`;
+ say(intro);
+ $('qt').textContent=q.text;$('qt').style.fontSize=q.text.length>110?'26px':q.text.length>75?'30px':'';
+ q.opts.forEach((t,i)=>{const a=$('a'+i);a.className='loz ans';a.firstChild.style.fontSize=t.length>44?'21px':t.length>32?'24px':'';a.firstChild.innerHTML=`<b>${L[i]}:</b><span></span>`;a.firstChild.lastChild.textContent=t;if(cur.removed.includes(i))a.classList.add('gone')});
+ await wait(1200);$('qrow').classList.add('on');await wait(1100);
+ $('ar1').classList.add('on');await wait(500);$('ar2').classList.add('on');await wait(400);
+ tm=timeLim;clock();$('clock').classList.add('on');bed(lv==0||lv>=5?1500:400);phase='q';lock=false;
+ btns([['💰 انسحب'+(lv?' بـ '+f(PR[lv-1]):''),'walk()','k']]);
+ clearInterval(tmr);tmr=setInterval(()=>{if(phase!='q')return;tm--;clock();if(tm<=0){clearInterval(tmr);timeout()}},1000)}
+function clock(){$('tm').textContent=Math.max(0,tm);$('clock').style.setProperty('--p',Math.max(0,tm/timeLim*100)+'%');$('clock').classList.toggle('warn',tm<=10)}
+window.sel=i=>{if(lock||phase!='q'||$('a'+i).classList.contains('gone'))return;document.querySelectorAll('.ans').forEach(b=>b.classList.remove('sel'));$('a'+i).classList.add('sel');pend=i;
+ say(rnd([`«${L[i]}»… إجابة نهائية؟`,`متأكد من «${L[i]}»؟ دي إجابتك النهائية؟`,`«${L[i]}»… أقفلها؟`]));
+ btns([['✔ إجابة نهائية','final()'],['✋ استنى','unsel()','k']])};
+window.unsel=()=>{if(lock||pend<0)return;$('a'+pend).classList.remove('sel');pend=-1;say('براحتك… بس الوقت شغّال');btns([['💰 انسحب'+(lv?' بـ '+f(PR[lv-1]):''),'walk()','k']])};
+async function answer(choice){
+ for(;;){try{return await call('milAnswer',{choice})}catch(e){if(e.code){showMsg(errTxt(e),'🏠 ارجع للتطبيق','home()');throw e}
+  say('النت فصل… بنحاول تاني');await new Promise(r=>{btns([['↻ إعادة الإرسال','retryAns()']]);window.retryAns=()=>{btns([]);r()}})}}}
+window.final=async()=>{if(lock||pend<0)return;lock=true;phase='lock';clearInterval(tmr);finalCue();btns([]);
+ say(lv<5?'خلّينا نشوف…':rnd(['السؤال ده على '+f(PR[lv])+'… ولو غلط هترجع لـ '+f(lv>=10?PR[9]:lv>=5?PR[4]:0),'لحظة…','الإجابة الصحيحة هي…']));
+ const [r]=await Promise.all([answer(pend),wait(lv<5?2200:lv<10?3600:5200)]);reveal(pend,r)};
+let wasTimeout=false;async function timeout(){if(lock)return;lock=true;phase='lock';wasTimeout=true;const r=await answer(-1);reveal(-1,r)}
+async function reveal(i,r){
+ const ci=r.correctIdx,good=r.correct;$('clock').classList.remove('on');NEXT=r.q?{lv:r.lv,q:r.q,time:r.time}:null;END=r.end||null;
+ $('a'+ci).classList.add('ok','flash');
+ if(good){lv==14?(stopAll(),sfx('win')):correctCue();$('studio').classList.remove('dim');sweep();
+  if(END){await wait(1800);return end(END)}
+  $('amtL').textContent=lv==4||lv==9?'مبلغ مضمون! ✔':'معاك دلوقتي';$('amtV').textContent=f(PR[lv])+' جنيه';await wait(1500);$('amt').classList.add('on');if(lv==4||lv==9)burst(120);
+  say(rnd(['برافو! 👏','صح… الله ينوّر!','إجابة صحيحة!','عظمة على عظمة!'])+(r.expl?' · '+r.expl:''));
+  await wait(2600);$('amt').classList.remove('on');btns([['السؤال اللي بعده ▶','nextQ()']])}
+ else{wrongCue(wasTimeout);wasTimeout=false;say((i<0?'الوقت خلص! ':'للأسف الإجابة الصحيحة «'+L[ci]+'». ')+(r.expl||''));
+  btns([['النتيجة','lose()']])}}
+window.nextQ=async()=>{if(phase=='next'||!NEXT)return;phase='next';btns([]);clearBoard();lv=NEXT.lv;ladder(true);await wait(2300);ladder(false);await wait(500);ask(NEXT)};
+window.lose=()=>end(END);
+window.walk=async()=>{if(lock)return;lock=true;clearInterval(tmr);btns([]);say('متأكد إنك عايز تنسحب بـ '+f(lv?PR[lv-1]:0)+' جنيه؟');
+ btns([['✔ أيوه، انسحب','doWalk()'],['✋ لأ، كمّل','cancelWalk()','k']])};
+window.cancelWalk=()=>{lock=false;btns([['💰 انسحب'+(lv?' بـ '+f(PR[lv-1]):''),'walk()','k']]);say('تمام… نكمّل!')};
+window.doWalk=async()=>{btns([]);phase='lock';stopBed();stopFx();sfx('exit');let r;try{r=await call('milWalk')}catch(e){return showMsg(errTxt(e),'↻ جرّب تاني','doWalk()')}end(r.end,true)};
+const TT=n=>n>=15?'بطل المناخ الأول 🏆':n>=11?'خبير الانبعاثات 🔥':n>=5?'صديق البيئة 🌱':'لسه بنتعلم 💡';
+function end(e,walked){phase='end';clearInterval(tmr);stopBed();clearBoard();$('strap').classList.remove('on');$('lad').classList.remove('on');
+ const win=e.reason==='won';if(e.me&&ME){ME.me=e.me;try{localStorage.setItem(LSK,JSON.stringify(ME))}catch(x){}}
+ if(win){burst(260);setTimeout(()=>{stopAll();sfx('closing')},22000)}else setTimeout(()=>{stopAll();sfx('winnings');setTimeout(()=>{if(phase=='end')sfx('closing')},10500)},walked?11000:5500);
+ $('end').hidden=false;$('end').innerHTML=`<div class="logo" style="width:230px;height:230px;animation-duration:1s"><div class="r1"></div><div class="r2" style="background:var(--host) 78% 18%/420% no-repeat"></div></div>
+ <div class="cta" style="animation-delay:.4s;margin-top:20px"><p style="font-size:32px">${win?'🎉 مبروك… كسبت المليون!':walked?'انسحاب ذكي 👌':'انتهت اللعبة'}</p>
+ <div style="width:640px;height:100px;position:relative"><div class="loz" style="opacity:1;transform:none;margin:0;height:100%"><i style="justify-content:center;flex-direction:column"><span style="font:600 52px Oswald,Arial,sans-serif;color:var(--gold)">${f(e.prize)} جنيه</span></i></div></div>
+ <p style="font-size:30px">+<b>${e.points}</b> نقطة اتحسبت ليك ولفريقك ✔</p><p>لقبك: <b>${TT(e.count)}</b></p>
+ <button class="big" onclick="home()"><i>🏠 ارجع للتطبيق</i></button></div>`}
+
+/* ---------- lifelines (the server answers) ---------- */
+async function ll(kind,btn){if(lock||phase!='q'||llUsed[kind])return null;$(btn).disabled=true;llUsed[kind]=1;phase='ll';
+ try{return await call('milLL',{kind})}catch(e){phase='q';if((e.code||e.message)!=='ll_used'){$(btn).disabled=false;llUsed[kind]=0}say(errTxt(e));return null}}
+window.fifty=async()=>{const r=await ll('fifty','l50');if(!r)return;sfx('fifty');r.removed.forEach(i=>{$('a'+i).classList.add('gone');if(pend==i)unsel()});phase='q';say('الكمبيوتر… شيل إجابتين غلط!')};
+window.audience=async()=>{say('الجمهور… استعدوا، معاكم 10 ثواني تصوّتوا!');pauseBed();cue('audi')||S.letsplay();
+ const [r]=await Promise.all([ll('aud','lau'),wait(5000)]);stopCue('audi',300);if(!r){resumeBed();return}
+ tm+=15;cue('audv');const v=r.votes;
+ $('pan').hidden=false;$('pan').innerHTML='<h3>👥 اسأل الجمهور</h3><div class="aud">'+[0,1,2,3].map(i=>`<div><span>${v[i]||0}%</span><span data-h="${(v[i]||0)*2}"></span></div>`).join('')+'</div><div class="audL">'+[0,1,2,3].map(i=>`<b>${L[i]}</b>`).join('')+'</div>';
+ document.querySelectorAll('.aud div').forEach(d=>{d.firstChild.style.cssText='background:none;box-shadow:none;width:auto;height:auto;opacity:0;transition:opacity .5s 2s'});
+ await wait(60);document.querySelectorAll('.aud span[data-h]').forEach(s=>s.style.height=s.dataset.h+'px');document.querySelectorAll('.aud div>span:first-child').forEach(s=>s.style.opacity=1);
+ await wait(2600);say('الجمهور قال رأيه… القرار قرارك');setTimeout(()=>{stopCue('audv',800);resumeBed()},3500);phase='q';setTimeout(()=>{if(phase=='q')$('pan').hidden=true},6000)};
+window.phone=async()=>{say('هنتصل بصديقك من فريق HSE… معاكم 30 ثانية تبدأ من دلوقتي!');pauseBed();cue('phonei');
+ const r=await ll('phone','lph');if(!r){stopCue('phonei',300);resumeBed();return}
+ tm+=35;const ans=r.idx,conf=r.sure?rnd(['متأكد 100%','أنا متأكد تقريباً','أغلب الظن']):rnd(['مش متأكد خالص','حاسس إنها','يمكن']);
+ let s=30;$('pan').hidden=false;
+ const draw=t=>$('pan').innerHTML=`<h3>📞 اتصل بصديق</h3><div style="display:flex;gap:26px;align-items:center;justify-content:center"><div class="pclock" style="--p:${s/30*100}%"><span>${s}</span></div><div style="font-size:28px;max-width:520px;line-height:1.6">${t}</div></div>`;
+ draw('… رنّ … رنّ …');await wait(3200);stopCue('phonei',300);cue('phonec');
+ const lines=['ألو؟ أيوه معاك!','بص… السؤال ده أنا سمعت عنه في التدريب',conf+'… «'+L[ans]+'» — «'+$('a'+ans).firstChild.lastChild.textContent+'»'];
+ for(const ln of lines){if(s<=0)break;draw(ln);for(let k=0;k<5&&s>0;k++){await wait(1000);s--;draw(ln)}}
+ say('خلص وقت المكالمة… فكّر كويس');stopCue('phonec',600);setTimeout(resumeBed,700);phase='q';setTimeout(()=>{if(phase=='q')$('pan').hidden=true},5000)};
+
+/* ---------- confetti ---------- */
+function burst(n){const c=$('conf'),x=c.getContext('2d');const P=Array.from({length:n},()=>({x:800,y:300,vx:(Math.random()-.5)*22,vy:-Math.random()*16-4,s:6+Math.random()*8,c:['#ffb81c','#fff','#4a72ff','#ffd45a','#11c04b'][Math.floor(Math.random()*5)],r:Math.random()*6}));
+ let k=0;(function fr(){x.clearRect(0,0,1600,900);P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.35;p.r+=.2;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/2,p.s,p.s*1.6);x.restore()});if(++k<170)requestAnimationFrame(fr);else x.clearRect(0,0,1600,900)})()}
+
+/* ---------- presenter keys: 1-4 اختيار · Enter نهائي · L السلّم · M صوت · F شاشة كاملة · N التالي ---------- */
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k>='1'&&k<='4')sel(+k-1);else if(k=='enter'&&pend>=0)final();else if(k=='l')$('lad').classList.toggle('on');else if(k=='m')toggleSnd();else if(k=='f')fs();else if(k=='n'&&$('btns').textContent.includes('اللي بعده'))nextQ()});
+ladder();
+}
+</script></body></html>

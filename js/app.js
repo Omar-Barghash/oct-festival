@@ -24,6 +24,8 @@
   function go(v) { if (location.hash !== '#' + v) location.hash = v; else route(); }
   function route() {
     var v = (location.hash || '#home').slice(1).split('?')[0] || 'home';
+    // «من سيربح المليون» is its own full-screen page (mil/); registration first
+    if (v === 'mil') { if (ME) { location.href = 'mil/'; return; } AFTER_REG = 'mil'; v = 'register'; }
     if (!$('v-' + v)) v = 'home';
     // scoreboard and «how points work» are for admins only
     if ((v === 'board' || v === 'how' || v === 'eng') && !isAdmin()) v = 'home';
