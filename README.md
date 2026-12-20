@@ -1,4 +1,4 @@
-# مهرجان OCT السينمائي · OCT Film Festival app (v1.12.2)
+# مهرجان OCT السينمائي · OCT Film Festival app (v1.13.0)
 
 The festival app for the Mars OCT HSE Day (Tue 22 Dec 2026). Built by BGS Group / Evexía (Abkarino).
 One link for everyone: associates register, play «جحيم تحت الماء», and follow the scoreboard;
@@ -25,6 +25,7 @@ Phone (GitHub Pages, this repo)  ──POST──>  Apps Script web app (backend
 | Activity stations (7 films) | station scorer (PIN) | `station:<id>:<team>` | team |
 | Poster committee | each committee member (PIN), 4 criteria → /100, averaged | `poster:<team>:<member>` | team |
 | OCT Got Talent | 3 judges score each act (message 40 · creativity 30 · participation 20 · stage 10), audience votes 5 min after «انهِ الفقرة»; Best Performance = 50/50; shown after «إعلان النتايج» (tabs RunningOrder, GTScores, GTVotes). Plan B: admin types a final /100 | `gt:<team>` (manual) | team |
+| «الهرم الرابع» inspection + Lifting Permit, «الحادثة العالمية التالتة» 5 Whys (v1.13.0) | the team types it in the app (home tiles, from Tue 06:00; staff any time) → Forms tab, one row per team. Criteria with judge «ميكي» are scored by Mickey: rows in the AIMarks tab (station, team_no, marks JSON) → cron merges them into Marks + Ledger; station scorers see the team's sheet read-only and can't change Mickey's criteria. Settings `forms_open` = FALSE stops team saves | `station:<id>:<team>` (merged) | team |
 | Bonus / penalty | admin | `bonus:<team>:<time>` | team |
 
 **Best team** = weighted mix of 0–100 parts (weights in the sheet's Settings tab):

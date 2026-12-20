@@ -312,3 +312,30 @@ body:not(.is-staff):not(.ag-open) .agtile{display:none!important}
 .tile.big.agtile{background:linear-gradient(270deg,#0a1228f5 45%,#0a122830),url(../assets/agenda/tile.jpg) center/cover;min-height:170px}
 .tile.big.huwtile{min-height:170px}
 .huwtile .zbthumb{position:absolute;top:12px;left:12px;width:74px;height:74px;border-radius:50%;border:3px solid var(--gold);object-fit:cover;box-shadow:0 4px 14px #0008}
+/* ---- station forms (v1.13.0): Lifting Permit + 5 Whys ---- */
+body:not(.is-staff):not(.ag-open) .sftile{display:none!important}
+.tile.big.sf-haram{background:linear-gradient(270deg,#0a1228f5 50%,#0a122860),url(../assets/agenda/haram.jpg) center/cover}
+.tile.big.sf-ww3{background:linear-gradient(270deg,#0a1228f5 50%,#4a0d1460),url(../assets/agenda/hadsa.jpg) center/cover}
+.sftabs{display:flex;gap:6px;overflow-x:auto;margin:12px 0 4px;padding-bottom:4px}
+.sftabs button{flex:none;border:1.5px solid var(--gold2);background:#0b1633;color:#fff;border-radius:14px;padding:8px 12px;font-weight:800;font-family:inherit;font-size:14px;cursor:pointer;text-align:center}
+.sftabs button small{display:block;font-family:Oswald;color:var(--mute);font-size:11px;font-weight:400}
+.sftabs button.on{background:var(--gold);color:#3a2600}.sftabs button.on small{color:#5a3d00}
+.sftabs button.full:not(.on){border-color:#4caf6d}.sftabs button.full small{color:#9fe8b3}
+.sfh{color:var(--gold);font-size:18px;margin-top:6px}
+.sfsec h4{color:var(--gold);font-size:15px;margin-bottom:2px}
+.sfsec textarea{font-size:16px;resize:vertical}.sfsec input{font-size:16px}
+.sfopts{display:flex;flex-wrap:wrap;gap:6px}
+.sfopts button,.sfyn button{border:1.5px solid var(--gold2);background:#0b1633;color:#fff;border-radius:12px;padding:9px 12px;font-family:inherit;font-size:14px;cursor:pointer;text-align:start}
+.sfopts button.on{background:var(--gold);color:#3a2600;font-weight:800}
+.sfyn .r{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px dashed #ffffff22;font-size:14px}
+.sfyn button{padding:7px 9px;font-size:13px;white-space:nowrap}
+.sfyn button.on.y{background:#2e7d4f;border-color:#4caf6d}.sfyn button.on.n{background:#a4161a;border-color:#e63946}
+.sfrows .r,.sflist .r{display:flex;gap:6px;align-items:center;margin-top:6px}
+.sfrows .r b,.sflist .r b{color:var(--gold);width:18px;flex:none;text-align:center}
+.sfrows .r input{flex:1;min-width:0;font-size:15px;padding:10px}
+.sfnav{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
+.sfbar{position:sticky;bottom:0;z-index:5;background:linear-gradient(#0a122800,#0a1228 30%);padding:14px 0 10px;margin-top:10px;display:flex;gap:10px;align-items:center}
+.sfbar .sub{flex:1;font-size:12px}.sfbar .btn{width:auto;flex:none;font-size:16px;padding:12px 20px}
+.sai{font-size:11px;color:var(--gold);border:1px dashed var(--gold2);border-radius:10px;padding:4px 8px;text-align:center;line-height:1.3;flex:none}
+.sfview summary{cursor:pointer;color:var(--gold);font-weight:800}
+.sfro h4{color:var(--gold);margin-top:10px;font-size:14px}.sfro>div{margin-top:6px;font-size:13px;color:#fff}.sfro small{color:var(--mute)}

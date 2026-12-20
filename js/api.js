@@ -250,6 +250,15 @@ var API = (function () {
         d.ledger[key2] = { category: 'team', source: src, team: team, points: pts2, by: s2.name, note: p.note || '' }; if (mk) d.ledger[key2].marks = mk; save(d);
         res = { saved: key2, points: pts2, existing: scoresFor(d, s2) };
       } else if (a.indexOf('gt') === 0) res = gtHandle(d, p);
+      else if (a === 'formGet' || a === 'formSave' || a === 'formView') {
+        if (['haram', 'ww3'].indexOf(p.station) < 0) fail('bad_station');
+        var fst = p.staffToken && d.staff[p.staffToken], ftm, fby;
+        if (fst) { ftm = +p.team; fby = fst.name; } else { var fm = auth(d, p); ftm = +d.assoc[fm].team; fby = d.assoc[fm].name; if (a === 'formView') fail('forbidden'); }
+        if (!ftm) fail('bad_team');
+        d.forms = d.forms || {}; var fk = 'form:' + p.station + ':' + ftm, now = new Date(Date.now() + 2 * 3600000).toISOString().replace('T', ' ').slice(0, 19);
+        if (a === 'formSave') { var old = d.forms[fk]; d.forms[fk] = { key: fk, station: p.station, team_no: ftm, data: String(p.data || '{}'), first_at: old ? old.first_at : now, updated_at: now, by: fby, saves: (old ? old.saves : 0) + 1 }; save(d); }
+        res = { form: d.forms[fk] || null };
+      }
       else if (a === 'importQR' || a === 'syncTeams' || a === 'recompute') res = { demo: true };
       else if (a === 'engagement') res = window.ENG_DEMO || demoEng(d);
       else fail('unknown_action');
