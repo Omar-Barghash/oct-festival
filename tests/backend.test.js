@@ -324,6 +324,13 @@ console.log('gt OK');
   const mb = call({ action: 'milBoard', staffToken: ad2.staffToken });
   assert(mb.top.length === 1 && mb.top[0].level === 6 && mb.stats.plays === 1 && mb.stats.hardest.length === 1 && mb.stats.hardest[0].level === 7, JSON.stringify(mb));
   assert.strictEqual(call({ action: 'milBoard' }).ok, false, 'staff only');
+  // staff can replay; test runs never touch the scores
+  let ts = call({ action: 'milStart', mobile: M2, token: T2, staffToken: ad.staffToken }); assert(ts.q && ts.lv === 0, JSON.stringify(ts));
+  let tw = call({ action: 'milAnswer', mobile: M2, token: T2, staffToken: ad.staffToken, choice: ci(ts.q) });
+  let te = call({ action: 'milWalk', mobile: M2, token: T2, staffToken: ad.staffToken }); assert(te.end.test && te.end.points === 2, JSON.stringify(te));
+  assert.strictEqual(call({ action: 'me', mobile: M2, token: T2 }).me.milPts, 10, 'real score untouched');
+  assert.strictEqual(call({ action: 'milBoard', staffToken: ad.staffToken }).stats.tests, 1);
+  assert.strictEqual(call({ action: 'milStart', mobile: M2, token: T2 }).error, 'mil_done', 'still one run for normal play');
   // walk away keeps the current level
   const r3 = call({ action: 'register', name: 'منسحب', mobile: '01011113333', team: 1 });
   let t3 = call({ action: 'milStart', mobile: '01011113333', token: r3.token });

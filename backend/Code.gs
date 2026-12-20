@@ -25,7 +25,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.11.0';
+var VERSION = '1.12.4';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -325,11 +325,13 @@ var API = {
   milStart: function (p) {
     var who = auth_(p), s = settings_();
     if (!truthy_(s.mil_open)) return { ok: false, error: 'game_closed' };
-    if (gameDone_('game:mil:', who.mobile)) return { ok: false, error: 'mil_done' };
+    // admins & moderators can play again and again to test; their runs never touch the scores (Omar, 20 Dec 2026)
+    var test = false; try { test = !!(p.staffToken && staff_(p)); } catch (e) { test = false; }
+    if (!test && gameDone_('game:mil:', who.mobile)) return { ok: false, error: 'mil_done' };
     var run = milRun_(who.mobile);
     if (run) return milPub_(run, { resumed: true });
     if (!MIL.bank().length) return { ok: false, error: 'game_closed' };
-    run = { m: who.mobile, lv: 0, used: [], ll: {}, t0: Date.now(), attempt: gameAttempt_('mil_att_', who.mobile, true) };
+    run = { m: who.mobile, lv: 0, used: [], ll: {}, t0: Date.now(), test: test, attempt: test ? 0 : gameAttempt_('mil_att_', who.mobile, true) };
     MIL.next(run); milSave_(run);
     return milPub_(run, { resumed: false });
   },
@@ -626,7 +628,8 @@ function milFinish_(run, reason) {
   CacheService.getScriptCache().remove('milrun_' + mainOf_(run.m));
   var person = associate_(run.m), ms = Date.now() - run.t0;
   var lostAt = reason === 'wrong' || reason === 'time_up' ? '|' + run.q.id : '';
-  sheet_('Plays').appendRow([stamp_(), '\'' + run.m, person.name, person.team || '', 'mil', ms, run.lv, true, pts, reason + lostAt]);
+  sheet_('Plays').appendRow([stamp_(), '\'' + run.m, person.name, person.team || '', 'mil', ms, run.lv, true, pts, (run.test ? 'test:' : '') + reason + lostAt]);
+  if (run.test) return { reason: reason, count: r.count, prize: r.prize, points: pts, max: 15 * per, test: true, me: me_(run.m) };
   if (!gameDone_('game:mil:', run.m)) {
     ledgerUpsert_({ key: 'game:mil:' + run.m, category: 'associate', source: 'game:mil', team_no: person.team || '', mobile: run.m,
       name: person.name, points: pts, max_points: 15 * per, by: 'game',
@@ -748,7 +751,8 @@ function milTop_(n) {
     .sort(function (a, b) { return b.level - a.level || b.prize - a.prize || a.ms - b.ms; }).slice(0, n);
 }
 function milStats_() {
-  var plays = rows_('Plays').filter(function (r) { return r.game === 'mil'; }), people = {}, lost = {}, sum = 0, won = 0;
+  var all = rows_('Plays').filter(function (r) { return r.game === 'mil'; }), people = {}, lost = {}, sum = 0, won = 0;
+  var plays = all.filter(function (r) { return String(r.reason).indexOf('test:') !== 0; });   // staff test runs don't count
   plays.forEach(function (r) {
     people[String(r.mobile)] = 1; sum += +r.trips || 0;
     var rs = String(r.reason).split('|');
@@ -758,7 +762,7 @@ function milStats_() {
   var bank = MIL.bank(), qOf = {}; bank.forEach(function (q) { qOf[String(q.id)] = q; });
   var hardest = Object.keys(lost).map(function (id) { var q = qOf[id] || {}; return { id: id, level: +q.level || 0, q: String(q.q || id), out: lost[id] }; })
     .sort(function (a, b) { return b.out - a.out || a.level - b.level; }).slice(0, 5);
-  return { plays: plays.length, people: Object.keys(people).length, avgLevel: plays.length ? Math.round(sum / plays.length * 10) / 10 : 0, won: won, hardest: hardest };
+  return { tests: all.length - plays.length, plays: plays.length, people: Object.keys(people).length, avgLevel: plays.length ? Math.round(sum / plays.length * 10) / 10 : 0, won: won, hardest: hardest };
 }
 function zbCfg_(s) {
   return { open: truthy_(s.zb_open), timeSec: +s.zb_time_sec, finish: +s.zb_points_finish, clean: +s.zb_points_clean,
