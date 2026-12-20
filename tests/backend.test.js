@@ -313,7 +313,10 @@ console.log('gt OK');
       assert(v.every((x, i) => i === c || (x < v[c] && x >= 0)), lv + ' ' + JSON.stringify(v));
       assert(run.q.removed.every(i => v[i] === 0)); } }
   let q = s.q;
-  for (let i = 0; i < 6; i++) { const a = call({ action: 'milAnswer', mobile: M2, token: T2, choice: ci(q) }); assert(a.correct, JSON.stringify(a)); q = a.q; }
+  for (let i = 0; i < 6; i++) { const a = call({ action: 'milAnswer', mobile: M2, token: T2, choice: ci(q), lv: i }); assert(a.correct, JSON.stringify(a));
+    // a retry of the same answer (reply lost on a bad connection) gets the SAME reply — never judged against the next question (COP27 case, 20 Dec 2026)
+    if (i === 2) { const again = call({ action: 'milAnswer', mobile: M2, token: T2, choice: ci(q), lv: i }); assert.deepStrictEqual(again, a); }
+    q = a.q; }
   // too late on question 7 → falls back to the 1,000 safe haven (5 correct)
   clock += 200000;
   let w = call({ action: 'milAnswer', mobile: M2, token: T2, choice: ci(q) });
