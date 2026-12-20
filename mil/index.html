@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#000">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="../assets/icon-192.png">
-<link rel="stylesheet" href="../css/fonts.css?v=1.13.0">
+<link rel="stylesheet" href="../css/fonts.css?v=1.13.1">
 <style>
 :root{--gold:#ffb81c;--org1:#ffa000;--org2:#ff6d00;--green:#11c04b;--sil1:#f4f7ff;--sil2:#8a96b8;--ink:#000}
 *{box-sizing:border-box}
@@ -186,8 +186,8 @@ button{font-family:inherit;cursor:pointer}
  <canvas id="conf" width="1600" height="900"></canvas>
 </div>
 <div id="rot">لف الموبايل بالعرض عشان تشوف اللعبة كاملة 📱↻</div>
-<script src="../js/config.js?v=1.13.0"></script>
-<script src="../js/api.js?v=1.13.0"></script>
+<script src="../js/config.js?v=1.13.1"></script>
+<script src="../js/api.js?v=1.13.1"></script>
 <script>
 {
 const $=id=>document.getElementById(id);window.$=$;
@@ -282,7 +282,6 @@ async function goLandscape(){const d=document.documentElement;try{if(!document.f
 function home(){location.href='../'}
 let STAFFOK=false;try{STAFFOK=!!(JSON.parse(sessionStorage.getItem('octStaff')||'null')||{}).staff}catch(e){}
 window.start=async()=>{ac();introOn=true;goLandscape();
- if(!STAFFOK){$('intro').hidden=true;return showMsg('«من سيوفر المليون» لسه في التجربة… قريباً للكل 🎬','🏠 ارجع للتطبيق','home()')}
  if(!ME||!ME.token){$('intro').hidden=true;return showMsg('محتاج تسجّل في تطبيق المهرجان الأول، وبعدها ارجع العب.','سجّل دلوقتي','home()')}
  $('introBtn').disabled=true;$('introBtn').firstChild.textContent='… جاري التحضير';
  let s;try{s=await call('milStart')}catch(e){$('introBtn').disabled=false;$('introBtn').firstChild.textContent='▶ يلا نلعب';

@@ -21,7 +21,7 @@
   function staffSession() { try { return JSON.parse(sessionStorage.getItem('octStaff') || 'null'); } catch (e) { return null; } }
   function isAdmin() { var s = staffSession(); return !!(s && s.staff && s.staff.role === 'admin'); }
   function isStaff() { var s = staffSession(); return !!(s && s.staff); }
-  // «من سيوفر المليون» is shown to admins and moderators (any PIN) only for now (Omar, 20 Dec 2026)
+  // «من سيوفر المليون» is open to everyone (Omar, 20 Dec 2026 19:43 — launch)
   // team agenda: admins and moderators see it now, everyone from Tuesday morning (Omar, 20 Dec 2026)
   function agOpen() { var A = window.OCT_AGENDA; return !!A && Date.now() >= Date.parse(A.openAt); }
   function markAdmin() { document.body.classList.toggle('is-admin', isAdmin()); document.body.classList.toggle('is-staff', isStaff()); document.body.classList.toggle('ag-open', agOpen()); }
@@ -29,7 +29,6 @@
   function route() {
     var v = (location.hash || '#home').slice(1).split('?')[0] || 'home';
     // «من سيوفر المليون» is its own full-screen page (mil/); registration first
-    if (v === 'mil' && !isStaff()) v = 'home';
     if (v === 'agenda' && !isStaff() && !agOpen()) v = 'home';
     if (v === 'agenda' && !isStaff() && !ME) { AFTER_REG = 'agenda'; v = 'register'; }
     if (v === 'sform' && !isStaff() && !agOpen()) v = 'home';
