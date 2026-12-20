@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#000">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="../assets/icon-192.png">
-<link rel="stylesheet" href="../css/fonts.css?v=1.12.1">
+<link rel="stylesheet" href="../css/fonts.css?v=1.12.2">
 <style>
 :root{--gold:#ffb81c;--org1:#ffa000;--org2:#ff6d00;--green:#11c04b;--sil1:#f4f7ff;--sil2:#8a96b8;--ink:#000}
 *{box-sizing:border-box}
@@ -84,18 +84,24 @@ button{font-family:inherit;cursor:pointer}
 #strap .nm{background:linear-gradient(var(--org1),var(--org2));color:#111;font-weight:700;font-size:22px;padding:8px 18px;display:flex;align-items:center;white-space:nowrap}
 #strap .tx{background:linear-gradient(270deg,#0b1a55e6,#000d);border:1px solid #ffffff33;border-right:0;border-left:1px solid #ffffff33;font-size:25px;padding:8px 22px;line-height:1.5}
 /* ---- ladder ---- */
-#lad{position:absolute;top:0;bottom:0;left:0;width:440px;background:linear-gradient(90deg,#030a33,#061a6a 60%,#0a2a99f5);border-right:2px solid #8fb0ff66;box-shadow:20px 0 60px #000a;transform:translateX(-470px);transition:transform .7s cubic-bezier(.2,.8,.2,1);z-index:6;padding:120px 26px 30px;direction:ltr;overflow:hidden}
-#lad:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 60px,#ffffff08 60px 64px);pointer-events:none}
+#lad{position:absolute;top:126px;bottom:14px;right:34px;width:420px;border-radius:14px;background:radial-gradient(ellipse at 50% 0%,#14307e 0,#06134a 35%,#000615 75%,#000);border:2px solid #5a78c8;box-shadow:0 0 0 1px #000,0 0 30px #1d3fae88,inset 0 0 30px #000;transform:translateX(500px);transition:transform .7s cubic-bezier(.2,.8,.2,1);z-index:6;padding:118px 22px 10px;direction:ltr;overflow:hidden}
+#lad:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 60px,#ffffff08 60px 64px);pointer-events:none;border-radius:inherit}
 #lad.on{transform:none}
-#lad .r{display:flex;align-items:center;height:47px;padding:0 18px;font:500 30px Oswald,sans-serif;color:var(--org1);letter-spacing:1px;position:relative;border-radius:4px}
-#lad .r .n{width:56px}
+#lad .r{display:flex;align-items:center;height:42px;padding:0 26px;font:500 29px Oswald,sans-serif;color:var(--org1);letter-spacing:1px;position:relative}
+#lad .r .n{width:52px}
 #lad .r .dm{width:30px;font-size:16px;color:#fff;opacity:.9}
 #lad .r.ms{color:#fff}
 #lad .r.done .dm:before{content:"◆";color:var(--gold)}
 #lad .r .dm:before{content:"◆";color:#ffffff88}
-#lad .r.cur{background:linear-gradient(90deg,#ffcf6b,var(--org1) 40%,var(--org2));color:#000;box-shadow:0 0 22px #ff9d00aa}
+#lad .r.cur{color:#000;transition:color .3s}
+#ladR{position:relative;z-index:1}
+#ladHi{position:absolute;left:22px;right:22px;height:42px;background:linear-gradient(#ffd98a,var(--org1) 45%,var(--org2));clip-path:polygon(18px 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,18px 100%,0 50%);filter:drop-shadow(0 0 12px #ff9d00);transition:top 1s cubic-bezier(.35,.9,.3,1);z-index:0}
 #lad .r.cur .dm:before{color:#000}
-#ladT{position:absolute;top:34px;left:0;right:0;text-align:center;font:900 26px Cairo;color:var(--gold);direction:rtl}
+#ladLL{position:absolute;top:58px;left:0;right:0;display:flex;justify-content:center;gap:14px}
+#ladLL span{width:74px;height:44px;border-radius:50%;border:2px solid #dfe7ff;background:radial-gradient(ellipse at 50% 35%,#4a72ff,#0b1f8a 70%,#04104d);display:grid;place-items:center;font:600 18px Oswald,sans-serif;color:#fff;position:relative}
+#ladLL span.x{filter:saturate(.4) brightness(.7)}
+#ladLL span.x:after{content:'';position:absolute;inset:6px 18px;background:linear-gradient(45deg,transparent 45%,#ff2a2a 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,#ff2a2a 45% 55%,transparent 55%)}
+#ladT{position:absolute;top:20px;left:0;right:0;text-align:center;font:900 26px Cairo;color:var(--gold);direction:rtl}
 /* ---- center panels ---- */
 .panel{position:absolute;left:50%;top:190px;transform:translateX(-50%);background:linear-gradient(#081a5ef2,#000e);border:3px solid #cfd8ff;border-radius:16px;padding:18px 30px;box-shadow:0 0 40px #3b6bff88;z-index:7;text-align:center;min-width:560px}
 .panel h3{margin:0 0 10px;font-size:28px;color:var(--gold)}
@@ -132,7 +138,9 @@ button{font-family:inherit;cursor:pointer}
 #ctl{position:absolute;bottom:0;left:0;right:0;height:0;z-index:9}
 #btns{position:absolute;top:516px;right:60px;display:flex;gap:14px;z-index:9}
 #btns .big{min-width:220px;height:62px}
-#btns .big i{font-size:24px}
+#btns .big i{font-size:23px}
+#btns .big{min-width:0;width:auto;display:block}
+#btns .big i{position:relative;inset:auto;margin:3px;height:56px;padding:0 46px;white-space:nowrap}
 #tools{position:absolute;top:30px;right:30px;display:flex;gap:10px;z-index:21}
 #tools button{width:52px;height:52px;border-radius:50%;background:#000a;border:2px solid #cfd8ff88;color:#fff;font-size:22px}
 #set{position:absolute;inset:0;z-index:30;background:#000c;display:grid;place-items:center}
@@ -165,7 +173,7 @@ button{font-family:inherit;cursor:pointer}
 
  <div id="amt"><div class="loz"><i><small id="amtL">وفّرت لحد دلوقتي</small><span id="amtV"></span></i></div></div>
  <div class="panel" id="pan" hidden></div>
- <div id="lad"><div id="ladT">سلّم التوفير · جنيه</div><div id="ladR"></div></div>
+ <div id="lad"><div id="ladHi"></div><div id="ladLL"></div><div id="ladT">سلّم التوفير · جنيه</div><div id="ladR"></div></div>
 
  <section id="intro" onpointerdown="introMusic()">
   <div class="hostbg"></div>
@@ -178,8 +186,8 @@ button{font-family:inherit;cursor:pointer}
  <canvas id="conf" width="1600" height="900"></canvas>
 </div>
 <div id="rot">لف الموبايل بالعرض عشان تشوف اللعبة كاملة 📱↻</div>
-<script src="../js/config.js?v=1.12.1"></script>
-<script src="../js/api.js?v=1.12.1"></script>
+<script src="../js/config.js?v=1.12.2"></script>
+<script src="../js/api.js?v=1.12.2"></script>
 <script>
 {
 const $=id=>document.getElementById(id);window.$=$;
@@ -246,14 +254,17 @@ function voice(k){if(!sndOn)return null;const a=cue('v_'+k,{vol:1});if(a&&curBed
 /* ---------- camera cuts: wide studio ↔ Rashad close-ups ---------- */
 function cam(k){const c=$('cam');if(!k){c.classList.remove('on');return}c.style.backgroundImage='var(--c'+k+')';c.classList.add('on')}
 function dim(on){$('studio').classList.toggle('dim',on);$('cam').classList.toggle('dim',on)}
-function tint(){$('tint').className=lv>=10?'t3':lv>=5?'t2':''}
+function tint(){}  // lighting by level removed (Omar, 20 Dec 2026)
 ['think','happy','sad'].forEach(k=>{const i=new Image();i.src='../assets/mil/cu-'+k+'.jpg'});
 
 /* ---------- presentation helpers ---------- */
 let sayT;
 function say(t,ms){$('say').textContent=t;$('strap').classList.add('on');clearTimeout(sayT);if(ms)sayT=setTimeout(()=>$('strap').classList.remove('on'),ms)}
 function btns(b){$('btns').innerHTML=b.map(x=>`<button class="big ${x[2]||''}" onclick="${x[1]}"><i>${x[0]}</i></button>`).join('')}
-function ladder(show){$('ladR').innerHTML=PR.map((p,i)=>i).reverse().map(i=>`<div class="r ${i==lv?'cur':''} ${i<lv?'done':''} ${[4,9,14].includes(i)?'ms':''}"><span class="n">${i+1}</span><span class="dm"></span><span>${i==14?'1 MILLION':f(PR[i])}</span></div>`).join('');if(show!=null)$('lad').classList.toggle('on',show)}
+function ladder(show,from){const at=from!=null&&from>=0?from:lv;const rows=k=>PR.map((p,i)=>i).reverse().map(i=>`<div class="r ${i==k?'cur':''} ${i<k||(k!=lv&&i<=k)?'done':''} ${[4,9,14].includes(i)?'ms':''}"><span class="n">${i+1}</span><span class="dm"></span><span>${i==14?'1 MILLION':f(PR[i])}</span></div>`).join('');
+ const hi=$('ladHi'),top=k=>118+(14-k)*42;const used=typeof llUsed=='object'?llUsed:{};$('ladLL').innerHTML=[['aud','👥'],['phone','📞'],['fifty','50:50']].map(x=>`<span class="${used[x[0]]?'x':''}">${x[1]}</span>`).join('');$('ladR').innerHTML=rows(at);hi.style.transition='none';hi.style.top=top(at)+'px';void hi.offsetWidth;hi.style.transition='';
+ if(show!=null)$('lad').classList.toggle('on',show);
+ if(at!==lv)setTimeout(()=>{hi.style.top=top(lv)+'px';setTimeout(()=>{$('ladR').innerHTML=rows(lv)},450)},1100)}  // the orange bar climbs from the question just answered to the next one (Omar, 20 Dec 2026)
 function clearBoard(){['qrow','ar1','ar2'].forEach(r=>$(r).classList.remove('on'));$('clock').classList.remove('on');$('pan').hidden=true;btns([])}
 function sweep(){$('stage').classList.remove('sweep');void $('stage').offsetWidth;$('stage').classList.add('sweep')}
 
@@ -279,10 +290,10 @@ window.start=async()=>{ac();introOn=true;goLandscape();
   $('intro').hidden=true;return showMsg(errTxt(e),'جرّب تاني','retryStart()')}
  $('intro').hidden=true;$('end').hidden=true;stopAll();llUsed=s.ll||{};['l50','lph','lau'].forEach((k,i)=>$(k).disabled=!!llUsed[['fifty','phone','aud'][i]]);
  lv=s.lv;phase='open';$('studio').classList.add('zoom');sweep();pstrap();tint();
- if(s.resumed){cam('happy');say('أهلاً تاني يا '+FN()+'! نكمّل من السؤال رقم '+(lv+1)+'…');ladder(true);await wait(2600);ladder(false);await wait(400);return ask(s)}
+ if(s.resumed){cam('happy');say('أهلاً تاني يا '+FN()+'! نكمّل من السؤال رقم '+(lv+1)+'…');await wait(1500);cam(null);ladder(true);await wait(2600);ladder(false);await wait(400);return ask(s)}
  sfx('letsplay');preload(0);
  cam('happy');voice('welcome');say('أهلاً بيك يا '+FN()+' في «من سيوفر المليون»… 15 سؤال بيفصلونا عن توفير المليون!');
- ladder(true);await wait(3800);ladder(false);await wait(700);ask(s)};
+ await wait(2000);cam(null);ladder(true);await wait(3200);ladder(false);await wait(700);ask(s)};
 window.retryStart=()=>{$('end').hidden=true;$('intro').hidden=false;start()};
 function showMsg(t,b,fn){phase='end';$('end').hidden=false;$('end').innerHTML=`<div class="cta" style="animation-delay:0s"><p style="font-size:34px;max-width:1000px;line-height:1.6">${t}</p><button class="big" onclick="${fn}"><i>${b}</i></button>${fn==='home()'?'':'<button class="big k" onclick="home()"><i>🏠 التطبيق</i></button>'}</div>`}
 function showDone(){const m=ME&&ME.me||{};showMsg(m.milPts!=null?`إنت لعبتها خلاص 🎬<br>وفّرت <b style="color:var(--gold)">${f(m.milPrize||0)} جنيه</b> وأخدت <b style="color:var(--gold)">${m.milPts} نقطة</b> لفريقك.`:ERRS.mil_done,'🏠 ارجع للتطبيق','home()')}
@@ -294,7 +305,7 @@ async function ask(s){
  $('qt').textContent=q.text;$('qt').style.fontSize=q.text.length>110?'26px':q.text.length>75?'30px':'';
  q.opts.forEach((t,i)=>{const a=$('a'+i);a.className='loz ans';a.firstChild.style.fontSize=t.length>44?'21px':t.length>32?'24px':'';a.firstChild.innerHTML=`<b>${L[i]}:</b><span></span>`;a.firstChild.lastChild.textContent=t;if(cur.removed.includes(i))a.classList.add('gone')});
  await wait(1200);dim(true);$('qrow').classList.add('on');await wait(1100);
- $('ar1').classList.add('on');await wait(500);$('ar2').classList.add('on');await wait(400);
+ $('ar1').classList.add('on');await wait(500);$('ar2').classList.add('on');await wait(400);cam(null);  // wide shot: Rashad in his chair while the player thinks
  tm=timeLim;clock();$('clock').classList.add('on');bed(lv==0||lv>=5?1500:400);phase='q';lock=false;
  btns([['💰 انسحب'+(lv?' بتوفير '+f(PR[lv-1]):''),'walk()','k']]);
  if(!HINTED){$('hint').hidden=false}
@@ -322,7 +333,7 @@ async function reveal(i,r){
   await wait(2600);$('amt').classList.remove('on');btns([['السؤال اللي بعده ▶','nextQ()']])}
  else{const to=wasTimeout;wrongCue(wasTimeout);wasTimeout=false;dim(false);cam('sad');setTimeout(()=>voice(to?'timeup':'wrong'),1200);say((i<0?'الوقت خلص! ':'للأسف الإجابة الصحيحة «'+L[ci]+'». ')+(r.expl||''));
   btns([['النتيجة','lose()']])}}
-window.nextQ=async()=>{if(phase=='next'||!NEXT)return;phase='next';btns([]);clearBoard();lv=NEXT.lv;ladder(true);await wait(2300);ladder(false);await wait(500);ask(NEXT)};
+window.nextQ=async()=>{if(phase=='next'||!NEXT)return;phase='next';btns([]);clearBoard();lv=NEXT.lv;cam(null);dim(false);ladder(true,lv-1);await wait(3000);ladder(false);await wait(500);ask(NEXT)};
 window.lose=()=>end(END);
 window.walk=async()=>{if(lock)return;lock=true;clearInterval(tmr);btns([]);voice('walk');say('متأكد يا '+FN()+' إنك عايز تنسحب وتوفيرك '+f(lv?PR[lv-1]:0)+' جنيه؟');
  btns([['✔ أيوه، انسحب','doWalk()'],['✋ لأ، كمّل','cancelWalk()','k']])};
@@ -394,6 +405,6 @@ function burst(n){const c=$('conf'),x=c.getContext('2d');const P=Array.from({len
 
 /* ---------- presenter keys: 1-4 اختيار · Enter نهائي · L السلّم · M صوت · F شاشة كاملة · N التالي ---------- */
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k>='1'&&k<='4')sel(+k-1);else if(k=='enter'&&pend>=0)final();else if(k=='l')$('lad').classList.toggle('on');else if(k=='m')toggleSnd();else if(k=='f')fs();else if(k=='n'&&$('btns').textContent.includes('اللي بعده'))nextQ()});
-ladder();
+ladder();window._ladder=ladder;
 }
 </script></body></html>

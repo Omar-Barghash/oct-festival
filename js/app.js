@@ -408,7 +408,7 @@
         // «من سيوفر المليون» — admins & moderators (Omar, 20 Dec 2026)
         return API.call('milBoard', { staffToken: (staffSession() || {}).token }).then(function (m) {
           var st = m.stats || {}, PR = [100, 200, 300, 500, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 125000, 250000, 500000, 1000000];
-          var x = '<div class="keyrow"><span style="--c:#ffd24a">لعبوا ' + (st.people || 0) + '</span><span style="--c:#7fe3f0">متوسط الوصول: سؤال ' + (st.avgLevel || 0) + '</span><span style="--c:#9fe8b3">كسبوا المليون ' + (st.won || 0) + '</span></div>';
+          var x = '<div class="keyrow"><span style="--c:#ffd24a">لعبوا ' + (st.people || 0) + '</span><span style="--c:#7fe3f0">متوسط الوصول: سؤال ' + (st.avgLevel || 0) + '</span><span style="--c:#9fe8b3">وفّروا المليون ' + (st.won || 0) + '</span></div>';
           x += !(m.top || []).length ? '<div class="empty">لسه محدش لعب «من سيوفر المليون» 💰</div>' : '<ol class="lb">' + m.top.map(function (r, i) {
             return '<li class="' + (i === 0 ? 'top1' : '') + '"><span class="n">' + (['🥇', '🥈', '🥉'][i] || i + 1) + '</span><span class="who"><b>' + esc(r.name) + '</b><small>' + (r.team ? 'فريق ' + r.team + ' · ' + esc(r.studio) + ' · ' : '') + 'جاوب ' + r.level + ' صح · ' + r.pts + ' نقطة</small></span><span class="sc">' + (r.level ? PR[r.level - 1].toLocaleString('en-US') + '<small style="display:block;font-size:10px">توفير</small>' : 0) + '</span></li>';
           }).join('') + '</ol>';

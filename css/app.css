@@ -120,6 +120,9 @@ input:focus,select:focus{outline:none;border-color:var(--gold)}
 .tabs{display:flex;gap:6px;margin:10px 0;background:#0007;border-radius:30px;padding:4px;border:1px solid var(--gold2)}
 .tabs button{flex:1;border:0;background:none;color:var(--mute);font-weight:800;padding:9px 6px;border-radius:30px;cursor:pointer;font-size:14px}
 .tabs button.on{background:var(--gold);color:#3a2600}
+#bTabs{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#bTabs::-webkit-scrollbar{display:none}
+#bTabs button{flex:none;white-space:nowrap;padding:9px 13px;font-size:13.5px}
 .lb{list-style:none;padding:0;margin:0}
 .lb li{display:flex;align-items:center;gap:10px;padding:10px 8px;border-bottom:1px solid var(--line)}
 .lb li .n{width:34px;text-align:center;font-weight:900;color:var(--gold);font-size:18px;flex:none}
