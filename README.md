@@ -1,4 +1,4 @@
-# مهرجان OCT السينمائي · OCT Film Festival app (v1.12.1)
+# مهرجان OCT السينمائي · OCT Film Festival app (v1.12.2)
 
 The festival app for the Mars OCT HSE Day (Tue 22 Dec 2026). Built by BGS Group / Evexía (Abkarino).
 One link for everyone: associates register, play «جحيم تحت الماء», and follow the scoreboard;

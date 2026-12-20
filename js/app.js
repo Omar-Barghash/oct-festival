@@ -116,7 +116,7 @@
     } else {
       rows.push({ k: 'sep', from: '09:30', to: '16:20', title: 'محطات سينما السلامة والاستدامة وOCT Got Talent', note: 'اختار فريقك من «سجّل» عشان تشوف مواعيد فريقك بالظبط.' });
     }
-    rows.push({ k: 'big', from: '16:30', to: '17:00', title: 'الختام وجوايز الأوسكار', note: 'على المسرح · أحسن فريق وأحسن أسوشيت وتماثيل «النجم»', img: 'assets/agenda/gt.jpg', wide: true });
+    rows.push({ k: 'big', from: '16:30', to: '17:00', title: 'الختام وجوايز الأوسكار', note: 'على المسرح · أحسن فريق وأحسن أسوشيت وتماثيل «النجم»', img: 'assets/lockup-primary.png', wide: true });
     return rows;
   }
   function renderAgenda() {
