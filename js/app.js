@@ -872,7 +872,7 @@
     var b = e.target.closest('[data-admin]'); if (!b) return;
     $('adminOut').textContent = '…';
     API.call(b.dataset.admin, { staffToken: STAFF.token }).then(function (r) {
-      $('adminOut').textContent = '✓ تم' + (r.imported != null ? ': ' + r.imported + ' شخص من الكوادر' : '') + (r.teams != null ? ': ' + r.teams + ' فريق' : '');
+      $('adminOut').textContent = '✓ تم' + (r.imported != null ? ': ' + r.imported + ' شخص من الكوادر' : '') + (r.teams != null ? ': ' + r.teams + ' فريق' : '') + (b.dataset.admin === 'aiImport' ? ': ' + r.imported + ' تقييم' : '');
       if (b.dataset.admin === 'syncTeams') CFG = null;
     }).catch(function (e2) { $('adminOut').textContent = err(e2); });
   });
