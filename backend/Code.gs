@@ -340,22 +340,21 @@ var API = {
     var run = milRun_(who.mobile);
     if (run) return milPub_(run, { resumed: true });
     if (!MIL.bank().length) return { ok: false, error: 'game_closed' };
+    CacheService.getScriptCache().remove('millast_' + mainOf_(who.mobile));
     run = { m: who.mobile, lv: 0, used: [], ll: {}, t0: Date.now(), test: test, attempt: test ? 0 : gameAttempt_('mil_att_', who.mobile, true) };
     MIL.next(run); milSave_(run);
     return milPub_(run, { resumed: false });
   },
   milAnswer: function (p) {
-    var who = auth_(p), run = milRun_(who.mobile);
+    // Omar 20 Dec 2026 (محمد إسماعيل، سؤال COP27): a retry after a dropped reply must NOT be judged against the NEXT question.
+    // The app sends the level it is answering; a repeat for the same level gets the first reply back, unchanged.
+    var who = auth_(p), hasLv = p.lv !== undefined && p.lv !== '' && p.lv !== null, plv = +p.lv;
+    var run = milRun_(who.mobile), last = milLast_(who.mobile);
+    if (hasLv && last && last.lv === plv && (!run || run.t0 === last.t0)) return last.res;
     if (!run) return gameDone_('game:mil:', who.mobile) ? { ok: false, error: 'mil_done' } : { ok: false, error: 'run_expired' };
-    var s = settings_(), cur = run.q, ci = cur.perm.indexOf(0), choice = +p.choice;
-    var late = Date.now() - cur.at > (MIL.time(run.lv) + (cur.extra || 0) + (+s.mil_grace_sec || 20)) * 1000;
-    var q = MIL.byId(cur.id), good = !late && choice === ci && choice >= 0;
-    var res = { correct: good, correctIdx: ci, expl: q ? String(q.expl || '') : '', timeUp: late || choice < 0 };
-    if (!good) { res.end = milFinish_(run, late || choice < 0 ? 'time_up' : 'wrong'); return res; }
-    run.lv++;
-    if (run.lv >= 15) { res.end = milFinish_(run, 'won'); return res; }
-    MIL.next(run); milSave_(run);
-    var pub = milPub_(run, {}); res.lv = pub.lv; res.q = pub.q; res.time = pub.time;
+    if (hasLv && run.lv !== plv) return { ok: false, error: 'run_expired' };
+    var lvNow = run.lv, t0 = run.t0, res = milJudge_(run, p);
+    milLastSave_(who.mobile, { lv: lvNow, t0: t0, res: res });
     return res;
   },
   milLL: function (p) {
@@ -646,6 +645,20 @@ var MIL = (function () {
   }
   return { PRIZE: PRIZE, bank: bank, byId: byId, time: time, next: next, lifeline: lifeline, result: result };
 })();
+function milJudge_(run, p) {
+  var s = settings_(), cur = run.q, ci = cur.perm.indexOf(0), choice = +p.choice;
+  var late = Date.now() - cur.at > (MIL.time(run.lv) + (cur.extra || 0) + (+s.mil_grace_sec || 20)) * 1000;
+  var q = MIL.byId(cur.id), good = !late && choice === ci && choice >= 0;
+  var res = { correct: good, correctIdx: ci, expl: q ? String(q.expl || '') : '', timeUp: late || choice < 0 };
+  if (!good) { res.end = milFinish_(run, late || choice < 0 ? 'time_up' : 'wrong'); return res; }
+  run.lv++;
+  if (run.lv >= 15) { res.end = milFinish_(run, 'won'); return res; }
+  MIL.next(run); milSave_(run);
+  var pub = milPub_(run, {}); res.lv = pub.lv; res.q = pub.q; res.time = pub.time;
+  return res;
+}
+function milLast_(mobile) { var raw = CacheService.getScriptCache().get('millast_' + mainOf_(mobile)); return raw ? JSON.parse(raw) : null; }
+function milLastSave_(mobile, rec) { CacheService.getScriptCache().put('millast_' + mainOf_(mobile), JSON.stringify(rec), 21600); }
 function milRun_(mobile) { var raw = CacheService.getScriptCache().get('milrun_' + mainOf_(mobile)); return raw ? JSON.parse(raw) : null; }
 function milSave_(run) { CacheService.getScriptCache().put('milrun_' + mainOf_(run.m), JSON.stringify(run), 21600); }
 function milPub_(run, extra) {
