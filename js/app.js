@@ -8,7 +8,7 @@
     not_registered: 'محتاج تسجّل الأول.', game_closed: 'اللعبة مقفولة دلوقتي.', huw_done: 'إنت حليتها خلاص ونقطك اتحسبت — كل واحد ليه حل صح واحد بس.', zb_done: 'إنت خلّصتها خلاص ونقطك اتحسبت — كل واحد ليه مرة واحدة محسوبة.', time_up: 'الوقت كان خلص، ماتسجلش.', run_expired: 'المحاولة دي خلص وقتها، ابدأ تاني.',
     too_fast: 'الحل ده أسرع من الطبيعي، ماتسجلش.', bad_pin: 'الرقم السري غلط.', staff_login_expired: 'ادخل بالرقم السري تاني.',
     scoring_closed: 'التسجيل مقفول دلوقتي.', vote_closed: 'التصويت على الفقرة دي اتقفل.', already_voted: 'إنت صوّت للفقرة دي قبل كده ✓', own_team: 'ماينفعش تصوّت لفريقك 😉',
-    act_not_started: 'الفقرة لسه مابدأتش.', act_closed: 'الفقرة اتقفلت، اطلب من رئيس اللجنة يفتحها.', another_live: 'فيه فقرة تانية شغالة، انهيها الأول.', not_live: 'الفقرة مش شغالة.', judges_missing: 'لسه مش كل الحكام سلّموا.', already_started: 'الفقرة بدأت، ماينفعش تتحرك.', bad_device: 'افتح الصفحة من المتصفح العادي.', bad_points: 'السكور برّه الحدود المسموحة.', forbidden: 'مش مسموح لك تسجّل ده.', board_hidden: 'السكوربورد هيظهر قريب 🎬', unknown_action: 'السيرفر لسه مااتحدّثش للنسخة دي — جرّب كمان شوية.'
+    act_not_started: 'الفقرة لسه مابدأتش.', act_closed: 'الفقرة اتقفلت، اطلب من رئيس اللجنة يفتحها.', another_live: 'فيه فقرة تانية شغالة، انهيها الأول.', not_live: 'الفقرة مش شغالة.', judges_missing: 'لسه مش كل الحكام سلّموا.', already_started: 'الفقرة بدأت، ماينفعش تتحرك.', bad_device: 'افتح الصفحة من المتصفح العادي.', bad_points: 'السكور برّه الحدود المسموحة.', forbidden: 'مش مسموح لك تسجّل ده.', board_hidden: 'السكوربورد هيظهر قريب 🎬', form_closed: 'الورقة مقفولة دلوقتي.', too_long: 'الكلام طويل أوي، اختصروا شوية.', bad_data: 'حصلت مشكلة في الورقة، جرّب تاني.', bad_station: 'المحطة مش موجودة.', unknown_action: 'السيرفر لسه مااتحدّثش للنسخة دي — جرّب كمان شوية.'
   };
   function err(e) { var c = e && (e.code || e.message); return ERR[c] || (/fetch|network|http_/i.test(String(c)) ? 'مفيش اتصال. اتأكد من النت وجرّب تاني.' : 'حصلت مشكلة: ' + c); }
   function toast(t) { var x = $('toast'); x.textContent = t; x.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { x.classList.remove('on'); }, 2600); }
@@ -32,6 +32,8 @@
     if (v === 'mil' && !isStaff()) v = 'home';
     if (v === 'agenda' && !isStaff() && !agOpen()) v = 'home';
     if (v === 'agenda' && !isStaff() && !ME) { AFTER_REG = 'agenda'; v = 'register'; }
+    if (v === 'sform' && !isStaff() && !agOpen()) v = 'home';
+    if (v === 'sform' && !isStaff() && !ME) { AFTER_REG = location.hash.slice(1); v = 'register'; }
     if (v === 'mil') { if (ME) { location.href = 'mil/'; return; } AFTER_REG = 'mil'; v = 'register'; }
     if (!$('v-' + v)) v = 'home';
     // scoreboard and «how points work» are for admins only
@@ -54,6 +56,8 @@
     if (v === 'staff') renderStaff();
     if (v === 'vote') renderVote();
     if (v === 'agenda') { renderAgenda(); agTimer = setInterval(paintAgendaNow, 30000); }
+    if (v !== 'sform' && SF && SF.dirty) sfSave(true);
+    if (v === 'sform') renderSform();
   }
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-go]'); if (!t) return;
@@ -79,6 +83,161 @@
       .catch(function (e) { if ((e.code || e.message) === 'not_registered') { ME = null; store(null); $('meCard').innerHTML = meCard(null); } });
   }
 
+
+  // ---------------- station forms: Lifting Permit («الهرم الرابع») + 5 Whys («الحادثة العالمية التالتة») ----------------
+  // Team members type here (one phone per team); the server keeps the latest copy per team; Mickey scores it (Omar, 20 Dec 2026).
+  var SF = null, sfTimer = null;
+  function sfStation() { var m = /[?&]st=(\w+)/.exec(location.hash); return m && STATION_FORMS[m[1]] ? m[1] : 'haram'; }
+  function sfTeam() { return isStaff() ? (+sessionStorage.getItem('octAgTeam') || 1) : ((ME && ME.me && +ME.me.team) || 0); }
+  function sfKey(st, team) { return 'octForm_' + st + '_' + team; }
+  function sfLoadLocal(st, team) { try { return JSON.parse(localStorage.getItem(sfKey(st, team)) || 'null'); } catch (e) { return null; } }
+  function sfStoreLocal() { try { localStorage.setItem(sfKey(SF.st, SF.team), JSON.stringify({ data: SF.data, dirty: SF.dirty, at: Date.now() })); } catch (e) {} }
+  function sfAuth() { return isStaff() ? { staffToken: (staffSession() || {}).token, team: SF.team } : { mobile: ME.mobile, token: ME.token }; }
+  function sfFieldDone(f, v) {
+    if (v == null || v === '') return false;
+    if (f.kind === 'yn') return v.length === f.rows.length && v.every(function (x) { return x; });
+    if (f.kind === 'rows') return v.some(function (r) { return r && (r[0] || r[1]); });
+    if (f.kind === 'list') return v.some(function (x) { return x && String(x).trim(); });
+    if (f.kind === 'multi') return v.length > 0;
+    return String(v).trim() !== '';
+  }
+  function sfPartProgress(p) {
+    var n = 0, d = 0;
+    p.sections.forEach(function (s) { s.fields.forEach(function (f) { n++; if (sfFieldDone(f, SF.data[f.id])) d++; }); });
+    return [d, n];
+  }
+  function sfField(f) {
+    var v = SF.data[f.id], h = '<div class="sff" data-f="' + f.id + '">' + (f.label ? '<label>' + esc(f.label) + '</label>' : '') + (f.hint ? '<div class="hint">' + esc(f.hint) + '</div>' : '');
+    if (f.kind === 'text') h += '<input data-k="v" maxlength="300" value="' + esc(v || '') + '">';
+    else if (f.kind === 'area') h += '<textarea data-k="v" rows="3" maxlength="1500">' + esc(v || '') + '</textarea>';
+    else if (f.kind === 'pick' || f.kind === 'multi') {
+      var arr = f.kind === 'multi' ? (v || []) : [v];
+      h += '<div class="sfopts">' + f.opts.map(function (o, i) { var on = arr.indexOf(String(i)) >= 0; return '<button type="button" data-k="o" data-i="' + i + '" class="' + (on ? 'on' : '') + '">' + (f.kind === 'multi' ? (on ? '☑ ' : '☐ ') : (on ? '● ' : '○ ')) + esc(o) + '</button>'; }).join('') + '</div>';
+    } else if (f.kind === 'yn') {
+      v = v || [];
+      h += '<div class="sfyn">' + f.rows.map(function (r, i) {
+        return '<div class="r"><span>' + esc(r) + '</span><button type="button" data-k="y" data-i="' + i + '" data-y="y" class="' + (v[i] === 'y' ? 'on y' : '') + '">✓ سليم</button><button type="button" data-k="y" data-i="' + i + '" data-y="n" class="' + (v[i] === 'n' ? 'on n' : '') + '">✗ عيب</button></div>';
+      }).join('') + '</div>';
+    } else if (f.kind === 'rows') {
+      v = v || [];
+      var n = Math.max(3, Math.min(f.n, v.filter(function (r) { return r && (r[0] || r[1]); }).length + 1));
+      h += '<div class="sfrows">' + Array.apply(null, Array(n)).map(function (_, i) {
+        var r = v[i] || ['', ''];
+        return '<div class="r"><b>' + (i + 1) + '</b><input data-k="ra" data-i="' + i + '" placeholder="' + esc(f.a) + '" maxlength="200" value="' + esc(r[0]) + '"><input data-k="rb" data-i="' + i + '" placeholder="' + esc(f.b) + '" maxlength="300" value="' + esc(r[1]) + '"></div>';
+      }).join('') + '</div>';
+    } else if (f.kind === 'list') {
+      v = v || [];
+      h += '<div class="sflist">' + Array.apply(null, Array(f.n)).map(function (_, i) {
+        return '<div class="r"><b>' + (i + 1) + '</b><input data-k="l" data-i="' + i + '" maxlength="300" placeholder="' + esc(f.ph ? f.ph[i] : '') + '" value="' + esc(v[i] || '') + '"></div>';
+      }).join('') + '</div>';
+    }
+    return h + '</div>';
+  }
+  function sfFindField(id) { var r = null; SF.def.parts.forEach(function (p) { p.sections.forEach(function (s) { s.fields.forEach(function (f) { if (f.id === id) r = f; }); }); }); return r; }
+  function sfDraw() {
+    var def = SF.def, t = CFG && (CFG.teams || []).filter(function (x) { return +x.no === SF.team; })[0];
+    $('sfHead').innerHTML = '<div class="en" style="font-size:11px;color:var(--gold)">' + esc(def.name) + ' · 22.12.2026</div><h3>' + def.icon + ' ' + esc(def.title) + '</h3><div class="sub">' +
+      (SF.team ? 'فريق ' + SF.team + (t && t.studio ? ' · ' + esc(t.studio) : '') : '') + '</div><div class="hint" style="margin-top:6px">' + esc(def.intro) + '</div>';
+    $('sfTabs').innerHTML = def.parts.map(function (p, i) { var pr = sfPartProgress(p); return '<button type="button" data-p="' + i + '" class="' + (i === SF.part ? 'on' : '') + (pr[0] === pr[1] ? ' full' : '') + '">' + esc(p.tab || p.title.replace(/:.*$/, '')) + '<small>' + pr[0] + '/' + pr[1] + '</small></button>'; }).join('');
+    var p = def.parts[SF.part];
+    $('sfBody').innerHTML = '<h3 class="sfh">' + esc(p.title) + '</h3>' + (p.sub ? '<div class="sub">' + esc(p.sub) + '</div>' : '') +
+      p.sections.map(function (s) { return '<div class="card sfsec"><h4>' + esc(s.title) + '</h4>' + s.fields.map(sfField).join('') + '</div>'; }).join('') +
+      '<div class="sfnav">' + (SF.part > 0 ? '<button type="button" class="btn o" data-p="' + (SF.part - 1) + '">→ اللي قبله</button>' : '<span></span>') +
+      (SF.part < def.parts.length - 1 ? '<button type="button" class="btn o" data-p="' + (SF.part + 1) + '">اللي بعده ←</button>' : '') + '</div>';
+    sfStatus();
+  }
+  function sfStatus(msg) {
+    var s = SF.saved;
+    $('sfState').innerHTML = msg || (SF.dirty ? '<span style="color:#ffb3b3">فيه تعديلات لسه ماتحفظتش على الأبلكيشن</span>' :
+      s ? '✓ محفوظ على الأبلكيشن' + (s.by ? ' · ' + esc(s.by) : '') + (s.updated_at ? ' · ' + esc(String(s.updated_at).slice(11, 16)) : '') : 'لسه ماتحفظش');
+  }
+  function sfChanged() {
+    SF.dirty = true; sfStoreLocal(); sfStatus();
+    var pr = sfPartProgress(SF.def.parts[SF.part]), b = $('sfTabs').querySelector('[data-p="' + SF.part + '"] small'); if (b) b.textContent = pr[0] + '/' + pr[1];
+    clearTimeout(sfTimer); sfTimer = setTimeout(function () { sfSave(true); }, 6000);
+  }
+  function sfSave(auto) {
+    if (!SF || !SF.dirty || SF.busy) return Promise.resolve();
+    SF.busy = true; clearTimeout(sfTimer); if (!auto) $('sfSave').disabled = true;
+    var sent = JSON.stringify(SF.data);
+    return API.call('formSave', Object.assign({ station: SF.st, data: sent }, sfAuth())).then(function (r) {
+      if (JSON.stringify(SF.data) === sent) SF.dirty = false;
+      SF.saved = r.form; sfStoreLocal(); sfStatus(); if (!auto) toast('✓ اتحفظ على الأبلكيشن');
+    }).catch(function (e) { sfStatus('<span style="color:#ffb3b3">ماتحفظش: ' + esc(err(e)) + ' — هنجرّب تاني</span>'); if (!auto) toast(err(e)); clearTimeout(sfTimer); sfTimer = setTimeout(function () { sfSave(true); }, 15000); })
+      .then(function () { SF.busy = false; $('sfSave').disabled = false; });
+  }
+  function renderSform() {
+    var st = sfStation(), team = sfTeam();
+    $('sfPick').style.display = isStaff() ? '' : 'none';
+    if (!team) { SF = null; $('sfHead').innerHTML = '<h3>اختار فريقك الأول</h3><div class="sub">الورقة دي بتتحفظ باسم فريقك. ادخل «سجّل» واختار فريقك.</div>'; $('sfTabs').innerHTML = ''; $('sfBody').innerHTML = '<button class="btn g" data-go="register">سجّل واختار فريقك</button>'; $('sfState').textContent = ''; return; }
+    var loc = sfLoadLocal(st, team);
+    SF = { st: st, team: team, def: STATION_FORMS[st], part: 0, data: (loc && loc.data) || {}, dirty: !!(loc && loc.dirty), saved: null, busy: false };
+    sfDraw();
+    config().then(function () { if (SF && SF.st === st) sfDraw(); }).catch(function () {});
+    if (isStaff()) {
+      var sel = $('sfTeam');
+      config().then(function () {
+        sel.innerHTML = CFG.teams.map(function (t) { return '<option value="' + t.no + '">فريق ' + t.no + ' · ' + esc(t.studio) + '</option>'; }).join('');
+        sel.value = team; sel.onchange = function () { sessionStorage.setItem('octAgTeam', sel.value); renderSform(); };
+      }).catch(function () {});
+    }
+    API.call('formGet', Object.assign({ station: st }, isStaff() ? { staffToken: (staffSession() || {}).token, team: team } : { mobile: ME.mobile, token: ME.token })).then(function (r) {
+      if (!SF || SF.st !== st || SF.team !== team) return;
+      SF.saved = r.form;
+      if (r.form && !SF.dirty) { try { SF.data = JSON.parse(r.form.data || '{}'); } catch (e) {} sfStoreLocal(); sfDraw(); }
+      else sfStatus();
+      if (SF.dirty) sfSave(true);
+    }).catch(function (e) {
+      var c = e.code || e.message;
+      if (c === 'not_registered') { ME = null; store(null); AFTER_REG = location.hash.slice(1); go('register'); return; }
+      sfStatus('<span style="color:#ffb3b3">' + esc(err(e)) + '</span>');
+    });
+  }
+  $('sfTabs').onclick = $('sfBody').onclick = function (e) {
+    if (!SF) return;
+    var p = e.target.closest('[data-p]');
+    if (p) { SF.part = +p.dataset.p; sfDraw(); window.scrollTo(0, $('sfTabs').offsetTop - 10); if (SF.dirty) sfSave(true); return; }
+    var b = e.target.closest('button[data-k]'); if (!b) return;
+    var fid = b.closest('.sff').dataset.f, f = sfFindField(fid), i = b.dataset.i;
+    if (b.dataset.k === 'o') {
+      if (f.kind === 'pick') SF.data[fid] = SF.data[fid] === i ? '' : i;
+      else { var a = (SF.data[fid] || []).slice(), k = a.indexOf(i); if (k >= 0) a.splice(k, 1); else a.push(i); SF.data[fid] = a; }
+    } else if (b.dataset.k === 'y') { var y = (SF.data[fid] || []).slice(); while (y.length < f.rows.length) y.push(''); y[+i] = y[+i] === b.dataset.y ? '' : b.dataset.y; SF.data[fid] = y; }
+    b.closest('.sff').outerHTML = sfField(f); sfChanged();
+  };
+  $('sfBody').oninput = function (e) {
+    if (!SF) return;
+    var el = e.target.closest('[data-k]'); if (!el || el.tagName === 'BUTTON') return;
+    var fid = el.closest('.sff').dataset.f, f = sfFindField(fid), k = el.dataset.k, i = +el.dataset.i;
+    if (k === 'v') SF.data[fid] = el.value;
+    else if (k === 'l') { var l = (SF.data[fid] || []).slice(); l[i] = el.value; SF.data[fid] = l; }
+    else if (k === 'ra' || k === 'rb') {
+      var rr = (SF.data[fid] || []).map(function (x) { return x ? x.slice() : ['', '']; }); while (rr.length <= i) rr.push(['', '']);
+      rr[i][k === 'ra' ? 0 : 1] = el.value; SF.data[fid] = rr;
+      var shown = el.closest('.sfrows').querySelectorAll('.r').length, used = rr.filter(function (r) { return r && (r[0] || r[1]); }).length;
+      if (used >= shown && shown < f.n) { var wrap = document.createElement('div'); wrap.innerHTML = sfField(f); el.closest('.sfrows').appendChild(wrap.querySelector('.sfrows .r:last-child')); }
+    }
+    sfChanged();
+  };
+  $('sfSave').onclick = function () { if (SF && !SF.dirty) { toast('✓ محفوظ خلاص'); return; } sfSave(false); };
+  window.addEventListener('pagehide', function () { if (SF && SF.dirty) sfSave(true); });
+  function sfReadOnly(def, data) {
+    // compact read-only view for the station scorer
+    return def.parts.map(function (p) {
+      return '<div class="sfro"><h4>' + esc(p.title) + '</h4>' + p.sections.map(function (s) {
+        return s.fields.map(function (f) {
+          var v = data[f.id], out = '';
+          if (f.kind === 'yn') out = f.rows.map(function (r, i) { return (v && v[i] === 'y' ? '✓ ' : v && v[i] === 'n' ? '✗ ' : '— ') + esc(r); }).join('<br>');
+          else if (f.kind === 'pick') out = v !== undefined && v !== '' ? esc(f.opts[+v]) : '—';
+          else if (f.kind === 'multi') out = (v || []).map(function (i) { return esc(f.opts[+i]); }).join('، ') || '—';
+          else if (f.kind === 'rows') out = (v || []).filter(function (r) { return r && (r[0] || r[1]); }).map(function (r) { return '• ' + esc(r[0]) + ' ← ' + esc(r[1]); }).join('<br>') || '—';
+          else if (f.kind === 'list') out = (v || []).filter(function (x) { return x; }).map(function (x, i) { return (i + 1) + '. ' + esc(x); }).join('<br>') || '—';
+          else out = v ? esc(v) : '—';
+          return '<div><small>' + esc(f.label || s.title) + '</small><div>' + out + '</div></div>';
+        }).join('');
+      }).join('') + '</div>';
+    }).join('');
+  }
 
   // ---------------- team agenda ----------------
   var AR_D = '٠١٢٣٤٥٦٧٨٩';
@@ -610,7 +769,7 @@
   var SHEET = null;
   function sheetForm(stn, ex) {
     var crit = stn.criteria, judges = [];
-    crit.forEach(function (c) { if (c.judge && c.judge !== 'All' && judges.indexOf(c.judge) < 0) judges.push(c.judge); });
+    crit.forEach(function (c) { if (c.judge && c.judge !== 'All' && c.judge !== AI_JUDGE && judges.indexOf(c.judge) < 0) judges.push(c.judge); });
     SHEET = { crit: crit, marks: Object.assign({}, (ex && ex.marks) || {}), touched: {}, judge: '' };
     var chips = judges.length ? '<div class="jchips">' + [''].concat(judges).map(function (j) { return '<button type="button" data-j="' + j + '"' + (j === '' ? ' class="on"' : '') + '>' + (j ? 'الحكم ' + j : 'كل البنود') + '</button>'; }).join('') + '</div>' : '';
     var html = '<div class="hint">علّم على كل بند. المجموع من 100 بيتحسب لوحده.' + (judges.length ? ' لو أكتر من حكم: كل واحد يختار جزءه ويحفظ، والأبلكيشن بيجمّعهم.' : '') + '</div>' + chips + '<div id="shBody">';
@@ -621,7 +780,9 @@
         '<div class="stxt"><b>' + esc(c.text) + '</b>' + (c.how ? '<small>' + esc(c.how) + '</small>' : '') + '<small class="spts">' + ptsLabel(c) + '</small></div>' + ctrl(c) + '</div>';
     });
     html += (g !== null ? '</div>' : '') + '</div><div class="stotal" id="shTotal"></div>';
+    if (window.STATION_FORMS && STATION_FORMS[stn.id]) html = '<details class="card sfview" id="sfView"><summary>📄 ورقة الفريق على الأبلكيشن (' + esc(STATION_FORMS[stn.id].title) + ')</summary><div id="sfViewBody" class="sub">…</div></details>' + html;
     $('stInputs').innerHTML = html;
+    if ($('sfView')) loadTeamForm(stn.id, curTeam);
     $('stInputs').querySelectorAll('.sitem').forEach(function (el) { paintItem(el); });
     $('stInputs').onclick = function (e) {
       if (!SHEET) return;
@@ -646,6 +807,15 @@
     };
     paintTotal();
   }
+  var AI_JUDGE = 'ميكي';   // criteria Mickey scores from the team's app form; the station scorer can't change them
+  function loadTeamForm(stId, team) {
+    API.call('formView', { staffToken: STAFF.token, station: stId, team: team }).then(function (r) {
+      var b = $('sfViewBody'); if (!b || curTeam !== team) return;
+      if (!r.form) { b.innerHTML = 'الفريق لسه ماكتبش حاجة على الأبلكيشن.'; return; }
+      var d = {}; try { d = JSON.parse(r.form.data || '{}'); } catch (e) {}
+      b.innerHTML = '<div class="hint">أول حفظ: <b>' + esc(String(r.form.first_at).slice(11, 16)) + '</b> · آخر حفظ: <b>' + esc(String(r.form.updated_at).slice(11, 16)) + '</b> · ' + esc(r.form.by || '') + '</div>' + sfReadOnly(STATION_FORMS[stId], d);
+    }).catch(function (e) { var b = $('sfViewBody'); if (b) b.textContent = err(e); });
+  }
   function critById(id) { return SHEET.crit.filter(function (c) { return c.id === id; })[0]; }
   function ptsLabel(c) {
     if (c.type === 'check') return '+' + c.points;
@@ -657,6 +827,7 @@
     return '';
   }
   function ctrl(c) {
+    if (c.judge === AI_JUDGE) return '<span class="sai">ميكي بيقيّمها<br>من ورقة الأبلكيشن</span>';
     if (c.type === 'check' || c.type === 'fail' || c.type === 'bonus') return '<button type="button" class="stog" data-act="tog"></button>';
     if (c.type === 'scale') return '<input class="snum" type="number" inputmode="decimal" min="0" max="' + c.max_count + '">';
     return '<div class="sstep"><button type="button" data-act="-1">−</button><span class="sval"></span><button type="button" data-act="1">+</button></div>';
@@ -684,7 +855,7 @@
     else if (SHEET && $('shTotal')) {
       var send = {}; Object.keys(SHEET.touched).forEach(function (id) { send[id] = SHEET.marks[id] === undefined ? null : SHEET.marks[id]; });
       // checks this scorer can see but left untouched count as «no» (so the total is honest), unless another judge already marked them
-      SHEET.crit.forEach(function (c) { var jd = c.judge; if (SHEET.judge && jd && jd !== 'All' && jd !== SHEET.judge) return; if (!(c.id in send) && !(c.id in SHEET.marks)) send[c.id] = 0; });
+      SHEET.crit.forEach(function (c) { var jd = c.judge; if (jd === AI_JUDGE) return; if (SHEET.judge && jd && jd !== 'All' && jd !== SHEET.judge) return; if (!(c.id in send) && !(c.id in SHEET.marks)) send[c.id] = 0; });
       extra = { marks: send }; pts = STRULES.score(SHEET.crit, Object.assign({}, SHEET.marks, send)).pct;
     }
     else { pts = $('stPts').value; if (pts === '') { $('stErr').textContent = 'اكتب السكور.'; return; } pts = +pts; }

@@ -17,6 +17,12 @@
  *   gt            — OCT Got Talent final score per team (0–100, head of panel / admin)
  *   bonus         — manual bonus/penalty (admin)
  *
+ * v1.13.0 (20 Dec 2026): two stations are filled in by the TEAM in the app (Forms tab, one row per team):
+ *   haram — pre-use inspection of the 5 lifting items + ONE Lifting Permit for the whole task
+ *   ww3   — the 5 Whys investigation sheet for the 5 incidents
+ * Criteria whose judge is «ميكي» are scored by Mickey (Claude) from those forms: Mickey writes rows to the
+ * AIMarks tab and cron() merges them into Marks + Ledger. Station scorers can't change those criteria.
+ *
  * Deploy: Extensions-free standalone project → Deploy → New deployment → Web app,
  * Execute as: Me, Who has access: Anyone. Run setup() once first.
  */
@@ -25,7 +31,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.12.4';
+var VERSION = '1.13.0';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -39,6 +45,8 @@ var TABS = {
   Log: ['time', 'action', 'who', 'detail'],
   Criteria: ['station', 'id', 'group', 'text', 'how', 'type', 'points', 'max_count', 'judge', 'critical', 'order', 'active'],
   Marks: ['key', 'updated_at', 'station', 'team_no', 'marks', 'raw', 'max', 'score', 'by'],
+  Forms: ['key', 'station', 'team_no', 'data', 'first_at', 'updated_at', 'by', 'mobile', 'saves'],   // v1.13.0: team forms typed in the app (Lifting Permit, 5 Whys)
+  AIMarks: ['station', 'team_no', 'marks', 'note', 'by', 'status', 'done_at'],                       // v1.13.0: Mickey's marks, imported by cron into Marks + Ledger
   // v1.8.0 (Omar, 18 Dec 2026): one person on two numbers. alias → main. kind: typo (QR mobile typed with 1–2 digits wrong,
   // same name) or merged (two app accounts of one person). active = TRUE to apply.
   Aliases: ['alias_mobile', 'main_mobile', 'name', 'kind', 'active', 'added_at', 'note'],
@@ -121,32 +129,33 @@ var DEFAULT_CRITERIA = [
   ["rahina", "F01", "أخطاء قاتلة", "دخلوا التانك من غير ما يقروا SDS النيتروجين ويتأكدوا إن القراية صفر", "لو حصلت: الفريق ياخد صفر في المحطة", "fail", 0, 1, "", "Y", 28],
   ["rahina", "F02", "أخطاء قاتلة", "ما عملوش LOTO على محبس النيتروجين اللي ورا التانك", "لو حصلت: الفريق ياخد صفر في المحطة", "fail", 0, 1, "", "Y", 29],
   ["rahina", "X01", "خصومات", "توجيه أو تلقين للفريق من برّه", "لكل مرة", "penalty", -5, 5, "", "N", 30],
-  ["ww3", "W1-1", "1 · أحمد الأشقر — تزحلق على زيت (نظافة وانسكابات)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "", "N", 31],
-  ["ww3", "W1-2", "1 · أحمد الأشقر — تزحلق على زيت (نظافة وانسكابات)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "", "N", 32],
-  ["ww3", "W1-3", "1 · أحمد الأشقر — تزحلق على زيت (نظافة وانسكابات)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 33],
-  ["ww3", "W1-4", "1 · أحمد الأشقر — تزحلق على زيت (نظافة وانسكابات)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 34],
-  ["ww3", "W2-1", "2 · توت عنخ آمون — حريق أوضة الاستراحة (حريق وكهربا)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "", "N", 35],
-  ["ww3", "W2-2", "2 · توت عنخ آمون — حريق أوضة الاستراحة (حريق وكهربا)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "", "N", 36],
-  ["ww3", "W2-3", "2 · توت عنخ آمون — حريق أوضة الاستراحة (حريق وكهربا)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 37],
-  ["ww3", "W2-4", "2 · توت عنخ آمون — حريق أوضة الاستراحة (حريق وكهربا)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 38],
-  ["ww3", "W3-1", "3 · بوب مارلي — وقوع من على سلم (شغل على ارتفاع)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "", "N", 39],
-  ["ww3", "W3-2", "3 · بوب مارلي — وقوع من على سلم (شغل على ارتفاع)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "", "N", 40],
-  ["ww3", "W3-3", "3 · بوب مارلي — وقوع من على سلم (شغل على ارتفاع)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 41],
-  ["ww3", "W3-4", "3 · بوب مارلي — وقوع من على سلم (شغل على ارتفاع)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 42],
-  ["ww3", "W4-1", "4 · غاندي — تكعبل في عدة متسابة (5S)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "", "N", 43],
-  ["ww3", "W4-2", "4 · غاندي — تكعبل في عدة متسابة (5S)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "", "N", 44],
-  ["ww3", "W4-3", "4 · غاندي — تكعبل في عدة متسابة (5S)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 45],
-  ["ww3", "W4-4", "4 · غاندي — تكعبل في عدة متسابة (5S)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 46],
-  ["ww3", "W5-1", "5 · علاء الدين + أشجان — حادثة عربية في الجراج (مرور ومشاة)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "", "N", 47],
-  ["ww3", "W5-2", "5 · علاء الدين + أشجان — حادثة عربية في الجراج (مرور ومشاة)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "", "N", 48],
-  ["ww3", "W5-3", "5 · علاء الدين + أشجان — حادثة عربية في الجراج (مرور ومشاة)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 49],
-  ["ww3", "W5-4", "5 · علاء الدين + أشجان — حادثة عربية في الجراج (مرور ومشاة)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "", "N", 50],
+  ["ww3", "W1-1", "1 · خميس منصور — تزحلق على زيت (نظافة وانسكابات)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "ميكي", "N", 31],
+  ["ww3", "W1-2", "1 · خميس منصور — تزحلق على زيت (نظافة وانسكابات)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "ميكي", "N", 32],
+  ["ww3", "W1-3", "1 · خميس منصور — تزحلق على زيت (نظافة وانسكابات)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "ميكي", "N", 33],
+  ["ww3", "W1-4", "1 · خميس منصور — تزحلق على زيت (نظافة وانسكابات)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "ميكي", "N", 34],
+  ["ww3", "W2-1", "2 · توت عنخ آمون — حريق أوضة الاستراحة (حريق وكهربا)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "ميكي", "N", 35],
+  ["ww3", "W2-2", "2 · توت عنخ آمون — حريق أوضة الاستراحة (حريق وكهربا)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "ميكي", "N", 36],
+  ["ww3", "W2-3", "2 · توت عنخ آمون — حريق أوضة الاستراحة (حريق وكهربا)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "ميكي", "N", 37],
+  ["ww3", "W2-4", "2 · توت عنخ آمون — حريق أوضة الاستراحة (حريق وكهربا)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "ميكي", "N", 38],
+  ["ww3", "W3-1", "3 · بوب مارلي — وقوع من على سلم (شغل على ارتفاع)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "ميكي", "N", 39],
+  ["ww3", "W3-2", "3 · بوب مارلي — وقوع من على سلم (شغل على ارتفاع)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "ميكي", "N", 40],
+  ["ww3", "W3-3", "3 · بوب مارلي — وقوع من على سلم (شغل على ارتفاع)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "ميكي", "N", 41],
+  ["ww3", "W3-4", "3 · بوب مارلي — وقوع من على سلم (شغل على ارتفاع)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "ميكي", "N", 42],
+  ["ww3", "W4-1", "4 · غاندي — تكعبل في عدة متسابة (5S)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "ميكي", "N", 43],
+  ["ww3", "W4-2", "4 · غاندي — تكعبل في عدة متسابة (5S)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "ميكي", "N", 44],
+  ["ww3", "W4-3", "4 · غاندي — تكعبل في عدة متسابة (5S)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "ميكي", "N", 45],
+  ["ww3", "W4-4", "4 · غاندي — تكعبل في عدة متسابة (5S)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "ميكي", "N", 46],
+  ["ww3", "W5-1", "5 · علاء الدين + هويدا — حادثة عربية في الجراج (مرور ومشاة)", "المعيار اللي اتكسر (الأساسي)", "واحد على الأقل من التلاتة في ورقة الحكم", "check", 5, 1, "ميكي", "N", 47],
+  ["ww3", "W5-2", "5 · علاء الدين + هويدا — حادثة عربية في الجراج (مرور ومشاة)", "السبب الجذري (مش «العامل غلطان»)", "لو قالوا «العامل غلطان» وبس = لأ", "check", 5, 1, "ميكي", "N", 48],
+  ["ww3", "W5-3", "5 · علاء الدين + هويدا — حادثة عربية في الجراج (مرور ومشاة)", "إجراء تصحيحي فوري مقبول", "أي إجابة بنفس المعنى", "check", 5, 1, "ميكي", "N", 49],
+  ["ww3", "W5-4", "5 · علاء الدين + هويدا — حادثة عربية في الجراج (مرور ومشاة)", "إجراء وقائي يمنع التكرار", "أي إجابة بنفس المعنى", "check", 5, 1, "ميكي", "N", 50],
   ["lemby", "L01", "المفاتيح", "عدد المفاتيح اللي في وضعها الصح (من 18)", "قارن بخريطة الحكم: تشغيل / قفل / نص", "count", 10, 18, "", "N", 51],
   ["lemby", "X01", "خصومات", "قفلوا حمل نظافة أو سلامة (M2، B7، R1، J3، Q8)", "لكل حمل", "penalty", -25, 5, "", "Y", 52],
   ["lemby", "X02", "خصومات", "قفلوا إضاءة لازم تبقى نص (L7، G2، N5، S6، W4)", "لكل لمبة", "penalty", -15, 5, "", "N", 53],
   ["haram", "P01", "البناء", "عدد أدوار الهرم المكتملة (من 0 لـ 4)", "الهرم 4 أدوار: 4×4 ثم 3×3 ثم 2×2 ثم 1 = 30 كرتونة. الدور يتحسب لو اكتمل", "count", 15, 4, "", "N", 54],
-  ["haram", "P02", "الفحص", "عدد المعدات اللي اتفحصت قبل الاستخدام (من 0 لـ 4)", "الفوركليفت، الهويست، السلينج، الشاكل", "count", 5, 4, "", "N", 55],
-  ["haram", "P03", "التصاريح", "كل رفعة بالفوركليفت أو الهويست ليها تصريح", "مستني السيفتي يحددوا شكل التصريح", "check", 20, 1, "", "N", 56],
+  ["haram", "P02", "الفحص", "عدد المعدات اللي اتفحصت قبل الاستخدام (من 0 لـ 5)", "3 فوركليفت + الونش + البلانكو", "count", 5, 5, "", "N", 55],
+  ["haram", "P03", "التصاريح", "اتفتح تصريح رفع (Lifting Permit) واحد للمهمة كلها قبل أول رفعة", "تصريح واحد بيتكتب على الأبلكيشن وفيه كل الأخطار والاحتياطات — مش تصريح لكل رفعة", "check", 20, 1, "", "N", 56],
+  ["haram", "P04", "التصاريح", "جودة تصريح الرفع (تقييم ميكي)", "ميكي بيقيّم اللي الفريق كتبه في التصريح على الأبلكيشن، من 0 لـ 10: الأخطار، الاحتياطات، المعدات وفحصها، الأدوار والإشارجي، منطقة العزل وممنوع الوقوف تحت الحمل، الأوزان", "scale", 20, 10, "ميكي", "N", 56.5],
   ["haram", "B01", "بونص", "الإشارجي وجّه حركة المعدات", "مش في الستاندرد: لو عملوها ياخدوا بونص", "bonus", 5, 1, "", "N", 57],
   ["haram", "X01", "خصومات", "شيلة غلط على الوزن", "22.5 كجم شخص، 45 كجم اتنين، أكتر = معدة. لكل مرة", "penalty", -5, 10, "", "Y", 58],
   ["haram", "X02", "خصومات", "استخدموا معدة فيها عيب", "لكل مرة", "penalty", -10, 5, "", "Y", 59],
@@ -407,6 +416,7 @@ var API = {
       max = +stn.max_points; key = 'station:' + stationId + ':' + team; source = 'station:' + stationId;
       var crit = criteria_(stationId);
       if (p.marks && typeof p.marks === 'object' && crit.length) {
+        if (st.role !== 'admin') crit.forEach(function (c) { if (c.judge === AI_JUDGE) delete p.marks[c.id]; });   // Mickey's criteria come only from AIMarks
         var sheetRes = saveMarks_(stationId, team, p.marks, st.name, crit);
         pts = Math.round(sheetRes.pct / 100 * max * 10) / 10;
         p.note = sheetRes.raw + ' / ' + sheetRes.max + ' (' + sheetRes.done + ' / ' + sheetRes.total + ' بند)' + (sheetRes.failed ? ' · صفر: خطأ قاتل' : '') + (p.note ? ' · ' + p.note : '');
@@ -429,6 +439,29 @@ var API = {
     log_('score', st.name, key + ' = ' + pts);
     return { saved: key, points: pts, existing: staffScores_(st) };
   },
+
+  // ---- team forms (v1.13.0) ----
+  formGet: function (p) { var c = formCtx_(p, 'get'); return { form: formRow_(c.station, c.team) }; },
+  formView: function (p) { var c = formCtx_(p, 'view'); return { form: formRow_(c.station, c.team) }; },
+  formSave: function (p) {
+    var c = formCtx_(p, 'save');
+    var data = String(p.data || '{}');
+    if (data.length > 45000) return { ok: false, error: 'too_long' };
+    try { if (typeof JSON.parse(data) !== 'object') throw 0; } catch (e) { return { ok: false, error: 'bad_data' }; }
+    var key = 'form:' + c.station + ':' + c.team, sh = ensureTab_('Forms');
+    var lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      delete _cache.Forms;
+      var cur = formRow_(c.station, c.team), now = stamp_();
+      var row = [key, c.station, c.team, data, cur ? cur.first_at : now, now, c.by, c.mobile ? '\'' + c.mobile : '', (cur ? +cur.saves || 0 : 0) + 1];
+      var at = cur ? findRow_(sh, 1, key) : 0;
+      if (at) sh.getRange(at, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+      delete _cache.Forms;
+    } finally { lock.releaseLock(); }
+    if (!cur) log_('formOpen', c.by, key);
+    return { form: formRow_(c.station, c.team) };
+  },
+  aiImport: function (p) { staffAdmin_(p); return { imported: importAIMarks_() }; },
 
   // ---- admin ----
   importQR: function (p) { staffAdmin_(p); return { imported: importQR_() }; },
@@ -1002,6 +1035,7 @@ function cron() {
   try { scanAliases(); } catch (e) { log_('error', 'cron.scanAliases', String(e)); }
   try { importQR_(); } catch (e) { log_('error', 'cron.importQR', String(e)); }
   try { applyMerges_(); } catch (e) { log_('error', 'cron.merges', String(e)); }
+  try { importAIMarks_(); } catch (e) { log_('error', 'cron.aiMarks', String(e)); }
   try { writeScoreboard_(); } catch (e) { log_('error', 'cron.scoreboard', String(e)); }
 }
 
@@ -1204,6 +1238,67 @@ function saveMarks_(stationId, team, sent, by, crit) {
     delete _cache.Marks;
     return res;
   } finally { lock.releaseLock(); }
+}
+// ---- team forms + Mickey's marks (v1.13.0) ----
+var AI_JUDGE = 'ميكي', FORM_STATIONS = ['haram', 'ww3'];
+function ensureTab_(name) {
+  var sh = sheet_(name);
+  if (!sh) { sh = ss_().insertSheet(name); sh.getRange(1, 1, 1, TABS[name].length).setValues([TABS[name]]).setFontWeight('bold'); sh.setFrozenRows(1); sh.setRightToLeft(true); sh.getRange('A:A').setNumberFormat('@'); }
+  return sh;
+}
+function formRow_(station, team) {
+  var r = rows_('Forms').filter(function (x) { return x.key === 'form:' + station + ':' + team; })[0];
+  return r ? { key: r.key, station: String(r.station), team_no: +r.team_no, data: String(r.data || '{}'), first_at: String(r.first_at), updated_at: String(r.updated_at), by: String(r.by || ''), saves: +r.saves || 0 } : null;
+}
+// who is asking, for which station and team. Associates: their own team (form must be open). Admin: any team. Station scorer: view only, own station.
+function formCtx_(p, mode) {
+  var station = String(p.station || '');
+  if (FORM_STATIONS.indexOf(station) < 0) throw new Error('bad_station');
+  if (p.staffToken) {
+    var st = staff_(p), team = +p.team;
+    if (!(st.role === 'admin' || (mode !== 'save' && st.role === 'station' && st.scope === station))) throw new Error('forbidden');
+    if (!teamExists_(team)) throw new Error('bad_team');
+    return { station: station, team: team, by: st.name, mobile: '' };
+  }
+  if (mode === 'view') throw new Error('forbidden');
+  var who = auth_(p);
+  if (!who.team) throw new Error('bad_team');
+  var s = settings_();
+  if (mode === 'save' && s.forms_open !== undefined && s.forms_open !== '' && !truthy_(s.forms_open)) throw new Error('form_closed');
+  return { station: station, team: who.team, by: who.name, mobile: who.mobile };
+}
+// Writes one station score to the Ledger from the merged sheet result (same rule as API.score).
+function stationLedger_(stationId, team, res, by, note) {
+  var stn = rows_('Stations').filter(function (x) { return x.id === stationId; })[0];
+  var max = stn ? +stn.max_points : 100, pts = Math.round(res.pct / 100 * max * 10) / 10;
+  ledgerUpsert_({ key: 'station:' + stationId + ':' + team, category: 'team', source: 'station:' + stationId, team_no: team, mobile: '', name: '', points: pts, max_points: max, by: by,
+    note: (res.raw + ' / ' + res.max + ' (' + res.done + ' / ' + res.total + ' بند)' + (res.failed ? ' · صفر: خطأ قاتل' : '') + (note ? ' · ' + note : '')).slice(0, 300) });
+  return pts;
+}
+// AIMarks rows (station, team_no, marks JSON {criterion id: value}, note) with an empty status are merged into the
+// team's sheet. Only criteria whose judge is «ميكي» are taken. Status becomes done / error: <reason>.
+function importAIMarks_() {
+  var sh = sheet_('AIMarks'); if (!sh || sh.getLastRow() < 2) return 0;
+  var v = sh.getRange(2, 1, sh.getLastRow() - 1, TABS.AIMarks.length).getValues(), n = 0;
+  for (var i = 0; i < v.length; i++) {
+    var r = v[i], status = String(r[5] || '').trim();
+    if (!r[0] || status) continue;
+    var stationId = String(r[0]).trim(), team = +r[1], out;
+    try {
+      if (!teamExists_(team)) throw new Error('bad_team');
+      var crit = criteria_(stationId); if (!crit.length) throw new Error('bad_station');
+      var sent = JSON.parse(String(r[2] || '{}')), mine = {};
+      crit.forEach(function (c) { if (c.judge === AI_JUDGE && c.id in sent) mine[c.id] = sent[c.id]; });
+      if (!Object.keys(mine).length) throw new Error('no_ai_criteria');
+      var res = saveMarks_(stationId, team, mine, String(r[4] || AI_JUDGE), crit);
+      var pts = stationLedger_(stationId, team, res, String(r[4] || AI_JUDGE), String(r[3] || ''));
+      out = ['done · ' + pts, stamp_()]; n++;
+      log_('aiMarks', r[4] || AI_JUDGE, 'station:' + stationId + ':' + team + ' = ' + pts);
+    } catch (e) { out = ['error: ' + String(e && e.message || e), stamp_()]; }
+    sh.getRange(i + 2, 6, 1, 2).setValues([out]);
+  }
+  if (n) { bust_(); try { writeScoreboard_(); } catch (e) {} }
+  return n;
 }
 function ledgerGet_(key) { return rows_('Ledger').filter(function (r) { return r.key === key; })[0] || null; }
 function ledgerUpsert_(o) {

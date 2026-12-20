@@ -10,8 +10,8 @@
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="css/fonts.css?v=1.12.4">
-<link rel="stylesheet" href="css/app.css?v=1.12.4">
+<link rel="stylesheet" href="css/fonts.css?v=1.13.0">
+<link rel="stylesheet" href="css/app.css?v=1.13.0">
 </head>
 <body>
 <div class="curt l"></div><div class="curt r"></div>
@@ -31,6 +31,16 @@
       <span class="tag" id="agTag">جدول يومك · الثلاثاء 22 ديسمبر</span>
       <b class="ruqaa" style="font-size:30px;color:var(--gold)">أجندة فريقك</b>
       <small>اليوم كله من 9 الصبح لـ 5 بالليل: المحطات والمسرح بمواعيد فريقك.</small>
+    </div>
+    <div class="tile big sftile sf-haram" data-go="sform?st=haram">
+      <span class="tag">محطة «الهرم الرابع» · للفريق</span>
+      <b class="ruqaa" style="font-size:28px;color:var(--gold)">فحص المعدات وتصريح الرفع</b>
+      <small>افحصوا الـ 5 معدات وافتحوا تصريح رفع واحد قبل أول رفعة.</small>
+    </div>
+    <div class="tile big sftile sf-ww3" data-go="sform?st=ww3">
+      <span class="tag">محطة «الحادثة العالمية التالتة» · للفريق</span>
+      <b class="ruqaa" style="font-size:28px;color:var(--gold)">ورقة التحقيق · 5 Whys</b>
+      <small>لكل تمثال: إيه اللي حصل، المعايير، الخمس ليه، السبب الجذري والإجراءات.</small>
     </div>
     <div class="tile big miltile staffonly" data-go="mil">
       <span class="tag">للأدمن والمشرفين بس دلوقتي · تجربة</span>
@@ -68,6 +78,16 @@
   <div class="card staffonly agpick"><label for="agTeam">اعرض أجندة فريق</label><select id="agTeam"></select><div class="hint" id="agGate"></div></div>
   <ol class="agenda" id="agList"></ol>
   <div class="sub" style="text-align:center;margin-top:12px;font-size:12px">نفس المواعيد المطبوعة على تذاكر فريقك. لو فيه حاجة اتغيرت هتلاقيها هنا.</div>
+</section>
+
+<!-- ================= STATION FORMS (team) ================= -->
+<section class="view" id="v-sform">
+  <div class="top"><button class="back" data-go="home">→ رجوع</button><img src="assets/lockup-horizontal.png" alt=""></div>
+  <div class="card staffonly agpick" id="sfPick"><label for="sfTeam">اكتب / اعرض ورقة فريق</label><select id="sfTeam"></select></div>
+  <div class="ticket" id="sfHead"></div>
+  <div class="sftabs" id="sfTabs"></div>
+  <div id="sfBody"></div>
+  <div class="sfbar"><div class="sub" id="sfState"></div><button class="btn g" id="sfSave">💾 احفظ</button></div>
 </section>
 
 <!-- ================= REGISTER ================= -->
@@ -327,15 +347,16 @@
 </div></div>
 <div class="toast" id="toast"></div>
 
-<script src="js/config.js?v=1.12.4"></script>
-<script src="js/agenda.js?v=1.12.4"></script>
-<script src="js/huw-rules.js?v=1.12.4"></script>
-<script src="js/zb-rules.js?v=1.12.4"></script>
-<script src="js/station-criteria.js?v=1.12.4"></script>
-<script src="js/station-rules.js?v=1.12.4"></script>
-<script src="js/api.js?v=1.12.4"></script>
-<script src="js/huw.js?v=1.12.4"></script>
-<script src="js/zb.js?v=1.12.4"></script>
-<script src="js/app.js?v=1.12.4"></script>
+<script src="js/config.js?v=1.13.0"></script>
+<script src="js/agenda.js?v=1.13.0"></script>
+<script src="js/huw-rules.js?v=1.13.0"></script>
+<script src="js/zb-rules.js?v=1.13.0"></script>
+<script src="js/station-criteria.js?v=1.13.0"></script>
+<script src="js/station-rules.js?v=1.13.0"></script>
+<script src="js/station-forms.js?v=1.13.0"></script>
+<script src="js/api.js?v=1.13.0"></script>
+<script src="js/huw.js?v=1.13.0"></script>
+<script src="js/zb.js?v=1.13.0"></script>
+<script src="js/app.js?v=1.13.0"></script>
 </body>
 </html>

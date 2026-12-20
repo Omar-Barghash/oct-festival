@@ -52,7 +52,7 @@ ctx.setup_();
 assert(main.getSheetByName('Ledger') && !main.getSheetByName('Sheet1'), 'tabs created');
 let c = call({ action: 'config' });
 assert.strictEqual(c.teams.length, 2); assert.strictEqual(c.stations.length, 6, 'dawarly is a side activity');
-assert.deepStrictEqual(c.stations.map(s => s.criteria.length), [12, 18, 3, 20, 7, 1]); assert.strictEqual(c.stations[1].name, 'بين التانك والأرض');
+assert.deepStrictEqual(c.stations.map(s => s.criteria.length), [12, 18, 3, 20, 8, 1]); assert.strictEqual(c.stations[1].name, 'بين التانك والأرض');
 // QR import ran in setup: Omar 7 points even before registering
 let b = call({ action: 'board' }); assert.strictEqual(b.associates[0].pts, 7); assert(!('mobile' in b.associates[0]), 'no mobiles on public board');
 // register (Arabic digits, 10-digit, +20 forms)
@@ -337,5 +337,50 @@ console.log('gt OK');
   call({ action: 'milAnswer', mobile: '01011113333', token: r3.token, choice: ci(t3.q) });
   let wk = call({ action: 'milWalk', mobile: '01011113333', token: r3.token }); assert(wk.end.count === 1 && wk.end.prize === 100 && wk.end.points === 2, JSON.stringify(wk));
   console.log('millionaire OK');
+}
+// ---- v1.13.0: team forms + Mickey's marks ----
+{
+  const staffRows = main.getSheetByName('Staff').d;
+  const pinOf = (role, scope) => String(staffRows.find(r => r[1] === role && (!scope || r[2] === scope))[3]);
+  const adm = call({ action: 'staffLogin', pin: pinOf('admin') }).staffToken;
+  const hs = call({ action: 'staffLogin', pin: pinOf('station', 'haram') }).staffToken;
+  const ks = call({ action: 'staffLogin', pin: pinOf('station', 'kenz') }).staffToken;
+  assert.strictEqual(call({ action: 'formGet', mobile: '01225181610', token: tok, station: 'haram' }).form, null);
+  assert.strictEqual(call({ action: 'formSave', mobile: '01225181610', token: tok, station: 'kenz', data: '{}' }).error, 'bad_station');
+  assert.strictEqual(call({ action: 'formSave', mobile: '01225181610', token: 'bad', station: 'haram', data: '{}' }).error, 'not_registered');
+  let fs1 = call({ action: 'formSave', mobile: '01225181610', token: tok, station: 'haram', data: JSON.stringify({ p_req: 'عمر' }) });
+  assert(fs1.ok && fs1.form.team_no === 1 && fs1.form.saves === 1 && fs1.form.by === 'عمر برغش', JSON.stringify(fs1));
+  clock += 60000;
+  let fs2 = call({ action: 'formSave', mobile: '01225181610', token: tok, station: 'haram', data: JSON.stringify({ p_req: 'عمر', p_bank: 'فريد' }) });
+  assert(fs2.form.saves === 2 && fs2.form.first_at === fs1.form.first_at && fs2.form.updated_at !== fs1.form.updated_at, 'first_at kept');
+  assert.strictEqual(main.getSheetByName('Forms').d.filter(r => r[0]).length, 2, 'one row per team + header');
+  assert.strictEqual(JSON.parse(call({ action: 'formGet', mobile: '01225181610', token: tok, station: 'haram' }).form.data).p_bank, 'فريد');
+  assert.strictEqual(call({ action: 'formSave', mobile: '01225181610', token: tok, station: 'haram', data: 'not json' }).error, 'bad_data');
+  // station scorer of the station can view, another station's scorer can't, scorers can't write
+  assert.strictEqual(call({ action: 'formView', staffToken: hs, station: 'haram', team: 1 }).form.saves, 2);
+  assert.strictEqual(call({ action: 'formView', staffToken: ks, station: 'haram', team: 1 }).error, 'forbidden');
+  assert.strictEqual(call({ action: 'formSave', staffToken: hs, station: 'haram', team: 1, data: '{}' }).error, 'forbidden');
+  assert.strictEqual(call({ action: 'formView', mobile: '01225181610', token: tok, station: 'haram' }).error, 'forbidden');
+  assert(call({ action: 'formSave', staffToken: adm, station: 'ww3', team: 2, data: '{"i1_what":"x"}' }).ok, 'admin writes for any team');
+  // forms_open = FALSE closes saving for associates
+  main.getSheetByName('Settings').appendRow(['forms_open', 'FALSE', '']);
+  assert.strictEqual(call({ action: 'formSave', mobile: '01225181610', token: tok, station: 'haram', data: '{}' }).error, 'form_closed');
+  main.getSheetByName('Settings').d.find(r => r[0] === 'forms_open')[1] = 'TRUE';
+  // the haram scorer ticks P01–P03; P04 (Mickey's) sent by a scorer is ignored
+  let sc = call({ action: 'score', staffToken: hs, team: 1, points: 0, marks: { P01: 4, P02: 5, P03: 1, P04: 10 } });
+  assert(sc.ok, JSON.stringify(sc)); assert.strictEqual(sc.points, 84, '105 / 125');
+  // Mickey's row in AIMarks → cron merges it: + P04 5/10 = 10 points → 115 / 125 = 92
+  const aim = main.getSheetByName('AIMarks'); aim.d = [['station', 'team_no', 'marks', 'note', 'by', 'status', 'done_at'], ['haram', 1, '{"P04":5,"P01":0}', 'تصريح كويس بس ناقصه الأوزان', 'ميكي', '', ''], ['ww3', 2, '{"W1-1":1,"W1-2":1}', '', 'ميكي', '', ''], ['haram', 9, '{"P04":5}', '', 'ميكي', '', '']];
+  ctx.reset_(); ctx.cron_();
+  assert.strictEqual(aim.d[1][5], 'done · 92', aim.d[1][5]); assert.strictEqual(aim.d[2][5], 'done · 10', aim.d[2][5]); assert.strictEqual(aim.d[3][5], 'error: bad_team');
+  const led = main.getSheetByName('Ledger').d.find(r => r[0] === 'station:haram:1');
+  assert.strictEqual(led[7], 92); assert(String(led[10]).indexOf('ناقصه الأوزان') > 0, 'note kept');
+  ctx.reset_(); ctx.cron_(); assert.strictEqual(aim.d[1][5], 'done · 92', 'done rows are not imported twice');
+  // a later save by the scorer keeps Mickey's P04 (and P01 from Mickey was ignored: not his criterion)
+  sc = call({ action: 'score', staffToken: hs, team: 1, points: 0, marks: { P02: 4, P04: 0 } });
+  assert.strictEqual(sc.points, 88, '60 + 20 + 20 + 10 = 110 / 125');
+  assert.strictEqual(call({ action: 'aiImport', staffToken: hs }).error, 'forbidden');
+  assert.strictEqual(call({ action: 'aiImport', staffToken: adm }).imported, 0);
+  console.log('forms + AI marks OK');
 }
 console.log('backend OK · board:', JSON.stringify(b.teams.map(t => [t.no, t.total, t.parts])));
