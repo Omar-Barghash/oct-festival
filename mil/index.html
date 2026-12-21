@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#000">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="../assets/icon-192.png">
-<link rel="stylesheet" href="../css/fonts.css?v=1.13.6">
+<link rel="stylesheet" href="../css/fonts.css?v=1.13.8">
 <style>
 :root{--gold:#ffb81c;--org1:#ffa000;--org2:#ff6d00;--green:#11c04b;--sil1:#f4f7ff;--sil2:#8a96b8;--ink:#000}
 *{box-sizing:border-box}
@@ -188,8 +188,8 @@ button{font-family:inherit;cursor:pointer}
  <canvas id="conf" width="1600" height="900"></canvas>
 </div>
 <div id="rot">لف الموبايل بالعرض عشان تشوف اللعبة كاملة 📱↻</div>
-<script src="../js/config.js?v=1.13.6"></script>
-<script src="../js/api.js?v=1.13.6"></script>
+<script src="../js/config.js?v=1.13.8"></script>
+<script src="../js/api.js?v=1.13.8"></script>
 <script>
 {
 const $=id=>document.getElementById(id);window.$=$;
@@ -308,7 +308,7 @@ async function ask(s){
  q.opts.forEach((t,i)=>{const a=$('a'+i);a.className='loz ans';a.firstChild.style.fontSize=t.length>44?'21px':t.length>32?'24px':'';a.firstChild.innerHTML=`<b>${L[i]}:</b><span></span>`;a.firstChild.lastChild.textContent=t;if(cur.removed.includes(i))a.classList.add('gone')});
  await wait(1200);dim(true);$('qrow').classList.add('on');await wait(1100);
  $('ar1').classList.add('on');await wait(500);$('ar2').classList.add('on');await wait(400);cam(null);  // wide shot: Rashad in his chair while the player thinks
- tm=timeLim;clock();$('clock').classList.add('on');bed(lv==0||lv>=5?1500:400);phase='q';lock=false;
+ tm=timeLim;clock();$('clock').classList.add('on');bed(lv==0||lv>=5?1500:400);phase='q';lock=false;showQ(lv);
  btns([['💰 انسحب'+(lv?' بتوفير '+f(PR[lv-1]):''),'walk()','k']]);
  if(!HINTED){$('hint').hidden=false}
  clearInterval(tmr);tmr=setInterval(()=>{if(phase!='q')return;tm--;clock();if(tm<=0){clearInterval(tmr);timeout()}},1000)}
@@ -317,6 +317,7 @@ window.sel=i=>{if(lock||phase!='q'||$('a'+i).classList.contains('gone'))return;h
  voice('final');say(rnd([`«${L[i]}»… إجابة نهائية يا ${FN()}؟`,`متأكد من «${L[i]}»؟ دي إجابتك النهائية؟`,`«${L[i]}»… أقفلها يا ${FN()}؟`]));
  btns([['✔ إجابة نهائية','final()'],['✋ استنى','unsel()','k']])};
 window.unsel=()=>{if(lock||pend<0)return;$('a'+pend).classList.remove('sel');pend=-1;say('براحتك… بس الوقت شغّال');btns([['💰 انسحب'+(lv?' بتوفير '+f(PR[lv-1]):''),'walk()','k']])};
+function showQ(l,k=0){API.call('milShow',Object.assign(AUTH(),{lv:l})).catch(e=>{if(!e.code&&k<3)setTimeout(()=>showQ(l,k+1),1500)})}  // the server starts this question's clock now (Omar 21 Dec 2026)
 async function answer(choice){
  for(;;){try{return await call('milAnswer',{choice,lv})}catch(e){if(e.code){showMsg(errTxt(e),'🏠 ارجع للتطبيق','home()');throw e}
   say('النت فصل… بنحاول تاني');await new Promise(r=>{btns([['↻ إعادة الإرسال','retryAns()']]);window.retryAns=()=>{btns([]);r()}})}}}
