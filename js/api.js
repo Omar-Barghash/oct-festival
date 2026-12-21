@@ -212,10 +212,10 @@ var API = (function () {
         var pub = function (r) { var o = ['إجابة صحيحة (تجربة)', 'إجابة غلط 1', 'إجابة غلط 2', 'إجابة غلط 3']; return { lv: r.lv, time: r.lv < 5 ? 30 : r.lv < 10 ? 45 : 60, ll: r.ll, removed: r.rm || [], q: { text: 'سؤال تجريبي رقم ' + (r.lv + 1) + ' — الإجابة الصحيحة مكتوب عليها «صحيحة»', type: r.lv === 4 ? 'سينما' : 'مناخ', opts: r.perm.map(function (i) { return o[i]; }) } }; };
         var fin = function (r, why) { var n = why === 'won' ? 15 : why === 'walk' ? r.lv : (r.lv >= 10 ? 10 : r.lv >= 5 ? 5 : 0); delete d.mil[mm];
           if (p.staffToken && d.staff[p.staffToken]) return { reason: why, count: n, prize: n ? PRZ[n - 1] : 0, points: n * 2, max: 30, test: true, me: me(d, mm) };
-          var old = d.ledger[key3], better = !old || n * 2 > old.points;
-          if (better) d.ledger[key3] = { category: 'associate', source: 'game:mil', team: d.assoc[mm].team, mobile: mm, name: d.assoc[mm].name, points: n * 2, prize: n ? PRZ[n - 1] : 0 };
-          return { reason: why, count: n, prize: n ? PRZ[n - 1] : 0, points: n * 2, max: 30, best: better ? n * 2 : old.points, improved: better, first: !old, me: me(d, mm) }; };
-        if (a === 'milStart') { if (p.staffToken && d.staff[p.staffToken] && !R) { R = null; } if (R) res = Object.assign(pub(R), { resumed: true }); else { R = d.mil[mm] = Object.assign(mkQ(0), { ll: {} }); res = pub(R); } }
+          var old = d.ledger[key3], att = (d.milAtt = d.milAtt || {})[mm] || 1, raw = n * 2, pen = Math.min(Math.floor(raw / 2), att - 1), pts = raw - pen, better = !old || pts > old.points;
+          if (better) d.ledger[key3] = { category: 'associate', source: 'game:mil', team: d.assoc[mm].team, mobile: mm, name: d.assoc[mm].name, points: pts, prize: n ? PRZ[n - 1] : 0 };
+          return { reason: why, count: n, prize: n ? PRZ[n - 1] : 0, points: pts, raw: raw, penalty: pen, attempt: att, max: 30, best: better ? pts : old.points, improved: better, first: !old, me: me(d, mm) }; };
+        if (a === 'milStart') { if (p.staffToken && d.staff[p.staffToken] && !R) { R = null; } if (R) res = Object.assign(pub(R), { resumed: true }); else { if (!(p.staffToken && d.staff[p.staffToken])) { d.milAtt = d.milAtt || {}; d.milAtt[mm] = (d.milAtt[mm] || 0) + 1; } R = d.mil[mm] = Object.assign(mkQ(0), { ll: {} }); res = pub(R); } }
         else if (!R) fail('run_expired');
         else if (a === 'milWalk') res = { end: fin(R, 'walk') };
         else if (a === 'milLL') { if (R.ll[p.kind]) fail('ll_used'); R.ll[p.kind] = 1; var ci0 = R.perm.indexOf(0), wr = [0, 1, 2, 3].filter(function (i) { return i !== ci0; });
