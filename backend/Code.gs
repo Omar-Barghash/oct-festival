@@ -31,7 +31,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.13.7';
+var VERSION = '1.13.8';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -365,6 +365,14 @@ var API = {
     var res = MIL.lifeline(run, kind); run.ll[kind] = 1; milSave_(run);
     return res;
   },
+  // Omar 21 Dec 2026 (Hader Hasan, LED question): the question clock starts when the player SEES the question, not when the
+  // server hands it over — a player reading the explanation before «السؤال اللي بعده» was judged late on a right answer.
+  milShow: function (p) {
+    var who = auth_(p), run = milRun_(who.mobile);
+    if (!run) return { ok: false, error: 'run_expired' };
+    if (+p.lv === run.lv && !run.q.shown) { run.q.shown = Math.min(Date.now(), run.q.at + 180000); milSave_(run); }
+    return { shown: true };
+  },
   milWalk: function (p) {
     var who = auth_(p), run = milRun_(who.mobile);
     if (!run) return { ok: false, error: 'run_expired' };
@@ -647,7 +655,7 @@ var MIL = (function () {
 })();
 function milJudge_(run, p) {
   var s = settings_(), cur = run.q, ci = cur.perm.indexOf(0), choice = +p.choice;
-  var late = Date.now() - cur.at > (MIL.time(run.lv) + (cur.extra || 0) + (+s.mil_grace_sec || 20)) * 1000;
+  var late = Date.now() - (cur.shown || cur.at) > (MIL.time(run.lv) + (cur.extra || 0) + (+s.mil_grace_sec || 20)) * 1000;
   var q = MIL.byId(cur.id), good = !late && choice === ci && choice >= 0;
   var res = { correct: good, correctIdx: ci, expl: q ? String(q.expl || '') : '', timeUp: late || choice < 0 };
   if (!good) { res.end = milFinish_(run, late || choice < 0 ? 'time_up' : 'wrong'); return res; }
@@ -663,10 +671,10 @@ function milRun_(mobile) { var raw = CacheService.getScriptCache().get('milrun_'
 function milSave_(run) { CacheService.getScriptCache().put('milrun_' + mainOf_(run.m), JSON.stringify(run), 21600); }
 function milPub_(run, extra) {
   var q = MIL.byId(run.q.id), opts = [q.a1, q.a2, q.a3, q.a4].map(String), cur = run.q;
-  var left = Math.max(5, Math.round(MIL.time(run.lv) + (cur.extra || 0) - (Date.now() - cur.at) / 1000));
+  var left = Math.max(5, Math.round(MIL.time(run.lv) + (cur.extra || 0) - (Date.now() - (cur.shown || cur.at)) / 1000));
   var o = { lv: run.lv, time: extra.resumed ? Math.min(left, MIL.time(run.lv)) : MIL.time(run.lv), ll: run.ll, removed: cur.removed || [],
     q: { text: String(q.q), type: String(q.type || 'مناخ'), opts: cur.perm.map(function (i) { return opts[i]; }) } };
-  if (extra.resumed) { o.resumed = true; cur.at = Date.now() - (MIL.time(run.lv) - o.time) * 1000; milSave_(run); }
+  if (extra.resumed) { o.resumed = true; cur.at = Date.now() - (MIL.time(run.lv) - o.time) * 1000; if (cur.shown) cur.shown = cur.at; milSave_(run); }
   return o;
 }
 function milFinish_(run, reason) {

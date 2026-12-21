@@ -353,6 +353,15 @@ console.log('gt OK');
     assert(wn.end.reason === 'won' && wn.end.improved && wn.end.raw === 30 && wn.end.attempt === 3 && wn.end.penalty === 2 && wn.end.points === 28, JSON.stringify(wn.end));
     assert.strictEqual(call({ action: 'me', mobile: M2, token: T2 }).me.milPts, 28, 'better run replaces the best');
     assert.strictEqual(call({ action: 'milBoard', staffToken: ad.staffToken }).top.filter(t => t.tail === M2.slice(-3)).length, 1, 'one row per person'); }
+  // Omar 21 Dec 2026 (Hader Hasan, LED): time spent on the «correct» screen before the next question must not count
+  { const rr = call({ action: 'register', name: 'قارئ الشرح', mobile: '01011114444', team: 1 }), mm = '01011114444', tk = rr.token;
+    let q0 = call({ action: 'milStart', mobile: mm, token: tk }); call({ action: 'milShow', mobile: mm, token: tk, lv: 0 });
+    let a0 = call({ action: 'milAnswer', mobile: mm, token: tk, choice: ci(q0.q), lv: 0 }); assert(a0.correct, JSON.stringify(a0));
+    clock += 120000;   // two minutes reading the explanation
+    assert(call({ action: 'milShow', mobile: mm, token: tk, lv: 1 }).shown);
+    clock += 25000;    // answers inside the 30 seconds after seeing it
+    let a1 = call({ action: 'milAnswer', mobile: mm, token: tk, choice: ci(a0.q), lv: 1 }); assert(a1.correct && !a1.timeUp, JSON.stringify(a1));
+    call({ action: 'milWalk', mobile: mm, token: tk }); }
   // walk away keeps the current level
   const r3 = call({ action: 'register', name: 'منسحب', mobile: '01011113333', team: 1 });
   let t3 = call({ action: 'milStart', mobile: '01011113333', token: r3.token });
