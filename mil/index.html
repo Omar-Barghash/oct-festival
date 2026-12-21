@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#000">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="../assets/icon-192.png">
-<link rel="stylesheet" href="../css/fonts.css?v=1.13.4">
+<link rel="stylesheet" href="../css/fonts.css?v=1.13.5">
 <style>
 :root{--gold:#ffb81c;--org1:#ffa000;--org2:#ff6d00;--green:#11c04b;--sil1:#f4f7ff;--sil2:#8a96b8;--ink:#000}
 *{box-sizing:border-box}
@@ -180,7 +180,7 @@ button{font-family:inherit;cursor:pointer}
  <section id="intro" onpointerdown="introMusic()">
   <div class="hostbg"></div>
   <div class="logo logoimg"><img src="../assets/mil/logo.webp" alt="من سيوفر المليون"></div>
-  <div class="cta"><p>تقديم <b>محمد رشاد</b> · OCT Film Festival · HSE Day 2026</p><button class="big" id="introBtn" onclick="start()"><i>▶ يلا نلعب</i></button><p style="font-size:19px;opacity:.8;max-width:900px;line-height:1.6">مرة واحدة بس محسوبة · كل إجابة صح = نقط ليك ولفريقك · المحطات الآمنة 1,000 و 32,000 · لو النت فصل ارجع وكمّل من نفس السؤال</p><p class="sndhint">🔊 شغّل الصوت وعلّي الموبايل — اللعبة بموسيقى البرنامج الأصلية</p></div>
+  <div class="cta"><p>تقديم <b>محمد رشاد</b> · OCT Film Festival · HSE Day 2026</p><button class="big" id="introBtn" onclick="start()"><i>▶ يلا نلعب</i></button><p style="font-size:19px;opacity:.8;max-width:900px;line-height:1.6">العب براحتك، وأحسن نتيجة ليك هي اللي بتتحسب · كل إجابة صح = نقط ليك ولفريقك · المحطات الآمنة 1,000 و 32,000 · لو النت فصل ارجع وكمّل من نفس السؤال</p><p class="sndhint">🔊 شغّل الصوت وعلّي الموبايل — اللعبة بموسيقى البرنامج الأصلية</p></div>
  </section>
  <section id="end" hidden></section>
 
@@ -188,8 +188,8 @@ button{font-family:inherit;cursor:pointer}
  <canvas id="conf" width="1600" height="900"></canvas>
 </div>
 <div id="rot">لف الموبايل بالعرض عشان تشوف اللعبة كاملة 📱↻</div>
-<script src="../js/config.js?v=1.13.4"></script>
-<script src="../js/api.js?v=1.13.4"></script>
+<script src="../js/config.js?v=1.13.5"></script>
+<script src="../js/api.js?v=1.13.5"></script>
 <script>
 {
 const $=id=>document.getElementById(id);window.$=$;
@@ -276,7 +276,7 @@ let STAFFTOK=null;try{STAFFTOK=(JSON.parse(sessionStorage.getItem('octStaff')||'
 const AUTH=()=>({mobile:ME&&ME.mobile,token:ME&&ME.token,staffToken:STAFFTOK||undefined});
 const MEP=()=>(ME&&ME.me)||{},FN=()=>String(MEP().name||'').trim().split(/\s+/)[0]||'يا نجم';
 function pstrap(){const m=MEP();$('pName').textContent=m.name||'';$('pTeam').textContent=m.team?'· فريق '+m.team+(m.studio?' · '+m.studio:''):'';$('pstrap').classList.toggle('on',!!m.name)}
-const ERRS={not_registered:'محتاج تسجّل في التطبيق الأول.',game_closed:'اللعبة مقفولة دلوقتي.',mil_done:'إنت لعبتها خلاص ونقطك اتحسبت — كل واحد ليه مرة واحدة.',run_expired:'المحاولة دي خلص وقتها.',ll_used:'وسيلة المساعدة دي استخدمتها قبل كده.'};
+const ERRS={not_registered:'محتاج تسجّل في التطبيق الأول.',game_closed:'اللعبة مقفولة دلوقتي.',mil_done:'حصلت مشكلة… جرّب تاني.',run_expired:'المحاولة دي خلص وقتها.',ll_used:'وسيلة المساعدة دي استخدمتها قبل كده.'};
 const errTxt=e=>ERRS[e&&(e.code||e.message)]||(/http_|Failed|NetworkError|Load failed/i.test(String(e&&e.message))?'مفيش اتصال بالنت… جرّب تاني':'حصلت مشكلة… جرّب تاني');
 let NEXT=null,END=null,timeLim=30,llUsed={};
 async function call(a,p,tries=3){let e;for(let i=0;i<tries;i++){try{return await API.call(a,Object.assign(AUTH(),p||{}))}catch(x){e=x;if(x.code)throw x;await wait(1200*(i+1))}}throw e}
@@ -323,7 +323,7 @@ async function answer(choice){
 window.final=async()=>{if(lock||pend<0)return;lock=true;phase='lock';clearInterval(tmr);finalCue();btns([]);hideHint();cam('think');
  say(lv<5?'خلّينا نشوف…':rnd(['السؤال ده يوفّر '+f(PR[lv])+'… ولو غلط توفيرك يرجع لـ '+f(lv>=10?PR[9]:lv>=5?PR[4]:0),'لحظة…','الإجابة الصحيحة هي…']));
  const [r]=await Promise.all([answer(pend),wait(lv<5?2200:lv<10?3600:5200)]);reveal(pend,r)};
-let wasTimeout=false;async function timeout(){if(lock)return;lock=true;phase='lock';wasTimeout=true;const r=await answer(-1);reveal(-1,r)}
+let wasTimeout=false;async function timeout(){if(lock)return;if(pend>=0){lock=true;phase='lock';btns([]);hideHint();const i=pend,r=await answer(i);return reveal(i,r)}lock=true;phase='lock';wasTimeout=true;const r=await answer(-1);reveal(-1,r)}
 async function reveal(i,r){
  const ci=r.correctIdx,good=r.correct;$('clock').classList.remove('on');NEXT=r.q?{lv:r.lv,q:r.q,time:r.time}:null;END=r.end||null;
  $('a'+ci).classList.add('ok','flash');
@@ -349,8 +349,8 @@ function end(e,walked){phase='end';clearInterval(tmr);stopBed();clearBoard();$('
  $('end').hidden=false;$('end').innerHTML=`<div class="logo" style="width:230px;height:230px;animation-duration:1s"><div class="r1"></div><div class="r2" style="background:var(--host) 78% 18%/420% no-repeat"></div></div>
  <div class="cta" style="animation-delay:.4s;margin-top:20px"><p style="font-size:32px">${win?'🎉 مبروك… وفّرت المليون!':walked?'انسحاب ذكي 👌':'انتهت اللعبة'}</p>
  <div style="width:640px;height:100px;position:relative"><div class="loz" style="opacity:1;transform:none;margin:0;height:100%"><i style="justify-content:center;flex-direction:column"><span style="font:600 52px Oswald,Arial,sans-serif;color:var(--gold)">${f(e.prize)} جنيه توفير</span></i></div></div>
- <p style="font-size:30px">${e.test?'🧪 تجربة أدمن — النقط مابتتحسبش':'+<b>'+e.points+'</b> نقطة اتحسبت ليك ولفريقك ✔'}</p><p>لقبك: <b>${TT(e.count)}</b></p>
- <div style="display:flex;gap:16px">${e.test?'<button class="big" onclick="location.reload()"><i>↻ العب تاني</i></button>':''}<button class="big" onclick="shareCard()"><i>📤 شارك نتيجتك</i></button><button class="big k" onclick="home()"><i>🏠 ارجع للتطبيق</i></button></div></div>`}
+ <p style="font-size:30px">${e.test?'🧪 تجربة أدمن — النقط مابتتحسبش':e.improved===false?'أحسن نتيجة ليك فضلت <b>'+e.best+'</b> نقطة ✔ — حاول تاني وكسّرها!':(e.first===false?'🔥 رقم قياسي جديد ليك! ':'')+'+<b>'+e.points+'</b> نقطة اتحسبت ليك ولفريقك ✔'}</p><p>لقبك: <b>${TT(e.count)}</b></p>
+ <div style="display:flex;gap:16px"><button class="big" onclick="location.reload()"><i>↻ العب تاني</i></button><button class="big" onclick="shareCard()"><i>📤 شارك نتيجتك</i></button><button class="big k" onclick="home()"><i>🏠 ارجع للتطبيق</i></button></div></div>`}
 
 /* ---------- shareable result card (WhatsApp / status) ---------- */
 let LAST=null;

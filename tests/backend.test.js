@@ -321,7 +321,7 @@ console.log('gt OK');
   clock += 200000;
   let w = call({ action: 'milAnswer', mobile: M2, token: T2, choice: ci(q) });
   assert(!w.correct && w.timeUp && w.end.count === 5 && w.end.prize === 1000 && w.end.points === 10, JSON.stringify(w.end));
-  assert.strictEqual(call({ action: 'milStart', mobile: M2, token: T2 }).error, 'mil_done', 'one counted run');
+  assert(w.end.first && w.end.improved && w.end.best === 10, JSON.stringify(w.end));
   assert.strictEqual(call({ action: 'me', mobile: M2, token: T2 }).me.milPts, 10);
   const ad2 = ad;
   const mb = call({ action: 'milBoard', staffToken: ad2.staffToken });
@@ -333,7 +333,17 @@ console.log('gt OK');
   let te = call({ action: 'milWalk', mobile: M2, token: T2, staffToken: ad.staffToken }); assert(te.end.test && te.end.points === 2, JSON.stringify(te));
   assert.strictEqual(call({ action: 'me', mobile: M2, token: T2 }).me.milPts, 10, 'real score untouched');
   assert.strictEqual(call({ action: 'milBoard', staffToken: ad.staffToken }).stats.tests, 1);
-  assert.strictEqual(call({ action: 'milStart', mobile: M2, token: T2 }).error, 'mil_done', 'still one run for normal play');
+  // Omar 21 Dec 2026: everyone can play again; a worse run keeps the best, a better run replaces it
+  { let r1 = call({ action: 'milStart', mobile: M2, token: T2 }); assert(r1.q && r1.lv === 0 && !r1.error, JSON.stringify(r1));
+    let lw = call({ action: 'milAnswer', mobile: M2, token: T2, choice: (ci(r1.q) + 1) % 4, lv: 0 });
+    assert(!lw.correct && lw.end.points === 0 && lw.end.improved === false && lw.end.best === 10, JSON.stringify(lw.end));
+    assert.strictEqual(call({ action: 'me', mobile: M2, token: T2 }).me.milPts, 10, 'worse run never lowers the best');
+    let r2 = call({ action: 'milStart', mobile: M2, token: T2 }), qq = r2.q;
+    for (let i = 0; i < 14; i++) { const a = call({ action: 'milAnswer', mobile: M2, token: T2, choice: ci(qq), lv: i }); assert(a.correct, JSON.stringify(a)); qq = a.q; }
+    let wn = call({ action: 'milAnswer', mobile: M2, token: T2, choice: ci(qq), lv: 14 });
+    assert(wn.end.reason === 'won' && wn.end.improved && wn.end.points === 30, JSON.stringify(wn.end));
+    assert.strictEqual(call({ action: 'me', mobile: M2, token: T2 }).me.milPts, 30, 'better run replaces the best');
+    assert.strictEqual(call({ action: 'milBoard', staffToken: ad.staffToken }).top.filter(t => t.tail === M2.slice(-3)).length, 1, 'one row per person'); }
   // walk away keeps the current level
   const r3 = call({ action: 'register', name: 'منسحب', mobile: '01011113333', team: 1 });
   let t3 = call({ action: 'milStart', mobile: '01011113333', token: r3.token });
