@@ -31,7 +31,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.13.6';
+var VERSION = '1.13.7';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -705,8 +705,9 @@ function computeBoard_() {
   var teams = {};
   rows_('Teams').filter(function (t) { return truthy_(t.active); }).forEach(function (t) {
     // team size cap (Omar, 18 Dec 2026): a team bigger than the cap (15) keeps all its people, but its score × cap / size
-    var size = +t.size || +t.members || 0, cap = +s.team_size_cap || 15;
-    teams[+t.team_no] = { no: +t.team_no, studio: String(t.studio || ''), film: String(t.film || ''), size: size, factor: size > cap ? cap / size : 1,
+    // Omar 21 Dec 2026: the size is AUTOMATIC — the bigger of the sheet's size (or the form's members) and the people who actually scored for the team in the app
+    var size = +t.size || +t.members || 0;
+    teams[+t.team_no] = { no: +t.team_no, studio: String(t.studio || ''), film: String(t.film || ''), size: size, sheetSize: size, factor: 1,
       st: 0, stMax: 0, stDone: 0, gt: null, posters: [], assoc: 0, bonus: 0, members: 0 };
   });
   var stations = rows_('Stations').filter(function (x) { return truthy_(x.active); });
@@ -738,6 +739,8 @@ function computeBoard_() {
     var pr = people[m]; var t = teams[pr.team];
     if (t && pr.pts > 0) { t.assoc += pr.pts; t.members++; }
   });
+  var cap = +s.team_size_cap || 15;
+  Object.keys(teams).forEach(function (k) { var t = teams[k]; t.size = Math.max(t.sheetSize, t.members); t.factor = t.size > cap ? cap / t.size : 1; });
   var list = Object.keys(teams).map(function (k) { return teams[k]; });
   var maxAssoc = list.reduce(function (a, t) { return Math.max(a, t.assoc); }, 0) || 1;
   list.forEach(function (t) {
@@ -749,8 +752,8 @@ function computeBoard_() {
     var before = (stN * w.stations + gtN * w.gt + poN * w.posters + asN * w.associates) / wSum + t.bonus;
     t.total = r1_(before * t.factor);
     t.raw = { stations: t.st, stationsDone: t.stDone, stationsCount: stations.length, gt: t.gt, posterVotes: t.posters.length, associatesPts: t.assoc, activeMembers: t.members, bonus: t.bonus,
-      size: t.size, factor: Math.round(t.factor * 1000) / 1000, beforeSize: r1_(before) };
-    delete t.st; delete t.stMax; delete t.stDone; delete t.posters; delete t.assoc; delete t.members; delete t.gt; delete t.bonus; delete t.factor;
+      size: t.size, sheetSize: t.sheetSize, factor: Math.round(t.factor * 1000) / 1000, beforeSize: r1_(before) };
+    delete t.st; delete t.stMax; delete t.stDone; delete t.posters; delete t.assoc; delete t.members; delete t.gt; delete t.bonus; delete t.factor; delete t.sheetSize;
   });
   list.sort(function (a, b) { return b.total - a.total || a.no - b.no; });
   var teamName = {}; list.forEach(function (t) { teamName[t.no] = t.studio; });
