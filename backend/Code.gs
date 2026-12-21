@@ -31,7 +31,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.13.0';
+var VERSION = '1.13.5';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -330,13 +330,12 @@ var API = {
              top: truthy_(s.board_public) ? zbTop_(10) : [], me: me_(who.mobile) };
   },
 
-  // ---- game: «من سيوفر المليون» (v1.10.0, Omar 20 Dec 2026): one counted run per person; a dropped connection resumes the same run ----
+  // ---- game: «من سيوفر المليون» (v1.10.0, Omar 20 Dec 2026); open replays, BEST run counts (Omar, 21 Dec 2026); a dropped connection resumes the same run ----
   milStart: function (p) {
     var who = auth_(p), s = settings_();
     if (!truthy_(s.mil_open)) return { ok: false, error: 'game_closed' };
     // admins & moderators can play again and again to test; their runs never touch the scores (Omar, 20 Dec 2026)
     var test = false; try { test = !!(p.staffToken && staff_(p)); } catch (e) { test = false; }
-    if (!test && gameDone_('game:mil:', who.mobile)) return { ok: false, error: 'mil_done' };
     var run = milRun_(who.mobile);
     if (run) return milPub_(run, { resumed: true });
     if (!MIL.bank().length) return { ok: false, error: 'game_closed' };
@@ -351,7 +350,7 @@ var API = {
     var who = auth_(p), hasLv = p.lv !== undefined && p.lv !== '' && p.lv !== null, plv = +p.lv;
     var run = milRun_(who.mobile), last = milLast_(who.mobile);
     if (hasLv && last && last.lv === plv && (!run || run.t0 === last.t0)) return last.res;
-    if (!run) return gameDone_('game:mil:', who.mobile) ? { ok: false, error: 'mil_done' } : { ok: false, error: 'run_expired' };
+    if (!run) return { ok: false, error: 'run_expired' };
     if (hasLv && run.lv !== plv) return { ok: false, error: 'run_expired' };
     var lvNow = run.lv, t0 = run.t0, res = milJudge_(run, p);
     milLastSave_(who.mobile, { lv: lvNow, t0: t0, res: res });
@@ -676,14 +675,24 @@ function milFinish_(run, reason) {
   var lostAt = reason === 'wrong' || reason === 'time_up' ? '|' + run.q.id : '';
   sheet_('Plays').appendRow([stamp_(), '\'' + run.m, person.name, person.team || '', 'mil', ms, run.lv, true, pts, (run.test ? 'test:' : '') + reason + lostAt]);
   if (run.test) return { reason: reason, count: r.count, prize: r.prize, points: pts, max: 15 * per, test: true, me: me_(run.m) };
-  if (!gameDone_('game:mil:', run.m)) {
-    ledgerUpsert_({ key: 'game:mil:' + run.m, category: 'associate', source: 'game:mil', team_no: person.team || '', mobile: run.m,
+  // Omar 21 Dec 2026: everyone may play again; the person's BEST run stays in the Ledger (a worse run never lowers it)
+  var prev = milBest_(run.m), better = !prev || pts > +prev.points || (pts === +prev.points && run.lv > milReached_(prev));
+  if (better) {
+    ledgerUpsert_({ key: prev ? prev.key : 'game:mil:' + run.m, category: 'associate', source: 'game:mil', team_no: person.team || '', mobile: prev ? String(prev.mobile).replace(/^'/, '') : run.m,
       name: person.name, points: pts, max_points: 15 * per, by: 'game',
       note: 'ms=' + ms + ' level=' + r.count + ' prize=' + r.prize + ' reached=' + run.lv + ' reason=' + reason + ' attempts=' + (run.attempt || 1) });
     bust_();
   }
-  return { reason: reason, count: r.count, prize: r.prize, points: pts, max: 15 * per, me: me_(run.m) };
+  var best = better ? pts : +prev.points;
+  return { reason: reason, count: r.count, prize: r.prize, points: pts, max: 15 * per, best: best, improved: better, first: !prev, me: me_(run.m) };
 }
+// the person's live «من سيوفر المليون» result across all their merged numbers (null if none)
+function milBest_(mobile) {
+  var live = groupOf_(mobile).map(function (m) { var r = ledgerGet_('game:mil:' + m); return r && !isVoided_(r) ? Object.assign({ key: 'game:mil:' + m, mobile: m }, r) : null; }).filter(Boolean);
+  live.sort(function (a, b) { return +b.points - +a.points || milReached_(b) - milReached_(a); });
+  return live[0] || null;
+}
+function milReached_(r) { var m = String(r.note || '').match(/reached=(\d+)/); return m ? +m[1] : 0; }
 
 // ===================== scoring model =====================
 function computeBoard_() {
