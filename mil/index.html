@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#000">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="../assets/icon-192.png">
-<link rel="stylesheet" href="../css/fonts.css?v=1.13.3">
+<link rel="stylesheet" href="../css/fonts.css?v=1.13.4">
 <style>
 :root{--gold:#ffb81c;--org1:#ffa000;--org2:#ff6d00;--green:#11c04b;--sil1:#f4f7ff;--sil2:#8a96b8;--ink:#000}
 *{box-sizing:border-box}
@@ -128,6 +128,8 @@ button{font-family:inherit;cursor:pointer}
 .logo .r3:before{content:"";position:absolute;inset:-2px;border-radius:50%;background:conic-gradient(transparent 0 70%,#fff8 80%,transparent 90%);animation:rot 4s linear infinite;mask:radial-gradient(circle,transparent 66%,#000 67%);-webkit-mask:radial-gradient(circle,transparent 66%,#000 67%)}
 .logo .tx{position:relative;text-align:center;font:900 64px/1.15 Cairo,sans-serif;background:linear-gradient(#fff,#ffe9a8 50%,#e3a52a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #000) drop-shadow(0 0 14px #5b7cff)}
 .logo .tx small{display:block;font-size:30px;margin-top:6px}
+.logoimg{border-radius:50%;box-shadow:0 0 70px #4a7cff66}
+.logoimg img{width:100%;height:100%;display:block;border-radius:50%}
 .cta{position:relative;margin-top:34px;display:flex;flex-direction:column;align-items:center;gap:10px;animation:fi 1s 1.3s both}
 @keyframes fi{from{opacity:0;transform:translateY(20px)}}
 .cta p{margin:0;font-size:26px;color:#dfe6ff}
@@ -177,7 +179,7 @@ button{font-family:inherit;cursor:pointer}
 
  <section id="intro" onpointerdown="introMusic()">
   <div class="hostbg"></div>
-  <div class="logo"><div class="r1"></div><div class="r2"></div><div class="r3"></div><div class="tx">من سيوفر<br>المليون<small>نسخة المناخ</small></div></div>
+  <div class="logo logoimg"><img src="../assets/mil/logo.webp" alt="من سيوفر المليون"></div>
   <div class="cta"><p>تقديم <b>محمد رشاد</b> · OCT Film Festival · HSE Day 2026</p><button class="big" id="introBtn" onclick="start()"><i>▶ يلا نلعب</i></button><p style="font-size:19px;opacity:.8;max-width:900px;line-height:1.6">مرة واحدة بس محسوبة · كل إجابة صح = نقط ليك ولفريقك · المحطات الآمنة 1,000 و 32,000 · لو النت فصل ارجع وكمّل من نفس السؤال</p><p class="sndhint">🔊 شغّل الصوت وعلّي الموبايل — اللعبة بموسيقى البرنامج الأصلية</p></div>
  </section>
  <section id="end" hidden></section>
@@ -186,8 +188,8 @@ button{font-family:inherit;cursor:pointer}
  <canvas id="conf" width="1600" height="900"></canvas>
 </div>
 <div id="rot">لف الموبايل بالعرض عشان تشوف اللعبة كاملة 📱↻</div>
-<script src="../js/config.js?v=1.13.3"></script>
-<script src="../js/api.js?v=1.13.3"></script>
+<script src="../js/config.js?v=1.13.4"></script>
+<script src="../js/api.js?v=1.13.4"></script>
 <script>
 {
 const $=id=>document.getElementById(id);window.$=$;
