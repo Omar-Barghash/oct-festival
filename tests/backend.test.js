@@ -287,6 +287,14 @@ console.log('gt OK');
   assert(Math.abs(b1.total - Math.round(b0.total * 15 / 18 * 10) / 10) <= 0.1, b0.total + ' → ' + b1.total);
   row[iSz] = 14; ctx.bust_(); ctx.reset_(); const b2 = call({ action: 'board', fresh: 1 }).teams.find(t => t.no === 2);
   assert.strictEqual(b2.total, b0.total, '15 or fewer → no change'); row[iSz] = '';
+  // Omar 21 Dec 2026: automatic — more people scoring in the app than the sheet says → the bigger number is the size
+  { row[iSz] = 3; const A = main.getSheetByName('Associates'), hA = A.d[0];
+    for (let k = 0; k < 17; k++) { const r = call({ action: 'register', name: 'لاعب حجم ' + k, mobile: '0109' + String(10000000 + k).slice(1), team: 2 }); assert(r.token, JSON.stringify(r));
+      ctx.ledgerUpsert_({ key: 'test:size:' + k, category: 'associate', source: 'qr', team_no: 2, mobile: '0109' + String(10000000 + k).slice(1), name: 'x', points: 1, max_points: 1, by: 't', note: '' }); }
+    ctx.bust_(); ctx.reset_(); const b3 = call({ action: 'board', fresh: 1 }).teams.find(t => t.no === 2);
+    assert(b3.raw.activeMembers >= 17 && b3.raw.size === b3.raw.activeMembers && b3.raw.sheetSize === 3 && Math.abs(b3.raw.factor - Math.round(15 / b3.raw.size * 1000) / 1000) < 1e-9, JSON.stringify(b3.raw));
+    const L = main.getSheetByName('Ledger'); L.d = L.d.filter(r => !String(r[0]).startsWith('test:size:'));
+    A.d = A.d.filter((r, i) => i === 0 || !String(r[hA.indexOf('name')]).startsWith('لاعب حجم')); row[iSz] = ''; ctx.bust_(); ctx.reset_(); }
   console.log('team size OK', b0.total, '→', b1.total);
 }
 // v1.10.0 «من سيوفر المليون»: answers only on the server, one counted run, resume, lifelines, safe havens
