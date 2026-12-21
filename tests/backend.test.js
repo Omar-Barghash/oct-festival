@@ -341,8 +341,9 @@ console.log('gt OK');
     let r2 = call({ action: 'milStart', mobile: M2, token: T2 }), qq = r2.q;
     for (let i = 0; i < 14; i++) { const a = call({ action: 'milAnswer', mobile: M2, token: T2, choice: ci(qq), lv: i }); assert(a.correct, JSON.stringify(a)); qq = a.q; }
     let wn = call({ action: 'milAnswer', mobile: M2, token: T2, choice: ci(qq), lv: 14 });
-    assert(wn.end.reason === 'won' && wn.end.improved && wn.end.points === 30, JSON.stringify(wn.end));
-    assert.strictEqual(call({ action: 'me', mobile: M2, token: T2 }).me.milPts, 30, 'better run replaces the best');
+    // 3rd try: the million is worth 30 − 2 (one point per extra attempt, Omar 21 Dec 2026)
+    assert(wn.end.reason === 'won' && wn.end.improved && wn.end.raw === 30 && wn.end.attempt === 3 && wn.end.penalty === 2 && wn.end.points === 28, JSON.stringify(wn.end));
+    assert.strictEqual(call({ action: 'me', mobile: M2, token: T2 }).me.milPts, 28, 'better run replaces the best');
     assert.strictEqual(call({ action: 'milBoard', staffToken: ad.staffToken }).top.filter(t => t.tail === M2.slice(-3)).length, 1, 'one row per person'); }
   // walk away keeps the current level
   const r3 = call({ action: 'register', name: 'منسحب', mobile: '01011113333', team: 1 });

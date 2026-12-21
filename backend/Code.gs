@@ -31,7 +31,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.13.5';
+var VERSION = '1.13.6';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -81,6 +81,7 @@ var DEFAULT_SETTINGS = [
   ['mil_open', 'TRUE', '«من سيوفر المليون» مفتوحة؟ TRUE / FALSE'],
   ['mil_points_per_q', 2, 'نقط كل إجابة صح في «من سيوفر المليون» (15 سؤال = 30)'],
   ['mil_grace_sec', 20, 'سماح النت فوق وقت السؤال (ثانية)'],
+  ['mil_retry_penalty', 1, 'خصم نقط عن كل محاولة زيادة في «من سيوفر المليون» (المحاولة الأولى من غير خصم، والخصم ما يعديش نص النقط)'],
   ['qr_import', 'TRUE', 'سحب نقط كوادر الـQR أوتوماتيك؟'],
   ['board_public', 'TRUE', 'السكوربورد ظاهر للناس؟'],
   ['scoring_open', 'TRUE', 'الحكام والمحطات يقدروا يسجلوا؟']
@@ -669,22 +670,24 @@ function milPub_(run, extra) {
   return o;
 }
 function milFinish_(run, reason) {
-  var s = settings_(), r = MIL.result(run.lv, reason), per = +s.mil_points_per_q || 0, pts = r.count * per;
+  var s = settings_(), r = MIL.result(run.lv, reason), per = +s.mil_points_per_q || 0, raw = r.count * per;
+  // Omar 21 Dec 2026: the million on the 1st try must beat the million on the 10th — every extra attempt costs points (never more than half the run)
+  var att = Math.max(1, +run.attempt || 1), pen = Math.min(Math.floor(raw / 2), (+s.mil_retry_penalty || 0) * (att - 1)), pts = raw - pen;
   CacheService.getScriptCache().remove('milrun_' + mainOf_(run.m));
   var person = associate_(run.m), ms = Date.now() - run.t0;
   var lostAt = reason === 'wrong' || reason === 'time_up' ? '|' + run.q.id : '';
   sheet_('Plays').appendRow([stamp_(), '\'' + run.m, person.name, person.team || '', 'mil', ms, run.lv, true, pts, (run.test ? 'test:' : '') + reason + lostAt]);
-  if (run.test) return { reason: reason, count: r.count, prize: r.prize, points: pts, max: 15 * per, test: true, me: me_(run.m) };
+  if (run.test) return { reason: reason, count: r.count, prize: r.prize, points: raw, max: 15 * per, test: true, me: me_(run.m) };
   // Omar 21 Dec 2026: everyone may play again; the person's BEST run stays in the Ledger (a worse run never lowers it)
   var prev = milBest_(run.m), better = !prev || pts > +prev.points || (pts === +prev.points && run.lv > milReached_(prev));
   if (better) {
     ledgerUpsert_({ key: prev ? prev.key : 'game:mil:' + run.m, category: 'associate', source: 'game:mil', team_no: person.team || '', mobile: prev ? String(prev.mobile).replace(/^'/, '') : run.m,
       name: person.name, points: pts, max_points: 15 * per, by: 'game',
-      note: 'ms=' + ms + ' level=' + r.count + ' prize=' + r.prize + ' reached=' + run.lv + ' reason=' + reason + ' attempts=' + (run.attempt || 1) });
+      note: 'ms=' + ms + ' level=' + r.count + ' prize=' + r.prize + ' reached=' + run.lv + ' reason=' + reason + ' attempts=' + att + ' raw=' + raw + ' penalty=' + pen });
     bust_();
   }
   var best = better ? pts : +prev.points;
-  return { reason: reason, count: r.count, prize: r.prize, points: pts, max: 15 * per, best: best, improved: better, first: !prev, me: me_(run.m) };
+  return { reason: reason, count: r.count, prize: r.prize, points: pts, max: 15 * per, best: best, improved: better, first: !prev, attempt: att, raw: raw, penalty: pen, me: me_(run.m) };
 }
 // the person's live «من سيوفر المليون» result across all their merged numbers (null if none)
 function milBest_(mobile) {
@@ -802,8 +805,8 @@ function milTop_(n) {
   rows_('Teams').forEach(function (t) { teamName[+t.team_no] = String(t.studio || ''); });
   return rows_('Ledger').filter(function (r) { return r.source === 'game:mil' && !isVoided_(r); })
     .map(function (r) { var nt = String(r.note), num = function (k) { var m = nt.match(new RegExp(k + '=(\\d+)')); return m ? +m[1] : 0; };
-      return { name: String(r.name), team: +r.team_no || 0, studio: teamName[+r.team_no] || '', pts: +r.points, prize: num('prize'), level: num('reached'), ms: num('ms'), tail: String(r.mobile).slice(-3) }; })
-    .sort(function (a, b) { return b.level - a.level || b.prize - a.prize || a.ms - b.ms; }).slice(0, n);
+      return { name: String(r.name), team: +r.team_no || 0, studio: teamName[+r.team_no] || '', pts: +r.points, prize: num('prize'), level: num('reached'), ms: num('ms'), attempts: num('attempts') || 1, tail: String(r.mobile).slice(-3) }; })
+    .sort(function (a, b) { return b.pts - a.pts || a.attempts - b.attempts || b.level - a.level || a.ms - b.ms; }).slice(0, n);
 }
 function milStats_() {
   var all = rows_('Plays').filter(function (r) { return r.game === 'mil'; }), people = {}, lost = {}, sum = 0, won = 0;
