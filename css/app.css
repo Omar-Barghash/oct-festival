@@ -342,3 +342,6 @@ body:not(.is-staff):not(.ag-open) .sftile{display:none!important}
 
 /* v1.14.0 «الناظر» buzzer */
 .tile.big.nztile{background:linear-gradient(90deg,#0a1228f2 35%,#0a122855),url(../assets/agenda/nazer.jpg) center 22%/cover}
+
+/* v1.14.1 «الكنز» chest questions */
+.tile.big.kztile{background:linear-gradient(270deg,#0a1228f5 45%,#0a122850),url(../assets/agenda/kenz.jpg) center/cover}

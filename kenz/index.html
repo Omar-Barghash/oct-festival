@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>الكنز · أسئلة الصناديق</title>
+<meta name="theme-color" content="#0a1228">
+<link rel="icon" href="../assets/icon-192.png">
+<link rel="stylesheet" href="../css/fonts.css?v=1.14.1">
+<link rel="stylesheet" href="../css/app.css?v=1.14.1">
+<style>
+main{max-width:560px;padding-bottom:0}
+h1{font-family:"Aref Ruqaa",serif;font-size:34px;line-height:1.5;color:var(--gold);text-align:center}
+.lead{text-align:center;font-size:16px;margin-bottom:14px}
+.box{display:flex;align-items:center;gap:16px;width:100%;min-height:104px;margin-top:12px;padding:14px 18px;border:2px solid var(--gold);border-radius:18px;background:linear-gradient(135deg,#1a2c62,#0c1838);color:#fff;font-size:24px;font-weight:900;text-align:start;cursor:pointer}
+.box i{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#3a2600;font-style:normal;font-size:34px}
+.box small{display:block;font-size:14px;font-weight:400;color:var(--mute)}
+.q{background:var(--card);border:1.5px solid var(--gold2);border-radius:18px;padding:14px;margin-top:14px}
+.q h2{font-size:18px;line-height:1.6}.q h2 em{display:block;font-style:normal;font-size:14px;color:var(--gold)}
+.o{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;margin-top:8px;padding:8px 10px;border:1.5px solid var(--line);border-radius:12px;background:#ffffff0d;color:#fff;font-size:16px;line-height:1.45;text-align:start;cursor:pointer}
+.o b{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--gold2);color:var(--gold);font-size:18px}
+.o[aria-pressed=true]{border-color:var(--gold);background:#ffd24a26}.o[aria-pressed=true] b{background:var(--gold);color:#3a2600}
+.lock{position:sticky;bottom:0;margin:16px -16px 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:#0a1228;border-top:2px solid var(--gold2);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lock span{font-size:14px;line-height:1.5;color:var(--mute)}.lock span b{display:block;color:var(--gold);font-size:16px}
+.dial{display:flex;gap:6px;direction:ltr}
+.dial i{width:48px;height:56px;display:grid;place-items:center;border-radius:10px;border:2px solid var(--gold);background:linear-gradient(#05091a,#22356e 50%,#05091a);font-style:normal;font-size:30px;font-weight:900}
+</style>
+</head>
+<body>
+<div class="curt l"></div><div class="curt r"></div>
+<div class="bulbs"></div>
+<main id="app"></main>
+<script>
+// «الكنز» chest questions. This repo is public: the right answers are NOT here and the page never says right or wrong.
+// The real padlock is the check. Answer key: project Drive only.
+var Q = [[{"q": "عزلت كل مصادر الطاقة وركّبت قفلك. إيه اللي لازم تعمله قبل ما تبدأ الشغل؟", "o": ["تركّب الجاردات الثابتة مكانها", "تنضّف مكان الشغل وتلمّ العدة", "تبلّغ الكل إنك هترجّع تشغّل المكنة", "تفرّغ الطاقة المخزنة وتختبر إن العزل نجح", "ترجّع المحابس لوضع التشغيل العادي", "تكتب محضر قص القفل"]},
+  {"q": "قفلت محبس الهوا المضغوط وفرّغت الهوا. تتأكد إزاي إن العزل نجح؟", "o": ["صوت الهوا يقف وتستنى 10 دقايق", "عداد الضغط يقرا صفر، وتجرّب تشغّل والمكنة ماتشتغلش", "تبص على المحبس وتتأكد إنه مقفول بس", "تقيس على الماسورة بجهاز الأفوميتر", "تسأل زميلك اللي قفل المحبس", "تتأكد إن قفلك وكارتك متعلقين على المحبس"]},
+  {"q": "خلّصت الشغل. إيه اللي لازم يحصل قبل ما تشيل الأقفال وترجّع الطاقة؟", "o": ["تشغّل المكنة من الـ SCADA تجرّبها", "تفتح المحابس الأول وتشوف فيه تسريب ولا لأ", "تركّب الجاردات بنص المسامير وتكمّلها بعد التشغيل", "تسيب العدة جنب المكنة للوردية اللي بعدك", "تشيل قفلك وقفل زميلك مع بعض", "ترجّع الجاردات بنفس نوع وعدد المسامير وتبلّغ الكل"]}], [{"q": "5 أفراد (منهم الـ LOTO Lead) شغالين على مكنة ليها 3 نقط عزل، وبيستخدموا Group LOTO Box. محتاجين كام قفل في المجموع؟", "o": ["3 أقفال", "5 أقفال", "8 أقفال", "9 أقفال", "15 قفل", "16 قفل"]},
+  {"q": "في الـ Group LOTO Box، واحد من الفريق خلّص شغله قبل الباقي. يعمل إيه؟", "o": ["يسيب قفله على البوكس لحد ما الكل يخلّص", "يدّي مفتاحه للـ LOTO Lead ويمشي", "يفتح البوكس وياخد مفاتيح العزل", "يشيل أقفال العزل من على مصادر الطاقة", "يشيل قفله الشخصي بس من على البوكس", "يخلّي زميله يشيل له قفله بعدين"]},
+  {"q": "ورديتك خلصت والشغل لسه، وزميلك اللي هيستلم مش هتقابله. تعمل إيه عند المكنة؟", "o": ["تركّب قفل الترانسفير الأول، وبعدين تشيل قفلك", "تشيل قفلك الأول، وبعدين تركّب قفل الترانسفير", "تسيب قفلك وتسيب مفتاحه على المكنة", "تشيل قفلك وتبلّغ زميلك بالتليفون", "تسيب قفلك وتدّي مفتاحك لقائد الوردية", "تشيل قفلك وتكتب في اللوج بوك إن المكنة معزولة"]}], [{"q": "لقيت قفل LOTO على المكنة وصاحبه مش موجود ومفتاحه مش معاك. أول حاجة تعملها إيه؟", "o": ["تقص القفل وتسلّمه للسيفتي", "تجمّع لجنة قص القفل", "تملى محضر قص القفل", "تستنى الوردية الجاية تتصرف", "تجرّب عليه مفاتيح زمايلك", "تعرف صاحبه ورقمه من على القفل، وتكلمه ييجي يشيله"]},
+  {"q": "أنهي شغلانة من دول تتحسب Minor Intervention ومش محتاجة LOTO كامل؟", "o": ["تغيير جزء بعد فك المكنة", "تنضيف عميق للمكنة", "تسليك زرجنة بسيطة في أقل من دقيقة، من غير عدة ولا فك جارد ثابت", "فك جارد ثابت وتركيبه في نص دقيقة", "تغيير المقاس (Changeover)", "تسليك زرجنة بقالها 5 دقايق"]},
+  {"q": "في تصريح فتح الخطوط، يعني إيه عزل Double Block & Bleed؟", "o": ["محبس واحد مقفول", "محبس واحد مقفول + محبس درين مفتوح", "محبسين مقفولين + محبس درين مقفول", "محبسين مفتوحين + محبس درين مقفول", "محبسين مقفولين + محبس درين مفتوح", "محبسين مقفولين + درين مفتوح + Blind Flange"]}]];
+var NAME = ['الأول', 'التاني', 'التالت'], NUM = ['١', '٢', '٣'], app = document.getElementById('app'), S;
+try { S = JSON.parse(sessionStorage.getItem('kenz')); } catch (e) {}
+if (!S) S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+function save() { try { sessionStorage.setItem('kenz', JSON.stringify(S)); } catch (e) {} }
+function dial(b) { return S[b].map(function (n) { return '<i>' + (n || '–') + '</i>'; }).join(''); }
+function home() {
+  app.innerHTML = '<div class="top"><a class="back" href="../" style="text-decoration:none">‹ الرئيسية</a></div><h1>الكنز</h1><p class="lead">كل صندوق عليه قفل 3 أرقام. اختار الصندوق وحل أسئلته.</p>' +
+    Q.map(function (x, b) { return '<button class="box" data-b="' + b + '"><i>' + NUM[b] + '</i><span>الصندوق ' + NAME[b] + '<small>3 أسئلة = كود القفل</small></span></button>'; }).join('');
+}
+function box(b) {
+  app.innerHTML = '<div class="top"><button class="back" id="bk">‹ الصناديق</button></div><h1>الصندوق ' + NAME[b] + '</h1><p class="lead">رقم الإجابة الصح في كل سؤال هو رقم في القفل.</p>' +
+    Q[b].map(function (q, i) { return '<section class="q"><h2><em>السؤال ' + NAME[i] + '</em>' + q.q + '</h2>' + q.o.map(function (t, k) { return '<button class="o" data-i="' + i + '" data-k="' + (k + 1) + '" aria-pressed="' + (S[b][i] === k + 1) + '"><b>' + (k + 1) + '</b><span>' + t + '</span></button>'; }).join('') + '</section>'; }).join('') +
+    '<div class="lock"><span><b>كود القفل</b>من الشمال لليمين</span><div class="dial" id="dial">' + dial(b) + '</div></div>';
+}
+function show() { var m = /^#([123])$/.exec(location.hash); m ? box(m[1] - 1) : home(); scrollTo(0, 0); }
+addEventListener('hashchange', show);
+app.addEventListener('click', function (e) {
+  var t = e.target.closest('button'); if (!t) return;
+  if (t.id === 'bk') { location.hash = ''; return; }
+  if (t.dataset.b) { location.hash = +t.dataset.b + 1; return; }
+  var b = location.hash.slice(1) - 1, i = +t.dataset.i, k = +t.dataset.k;
+  S[b][i] = S[b][i] === k ? 0 : k; save();
+  app.querySelectorAll('.o[data-i="' + i + '"]').forEach(function (o) { o.setAttribute('aria-pressed', S[b][i] === +o.dataset.k); });
+  document.getElementById('dial').innerHTML = dial(b);
+});
+show();
+</script>
+</body>
+</html>
