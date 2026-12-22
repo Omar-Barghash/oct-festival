@@ -414,4 +414,20 @@ console.log('gt OK');
   assert.strictEqual(call({ action: 'aiImport', staffToken: adm }).imported, 0);
   console.log('forms + AI marks OK');
 }
+// ---- v1.14.0: «الناظر» question bank + buzzer channel ----
+{
+  const pinOf = (role, scope) => String(main.getSheetByName('Staff').d.find(r => r[1] === role && (!scope || r[2] === scope))[3]);
+  const nz = call({ action: 'staffLogin', pin: pinOf('station', 'nazer') }).staffToken, kz = call({ action: 'staffLogin', pin: pinOf('station', 'kenz') }).staffToken;
+  main.getSheetByName('NazerBank').appendRow([2, 1, 'حصة', 'س2؟', 'x', 'y', 'z', 'ب', 'n', 'src', 10, 'TRUE']);
+  main.getSheetByName('NazerBank').appendRow([1, 1, 'حصة', 'س1؟', 'x', 'y', 'z', 'أ', '', '', '', '']);
+  main.getSheetByName('NazerBank').appendRow([3, 1, 'حصة', 'مقفول', 'x', 'y', 'z', 'أ', '', '', 10, 'FALSE']);
+  const h = call({ action: 'nzHost', staffToken: nz });
+  assert.deepStrictEqual(h.bank.map(q => [q.id, q.c, q.pts]), [[1, 'أ', 10], [2, 'ب', 10]]);
+  assert.strictEqual(call({ action: 'nzHost', staffToken: kz }).error, 'forbidden');
+  assert.strictEqual(call({ action: 'nzHost', mobile: '01225181610', token: tok }).error, 'staff_login_expired');
+  assert.strictEqual(call({ action: 'nzRoom' }).error, 'not_registered');
+  const r = call({ action: 'nzRoom', mobile: '01225181610', token: tok });
+  assert(r.ok && r.room === h.room && r.key === h.key && !r.bank, 'players get the channel, not the questions');
+  console.log('nazer OK');
+}
 console.log('backend OK · board:', JSON.stringify(b.teams.map(t => [t.no, t.total, t.parts])));

@@ -34,6 +34,7 @@
     if (v === 'sform' && !isStaff() && !agOpen()) v = 'home';
     if (v === 'sform' && !isStaff() && !ME) { AFTER_REG = location.hash.slice(1); v = 'register'; }
     if (v === 'mil') { if (ME) { location.href = 'mil/'; return; } AFTER_REG = 'mil'; v = 'register'; }
+    if (v === 'nazer') { if (ME) { location.href = 'nazer/'; return; } AFTER_REG = 'nazer'; v = 'register'; }   // «الناظر» buzzer: its own full-screen page
     if (!$('v-' + v)) v = 'home';
     // scoreboard and «how points work» are for admins only
     if ((v === 'board' || v === 'how' || v === 'eng') && !isAdmin()) v = 'home';
@@ -715,6 +716,7 @@
       var stationName = st.role === 'station' ? (CFG.stations.filter(function (s) { return s.id === st.scope; })[0] || {}).name : '';
       $('stName').textContent = st.name; $('stRole').textContent = ROLE[st.role] + (stationName ? ' · «' + stationName + '»' : '');
       var isJudge = st.role === 'judge' || st.role === 'gthead', isCtrl = st.role === 'gthead' || st.role === 'gt' || st.role === 'admin';
+      $('nzHostBox').style.display = st.role === 'admin' || (st.role === 'station' && st.scope === 'nazer') ? 'block' : 'none';
       $('stKindBox').style.display = st.role === 'admin' ? '' : 'none'; $('stAdmin').style.display = st.role === 'admin' ? '' : 'none';
       var noForm = isJudge || st.role === 'gt';   // Got Talent results come from the judges; manual /100 is admin-only
       $('stTeamBox').style.display = noForm ? 'none' : ''; if (noForm) $('stForm').style.display = 'none';

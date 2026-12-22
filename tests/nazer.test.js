@@ -1,0 +1,15 @@
+const assert = require('assert'), NZ = require('../nazer/core.js');
+assert.strictEqual(NZ.pressTime(5000, 4000, 5200), 5000);
+assert.strictEqual(NZ.pressTime(3000, 4000, 4300), 4000, 'never before the buzzer opened');
+assert.strictEqual(NZ.pressTime(9000, 4000, 5200), 5200, 'never after it arrived');
+assert.strictEqual(NZ.pressTime(4100, 4000, 9000), 7500, 'at most 1.5 s of claimed delay');
+assert.strictEqual(NZ.pressTime(null, 4000, 5200), 5200);
+assert.deepStrictEqual(NZ.order([{ id: 1, t: 50, n: 0 }, { id: 2, t: 20, n: 1 }]).map(x => x.id), [2, 1], 'earliest press wins even when it arrives second');
+assert.deepStrictEqual(NZ.scores({ '1:1': { s: 'a', p: 10 }, '1:2': { s: 'b', p: 5 }, '2:1': { s: 'a', p: 10 }, '2:2': { s: '', p: 0 } }, { a: 0, b: 5 }), { a: 20, b: 10 });
+assert.deepStrictEqual(NZ.scores({ '1:1': { s: 'a', p: 10 }, '2:1': { s: 'a', p: 10 } }, { a: 5, b: 0 }, 2), { a: 10, b: 0 });
+const s = []; for (let i = 0; i < 3; i++) assert.strictEqual(NZ.sit(s, { id: 'p' + i, name: 'n', side: 'a' }), 'ok');
+assert.strictEqual(NZ.sit(s, { id: 'p9', name: 'n', side: 'a' }), 'full'); assert.strictEqual(NZ.sit(s, { id: 'p1', name: 'm', side: 'a' }), 'ok'); assert.strictEqual(s.length, 3);
+global.window = {}; require('../js/agenda.js');
+const P = t => { const x = NZ.pairAt(window.OCT_AGENDA, Date.parse('2026-12-22T' + t + ':00+02:00')); return [x.list.length, x.now.a, x.now.b]; };
+assert.deepStrictEqual(P('08:00'), [8, 10, 13]); assert.deepStrictEqual(P('10:20'), [8, 4, 8]); assert.deepStrictEqual(P('12:30'), [8, 5, 6]); assert.deepStrictEqual(P('16:10'), [8, 11, 16]); assert.deepStrictEqual(P('18:00'), [8, 11, 16]);
+console.log('nazer rules OK');
