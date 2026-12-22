@@ -177,6 +177,14 @@ var API = (function () {
     function handle(p) {
       var d = db(), a = p.action, res;
       if (a === 'config') res = { version: 'demo', demo: true, teams: TEAMS, stations: STATIONS.map(function (s) { return { id: s[0], name: s[1], max: 100, criteria: crit(s[0]) }; }), huw: { open: true, finish: S.finish, perfect: S.perfect, fastSec: S.fastSec, fast: S.fast, goodSec: S.goodSec, good: S.good }, zb: ZS, mil: { open: true, perQ: 2, max: 30 }, boardPublic: true };
+      else if (a === 'nzRoom' || a === 'nzHost') {   // «الناظر» demo: sample questions only — the real bank never enters this public repo
+        res = { room: 'demo', key: '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff' };
+        if (a === 'nzHost') {
+          var hs = d.staff[p.staffToken]; if (!hs) fail('staff_login_expired'); if (hs.role !== 'admin' && hs.scope !== 'nazer') fail('forbidden');
+          res.teams = TEAMS; res.bank = [];
+          for (var zs = 1; zs <= 5; zs++) for (var zq = 1; zq <= 12; zq++) res.bank.push({ id: (zs - 1) * 12 + zq, ses: zs, sname: 'حصة تجربة ' + zs, q: 'سؤال تجربة رقم ' + zq + '؟', o: ['إجابة أولى', 'إجابة تانية', 'إجابة تالتة'], c: 'أبج'[zq % 3], note: 'ملاحظة للناظر.', pts: 10 });
+        }
+      }
       else if (a === 'register') {
         var m = norm(p.mobile); if (!m) fail('bad_mobile'); var n = String(p.name || '').trim(); if (!n) fail('bad_name');
         var tok = 't' + Math.random().toString(36).slice(2); var keep = d.assoc[m] ? d.assoc[m].team : +p.team || 0;

@@ -339,3 +339,6 @@ body:not(.is-staff):not(.ag-open) .sftile{display:none!important}
 .sai{font-size:11px;color:var(--gold);border:1px dashed var(--gold2);border-radius:10px;padding:4px 8px;text-align:center;line-height:1.3;flex:none}
 .sfview summary{cursor:pointer;color:var(--gold);font-weight:800}
 .sfro h4{color:var(--gold);margin-top:10px;font-size:14px}.sfro>div{margin-top:6px;font-size:13px;color:#fff}.sfro small{color:var(--mute)}
+
+/* v1.14.0 «الناظر» buzzer */
+.tile.big.nztile{background:linear-gradient(90deg,#0a1228f2 35%,#0a122855),url(../assets/agenda/nazer.jpg) center 22%/cover}

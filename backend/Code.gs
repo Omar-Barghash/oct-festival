@@ -31,7 +31,7 @@ var SHEET_ID = '1jGYqCA3Crbsa26fgwR-ULvCRdUQSNHHCrEadxuwKzJE';
 var QR_RESULTS_ID = '1AKViWQcOs0RTolByn2LaSyRsmMc9hasXZK2bZWxjBVY';   // QR Quest Results (read only)
 var TEAM_REG_ID = '1G9yU7KSIfzDiAtUs9eQav-zzwIeme6e0EnJHJqMNeU0';     // Team Registration responses (read only)
 var TZ = 'Africa/Cairo';
-var VERSION = '1.13.8';
+var VERSION = '1.14.0';
 
 var TABS = {
   Settings: ['key', 'value', 'notes'],
@@ -53,7 +53,9 @@ var TABS = {
   // v1.8.0: test registrations moved out of Associates/Ledger; the QR import skips these mobiles. Delete a row to restore.
   Archived: ['archived_at', 'mobile', 'name', 'from_tab', 'reason', 'row'],
   // v1.10.0 «من سيوفر المليون»: a1 = the correct answer (the app shuffles). level 1–15. Not in the public repo on purpose.
-  MilBank: ['id', 'level', 'type', 'q', 'a1', 'a2', 'a3', 'a4', 'expl', 'source', 'active']
+  MilBank: ['id', 'level', 'type', 'q', 'a1', 'a2', 'a3', 'a4', 'expl', 'source', 'active'],
+  // v1.14.0 «الناظر»: 5 sessions × 12 questions, sent to the moderator's phone only. correct = أ / ب / ج.
+  NazerBank: ['id', 'session', 'session_name', 'q', 'a', 'b', 'c', 'correct', 'note', 'source', 'points', 'active']
 };
 
 var DEFAULT_SETTINGS = [
@@ -161,7 +163,7 @@ var DEFAULT_CRITERIA = [
   ["haram", "X01", "خصومات", "شيلة غلط على الوزن", "22.5 كجم شخص، 45 كجم اتنين، أكتر = معدة. لكل مرة", "penalty", -5, 10, "", "Y", 58],
   ["haram", "X02", "خصومات", "استخدموا معدة فيها عيب", "لكل مرة", "penalty", -10, 5, "", "Y", 59],
   ["haram", "X03", "خصومات", "حد دخل منطقة غلط أو وقف تحت الحمل", "لكل مرة", "penalty", -10, 10, "", "Y", 60],
-  ["nazer", "N01", "السبورة", "نقط الفريق على السبورة في الجولات التلاتة", "10 للسؤال العادي، 15 للصورة، والسرقة بنص النقط. لو الفريق ماعرفش، السؤال بيروح للجمهور. السقف 150", "scale", 100, 150, "", "N", 61]
+  ["nazer", "N01", "السبورة", "نقط الفريق النهائية من لوحة «الناظر» (5 حصص)", "10 للإجابة الصح، والسرقة بـ5. اكتب السكور النهائي زي ما هو على اللوحة. السقف 300", "scale", 100, 300, "", "N", 61]
 ];
 
 // ===================== HTTP =====================
@@ -467,6 +469,17 @@ var API = {
     } finally { lock.releaseLock(); }
     if (!cur) log_('formOpen', c.by, key);
     return { form: formRow_(c.station, c.team) };
+  },
+  // ---- «الناظر» buzzers (v1.14.0) ----
+  nzRoom: function (p) { if (p.staffToken) staff_(p); else auth_(p); return nzCred_(); },   // players: the channel only, never the questions
+  nzHost: function (p) {
+    var st = staff_(p); if (st.role !== 'admin' && !(st.role === 'station' && st.scope === 'nazer')) throw new Error('forbidden');
+    var c = nzCred_();
+    c.bank = rows_('NazerBank').filter(function (r) { return r.q && r.correct && (r.active === '' || r.active == null || truthy_(r.active)); })
+      .map(function (r) { return { id: +r.id, ses: +r.session, sname: String(r.session_name || ''), q: String(r.q), o: [String(r.a), String(r.b), String(r.c)], c: String(r.correct).trim(), note: String(r.note || ''), pts: +r.points || 10 }; })
+      .sort(function (a, b) { return a.ses - b.ses || a.id - b.id; });
+    c.teams = rows_('Teams').filter(function (t) { return truthy_(t.active); }).map(function (t) { return { no: +t.team_no, studio: String(t.studio || '') }; });
+    return c;
   },
   aiImport: function (p) { staffAdmin_(p); return { imported: importAIMarks_() }; },
 
@@ -1277,6 +1290,14 @@ function saveMarks_(stationId, team, sent, by, crit) {
 }
 // ---- team forms + Mickey's marks (v1.13.0) ----
 var AI_JUDGE = 'ميكي', FORM_STATIONS = ['haram', 'ww3'];
+function nzCred_() {
+  var pr = PropertiesService.getScriptProperties(), v = pr.getProperty('nz_cred');
+  if (!v) {
+    var lock = LockService.getScriptLock(); lock.waitLock(10000);
+    try { v = pr.getProperty('nz_cred'); if (!v) { v = Utilities.getUuid() + '|' + Utilities.getUuid() + Utilities.getUuid(); pr.setProperty('nz_cred', v); } } finally { lock.releaseLock(); }
+  }
+  var a = v.split('|'); return { room: a[0].replace(/-/g, ''), key: a[1].replace(/-/g, '') };
+}
 function ensureTab_(name) {
   var sh = sheet_(name);
   if (!sh) { sh = ss_().insertSheet(name); sh.getRange(1, 1, 1, TABS[name].length).setValues([TABS[name]]).setFontWeight('bold'); sh.setFrozenRows(1); sh.setRightToLeft(true); sh.getRange('A:A').setNumberFormat('@'); }
