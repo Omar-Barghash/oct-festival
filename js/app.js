@@ -887,8 +887,9 @@
     if (!d) { d = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); try { localStorage.setItem('octDev', d); } catch (e) {} }
     return d;
   }
-  function votedKey(team) { return 'octVoted_' + team; }
-  function hasVoted(team) { try { return !!localStorage.getItem(votedKey(team)); } catch (e) { return false; } }
+  // keyed by the act's start time too, so a film shown again in a new round can be rated again
+  function votedKey(v) { return 'octVoted_' + v.team + '_' + (v.startedAt || 0); }
+  function hasVoted(v) { try { return !!localStorage.getItem(votedKey(v)); } catch (e) { return false; } }
   function mmss(ms) { ms = Math.max(0, ms); var s = Math.ceil(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
   function nums(el, k, store) {
     el.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return '<button type="button" data-n="' + n + '"' + (store[k] === n ? ' class="on"' : '') + '>' + n + '</button>'; }).join('');
@@ -899,14 +900,14 @@
     function paint(g) {
       skew = g.now - Date.now(); GT = g;
       var v = g.vote, st = g.onStage;
-      if (v && !hasVoted(v.team)) {
-        if (VOTE.team !== v.team) { VOTE = { team: v.team }; nums(document.querySelector('#vBox [data-k=message]'), 'message', VOTE); nums(document.querySelector('#vBox [data-k=creativity]'), 'creativity', VOTE); $('vErr').textContent = ''; }
+      if (v && !hasVoted(v)) {
+        if (VOTE.team !== v.team || VOTE.startedAt !== v.startedAt) { VOTE = { team: v.team, startedAt: v.startedAt }; nums(document.querySelector('#vBox [data-k=message]'), 'message', VOTE); nums(document.querySelector('#vBox [data-k=creativity]'), 'creativity', VOTE); $('vErr').textContent = ''; }
         $('vStage').innerHTML = '<h2>' + esc(v.film || v.studio) + '</h2><div class="film2">فريق ' + v.team + ' · ' + esc(v.studio) + '</div><div class="clock" id="vClock"></div><div class="sub">التصويت بيقفل بعد</div>';
         $('vBox').style.display = ''; checkSend();
         clearInterval(tick); tick = setInterval(function () { var left = v.voteClosesAt - (Date.now() + skew); var c = $('vClock'); if (c) c.textContent = mmss(left); if (left <= 0) { clearInterval(tick); load(); } }, 250);
       } else {
         clearInterval(tick); $('vBox').style.display = 'none';
-        var msg = v && hasVoted(v.team) ? '✓ صوتك وصل لفريق ' + v.team + '. استنى الفقرة الجاية!' : 'التصويت بيفتح أول ما الفقرة تخلص.';
+        var msg = v && hasVoted(v) ? '✓ صوتك وصل لفريق ' + v.team + '. استنى الفقرة الجاية!' : 'التصويت بيفتح أول ما الفقرة تخلص.';
         $('vStage').innerHTML = (st ? '<div class="sub">على المسرح دلوقتي</div><h2>' + esc(st.film || st.studio) + '</h2><div class="film2">فريق ' + st.team + ' · ' + esc(st.studio) + '</div>' : g.next ? '<div class="sub">الفقرة الجاية</div><h2>' + esc(g.next.film || g.next.studio) + '</h2><div class="film2">فريق ' + g.next.team + ' · ' + esc(g.next.studio) + '</div>' : '<h2>OCT Got Talent</h2>') + '<p class="sub" style="margin-top:8px">' + msg + '</p>';
       }
     }
@@ -916,11 +917,11 @@
   function checkSend() { $('vSend').disabled = !(VOTE.message && VOTE.creativity); }
   document.getElementById('vBox').addEventListener('pick', checkSend);
   $('vSend').onclick = function () {
-    var t = VOTE.team; $('vSend').disabled = true; $('vErr').textContent = '';
+    var t = VOTE.team, vk = votedKey(VOTE); $('vSend').disabled = true; $('vErr').textContent = '';
     var p = { team: t, message: VOTE.message, creativity: VOTE.creativity, device: device() };
     if (ME) { p.mobile = ME.mobile; p.token = ME.token; }
-    API.call('gtVote', p).then(function () { try { localStorage.setItem(votedKey(t), '1'); } catch (e) {} toast('✓ صوتك وصل! شكراً 🎬'); VOTE = {}; renderVoteRefresh(); })
-      .catch(function (e) { var c = e.code || e.message; if (c === 'already_voted' || c === 'own_team') { try { localStorage.setItem(votedKey(t), '1'); } catch (x) {} } $('vErr').textContent = err(e); $('vSend').disabled = false; if (c === 'vote_closed' || c === 'already_voted' || c === 'own_team') setTimeout(renderVoteRefresh, 1500); });
+    API.call('gtVote', p).then(function () { try { localStorage.setItem(vk, '1'); } catch (e) {} toast('✓ صوتك وصل! شكراً 🎬'); VOTE = {}; renderVoteRefresh(); })
+      .catch(function (e) { var c = e.code || e.message; if (c === 'already_voted' || c === 'own_team') { try { localStorage.setItem(vk, '1'); } catch (x) {} } $('vErr').textContent = err(e); $('vSend').disabled = false; if (c === 'vote_closed' || c === 'already_voted' || c === 'own_team') setTimeout(renderVoteRefresh, 1500); });
   };
   function renderVoteRefresh() { clearInterval(voteTimer); renderVote(); }
 
