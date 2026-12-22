@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=6, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>بين التانك والأرض · ورق المحطة</title>
+<meta name="theme-color" content="#0a1228">
+<link rel="icon" href="../assets/icon-192.png">
+<link rel="stylesheet" href="../css/fonts.css?v=1.14.2">
+<link rel="stylesheet" href="../css/app.css?v=1.14.2">
+<style>
+main{max-width:720px}
+h1{font-family:"Aref Ruqaa",serif;font-size:32px;line-height:1.5;color:var(--gold);text-align:center}
+h2{font-size:16px;color:var(--gold);margin:20px 0 0}
+.lead{text-align:center;font-size:15px}
+.doc{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;margin-top:10px;padding:10px 14px;border:2px solid var(--gold2);border-radius:16px;background:linear-gradient(135deg,#1a2c62,#0c1838);color:#fff;font-size:19px;font-weight:900;line-height:1.4;text-align:start;text-decoration:none}
+.doc i{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--gold);font-style:normal;font-size:24px}
+.doc small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+.pg{display:block;width:100%;height:auto;margin-top:10px;border-radius:6px;background:#fff}
+.dl{display:block;text-align:center;margin-top:14px;padding:12px;border:1.5px solid var(--gold2);border-radius:12px;color:var(--gold);font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="curt l"></div><div class="curt r"></div>
+<div class="bulbs"></div>
+<main id="app"></main>
+<script>
+// «بين التانك والأرض» station papers (Shoala's e-mails, 14 and 17 Dec 2026).
+// This repo is public: the judge's score sheet (it holds the answers) must never be added here.
+// Pages are shown as images because many phones don't open a PDF inside the browser; the PDF is one tap away.
+var D = [
+  ['المطلوب من الفريق'],
+  ['scenario', 'السيناريو', 'اقروه الأول: الحكاية والمطلوب منكم', '🎬', 1],
+  ['errors', 'ورقة أخطاء السيناريو', 'الغلطة والتصحيح', '📝', 2],
+  ['names', 'أسماء المصرح لهم بدخول الأماكن المغلقة', 'كشف الأسماء', '📋', 1],
+  ['نشرات بيانات السلامة · SDS'],
+  ['nitrogen', 'النيتروجين · Nitrogen', 'SDS', '🧪', 2],
+  ['h2s', 'كبريتيد الهيدروجين · H2S', 'SDS', '🧪', 2],
+  ['triquart', 'Triquart MS', 'SDS', '🧪', 8],
+  ['oxonia', 'P3-Oxonia Active 150', 'SDS', '🧪', 10],
+  ['topaz', 'Topaz LD1', 'SDS', '🧪', 7]
+];
+function top_(href) { return '<div class="top"><a class="back" style="text-decoration:none" href="' + href + '">→ رجوع</a><img src="../assets/lockup-horizontal.png" alt=""></div>'; }
+function draw() {
+  var id = location.hash.slice(1), d = D.filter(function (x) { return x.length > 1 && x[0] === id; })[0], h;
+  if (d) {
+    h = top_('#') + '<h1>' + d[1] + '</h1><p class="sub lead">كبّر الصفحة بصباعين</p>';
+    for (var i = 1; i <= d[4]; i++) h += '<img class="pg" src="p/' + id + '-' + i + '.webp" width="1075" height="1520" alt="' + d[1] + ' · صفحة ' + i + '"' + (i > 2 ? ' loading="lazy"' : '') + '>';
+    h += '<a class="dl" href="docs/' + id + '.pdf" target="_blank" rel="noopener">⬇️ افتح الملف PDF</a>';
+  } else {
+    h = top_('../#home') + '<h1>بين التانك والأرض</h1><p class="sub lead">كل ورق المحطة هنا. دوس على أي ورقة تفتحها.</p>';
+    D.forEach(function (x) {
+      h += x.length === 1 ? '<h2>' + x[0] + '</h2>' : '<a class="doc" href="#' + x[0] + '"><i>' + x[3] + '</i><span>' + x[1] + '<small>' + x[2] + ' · ' + (x[4] === 1 ? 'صفحة واحدة' : x[4] === 2 ? 'صفحتين' : x[4] + ' صفحات') + '</small></span></a>';
+    });
+  }
+  document.getElementById('app').innerHTML = h; window.scrollTo(0, 0);
+}
+addEventListener('hashchange', draw); draw();
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-# مهرجان OCT السينمائي · OCT Film Festival app (v1.14.1)
+# مهرجان OCT السينمائي · OCT Film Festival app (v1.14.2)
 
 The festival app for the Mars OCT HSE Day (Tue 22 Dec 2026). Built by BGS Group / Evexía (Abkarino).
 One link for everyone: associates register, play «جحيم تحت الماء», and follow the scoreboard;
@@ -28,6 +28,7 @@ Phone (GitHub Pages, this repo)  ──POST──>  Apps Script web app (backend
 | «الهرم الرابع» inspection + Lifting Permit, «الحادثة العالمية التالتة» 5 Whys (v1.13.0) | the team types it in the app (home tiles, from Tue 06:00; staff any time) → Forms tab, one row per team. Criteria with judge «ميكي» are scored by Mickey: rows in the AIMarks tab (station, team_no, marks JSON) → cron merges them into Marks + Ledger; station scorers see the team's sheet read-only and can't change Mickey's criteria. Settings `forms_open` = FALSE stops team saves | `station:<id>:<team>` (merged) | team |
 | «الناظر» buzzers (`nazer/`, v1.14.0) | nobody — it runs the match and shows the final score; the scorer then types it in the station sheet. Questions: sheet › NazerBank (moderator only, `nzHost`). Players press on their own phones over two public MQTT brokers at once, AES-encrypted with a key from `nzRoom`; the moderator's phone is the referee. No internet: `nazer/?duel=1`, one phone between the teams | – | – |
 | «الكنز» chest questions (`kenz/`, v1.14.1) | nobody — 3 boxes × 3 questions; the number of the chosen option is a digit of the padlock. The page never says right or wrong and the answers are not in this repo (answer key: Drive). Station scorer counts them as before | – | – |
+| «بين التانك والأرض» papers (`tank/`, v1.14.2) | nobody — scenario, errors sheet, authorised names and 5 SDS files as buttons, open to everyone without login. The judge's score sheet holds the answers and stays out of this repo | – | – |
 | Bonus / penalty | admin | `bonus:<team>:<time>` | team |
 
 **Best team** = weighted mix of 0–100 parts (weights in the sheet's Settings tab):
