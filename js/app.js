@@ -34,6 +34,7 @@
     if (v === 'sform' && !isStaff() && !agOpen()) v = 'home';
     if (v === 'sform' && !isStaff() && !ME) { AFTER_REG = location.hash.slice(1); v = 'register'; }
     if (v === 'mil') { if (ME) { location.href = 'mil/'; return; } AFTER_REG = 'mil'; v = 'register'; }
+    if (v === 'kenz') { location.href = 'kenz/'; return; }   // «الكنز» chest questions: static page, no answers in it
     if (v === 'nazer') { if (ME) { location.href = 'nazer/'; return; } AFTER_REG = 'nazer'; v = 'register'; }   // «الناظر» buzzer: its own full-screen page
     if (!$('v-' + v)) v = 'home';
     // scoreboard and «how points work» are for admins only
