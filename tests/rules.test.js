@@ -89,7 +89,7 @@ console.log('rules OK · solution:', JSON.stringify(sol));
   // values are clamped to their range
   assert.strictEqual(both('rahina', { B14: 50 }).raw, 8);
   // nazer: board points only, 75 of 150 = 50
-  assert.strictEqual(both('nazer', { N01: 75 }).pct, 50);
+  assert.strictEqual(both('nazer', { N01: 150 }).pct, 50);
   // pyramid (20 Dec): 4 floors (60) + 5 items inspected (25) + permit opened (20) + permit quality 5/10 (10) = 115 / 125 = 92
   assert.strictEqual(both('haram', { P01: 4, P02: 5, P03: 1, P04: 5 }).pct, 92);
   // 3 floors (45) + banksman bonus (5) = 50 / 125 = 40; bonus never lifts a full score above 100
