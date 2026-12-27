@@ -58,26 +58,63 @@ var LVG = (function () {
     $('[data-go]').onclick = sail; $('[data-re]').onclick = function () { if (!busy && !done) reset(); }; reset();
     return function () { live = 0; };
   }
-  // «الكنز»: everyone reads the three questions, the captain turns the dials
-  function lock(box, q, api, cap) {
-    var v = [null, null, null], at = 0, wait = 0, live = 1;
-    function draw() {
-      var x = q.qs[at]; box.innerHTML = '<div class="lk"><div class="dial" dir="ltr">' + v.map(function (d, i) { return '<button data-d="' + i + '" class="' + (i === at ? 'on' : '') + '"><small>سؤال ' + (i + 1) + '</small><b class="osw">' + (d == null ? '·' : d + 1) + '</b></button>'; }).join('') + '</div><p class="big" style="font-size:18px">' + esc(x.q) + '</p><div class="opts">' + x.o.map(function (o, i) { return '<button class="op cn' + (v[at] === i ? ' on' : '') + '" data-v="' + i + '" style="min-height:48px;padding:8px 10px;font-size:16px"><i>' + (i + 1) + '</i>' + esc(o) + '</button>'; }).join('') + '</div>' + (cap ? '<button class="btn" data-open' + (v.indexOf(null) >= 0 || wait ? ' disabled' : '') + '>' + (wait ? 'القفل ما فتحش. ' + wait : 'افتح القفل 🔓') + '</button>' : '<p class="sub ctr">ناقشوا سوا، والكابتن ★ هو اللي بيفتح القفل.</p>') + '</div>';
-      Array.from(box.querySelectorAll('[data-d]')).forEach(function (b) { b.onclick = function () { at = +b.dataset.d; draw(); }; });
-      Array.from(box.querySelectorAll('[data-v]')).forEach(function (b) { b.onclick = function () { v[at] = +b.dataset.v; var n = v.indexOf(null); if (n >= 0) at = n; draw(); }; });
-      var o = box.querySelector('[data-open]'); if (o) o.onclick = function () { api.put(v.slice(), 1); wait = 6; draw(); buzz(60); var h = setInterval(function () { if (!live || --wait <= 0) { clearInterval(h); wait = 0; if (live) draw(); } }, 1000); };
-    }
-    draw(); return function () { live = 0; };
+  // the approved chest, cut into lid / body / lock so it really opens. n = small box number, m = the message inside
+  var AN = ['١', '٢', '٣'], KEY = '<svg viewBox="0 0 120 48" aria-hidden="true"><g fill="#f0c04a" stroke="#7a5410" stroke-width="2.5"><path d="M24 3a21 21 0 1 0 0 42 21 21 0 0 0 0-42zm0 12a9 9 0 1 1 0 18 9 9 0 0 1 0-18z" fill-rule="evenodd"/><path d="M44 19h70v10h-6v12h-9V29h-7v9h-9v-9H44z"/></g><path d="M12 13a17 17 0 0 1 14-6" stroke="#fff3c0" stroke-width="3" fill="none"/></svg>';
+  function chest(o) {
+    return '<div class="cx' + (o.open ? ' open' : '') + (o.now ? ' now' : '') + '"><i class="ray"></i><img class="lid" src="art/lid.webp" alt="">' + (o.n != null ? '<b class="num ru lidn">' + AN[o.n] + '</b>' : '') + '<div class="in">' + (o.m ? '<div class="mir"><img src="art/message.svg" alt="الكنز الحقيقي… إنك ترجع بيتك سليم"></div>' : '<div class="ky">' + KEY + '</div>') + '</div><img class="bdy" src="art/body.webp" alt=""><img class="lck" src="art/lock.webp" alt=""></div>';
   }
-  // «اللمبي 8 كيلووات»: the captain works the switches; the team decides
-  function power(box, q, api, cap) {
-    var v = q.L.map(function () { return 2; }), live = 1;
-    function draw() {
-      var k = LV.kw(q.L, v), top = box.querySelector('.pwl') ? box.querySelector('.pwl').scrollTop : 0;
-      box.innerHTML = '<div class="pw"><div class="kw ' + (k <= 4 ? 'ok' : '') + '"><b class="osw">' + k.toFixed(1) + '</b><span>كيلووات · المطلوب 4 أو أقل</span></div>' + (cap ? '' : '<p class="sub">دي الأحمال. قولوا للكابتن ★ يقفل إيه.</p>') + '<div class="pwl">' + q.L.map(function (l, i) { return '<button data-i="' + i + '" class="s' + v[i] + '"' + (cap ? '' : ' disabled') + '><span>' + esc(l.n) + '</span><b>' + ['مقفول', 'نص', 'شغال'][v[i]] + '</b></button>'; }).join('') + '</div></div>'; box.querySelector('.pwl').scrollTop = top;
-      if (cap) Array.from(box.querySelectorAll('[data-i]')).forEach(function (b) { b.onclick = function () { if (!live) return; var i = +b.dataset.i; v[i] = q.L[i].l ? (v[i] + 2) % 3 : v[i] ? 0 : 2; draw(); api.put(v.slice()); }; });
+  // «الكنز»: three small boxes, a key in each; the three keys open the big one. Any phone of the team can work on any box
+  function quest(box, q, api) {
+    var v = [[], [], []].map(function () { return [null, null, null]; }), at = -1, qi = 0, wait = 0, live = 1, T = { bx: [0, 0, 0], bl: null }, seen = null, turned = 0, fin = 0, wt = 0;
+    function n() { return T.bx[0] + T.bx[1] + T.bx[2]; }
+    function ring() { return '<div class="ring">' + T.bx.map(function (o, i) { return '<span class="' + (o ? 'has' : '') + '">' + KEY + '</span>'; }).join('') + '</div>'; }
+    function hall(fresh) {
+      box.innerHTML = '<div class="qs">' + ring() + '<p class="sub ctr">كل صندوق بـ3 أسئلة. قسّموا نفسكم: كل واحد يفتح صندوق.</p><div class="bxs">' + [0, 1, 2].map(function (i) { return '<button data-b="' + i + '"' + (T.bx[i] ? ' disabled' : '') + ' aria-label="الصندوق ' + (i + 1) + '">' + chest({ n: i, open: T.bx[i], now: fresh === i }) + '<span>' + (T.bx[i] ? 'اتفتح ✓' : 'افتحه') + '</span></button>'; }).join('') + '</div></div>';
+      each('[data-b]', function (b) { b.onclick = function () { at = +b.dataset.b; qi = 0; one(); }; });
     }
-    draw(); return function () { live = 0; };
+    function each(s, f) { Array.from(box.querySelectorAll(s)).forEach(f); }
+    function one() {
+      var x = q.bx[at].qs[qi], w = v[at]; box.innerHTML = '<div class="lk"><div class="dial" dir="ltr">' + w.map(function (d, i) { return '<button data-d="' + i + '" class="' + (i === qi ? 'on' : '') + '"><small>سؤال ' + (i + 1) + '</small><b class="osw">' + (d == null ? '·' : d + 1) + '</b></button>'; }).join('') + '</div><p class="big" style="font-size:18px">' + esc(x.q) + '</p><div class="opts">' + x.o.map(function (o, i) { return '<button class="op cn' + (w[qi] === i ? ' on' : '') + '" data-v="' + i + '" style="min-height:48px;padding:8px 10px;font-size:16px"><i>' + (i + 1) + '</i>' + esc(o) + '</button>'; }).join('') + '</div><div style="display:flex;gap:8px"><button class="btn o" data-back style="flex:1">الصناديق</button><button class="btn" data-open style="flex:2"' + (w.indexOf(null) >= 0 || wait ? ' disabled' : '') + '>' + (wait ? 'القفل ما فتحش. ' + wait : 'افتح صندوق ' + (at + 1)) + '</button></div></div>';
+      each('[data-d]', function (b) { b.onclick = function () { qi = +b.dataset.d; one(); }; }); box.querySelector('[data-back]').onclick = function () { at = -1; hall(); };
+      each('[data-v]', function (b) { b.onclick = function () { w[qi] = +b.dataset.v; var z = w.indexOf(null); if (z >= 0) qi = z; one(); }; });
+      box.querySelector('[data-open]').onclick = function () { var b = at; api.put({ b: b, v: w.slice() }, 1); this.disabled = true; this.textContent = 'بيفتح…'; clearTimeout(wt); wt = setTimeout(function () { if (live && at === b) one(); }, 3500); };
+    }
+    function big() {
+      box.innerHTML = '<div class="qs">' + (fin ? '' : '<p class="big ctr">معاكم التلات مفاتيح! لفّهم واحد ورا التاني.</p>') + '<div class="bigc">' + chest({ m: 1, open: fin, now: fin }) + '</div>' + (fin ? '<p class="ru ctr" style="font-size:26px;color:var(--gold)">الكنز الحقيقي… إنك ترجع بيتك سليم</p>' : '<div class="turn">' + [0, 1, 2].map(function (i) { return '<button data-k="' + i + '" class="' + (i < turned ? 'done' : '') + '"' + (i === turned ? '' : ' disabled') + '>' + KEY + '<span>المفتاح ' + AN[i] + '</span></button>'; }).join('') + '</div>') + '</div>';
+      each('[data-k]', function (b) { b.onclick = function () { turned++; buzz(60); b.classList.add('go'); setTimeout(function () { if (!live) return; if (turned === 3) { fin = 1; buzz([80, 60, 200]); } big(); }, 650); }; });
+    }
+    function up(t) {
+      if (!t || !t.bx) return; var k = JSON.stringify([t.bx, t.bl]); if (k === seen) return; seen = k; var o = T; T = { bx: t.bx, bl: t.bl }; var fresh = T.bx.findIndex(function (x, i) { return x && !o.bx[i]; });
+      if (n() === 3) { buzz([60, 40, 60]); at = -1; hall(fresh); setTimeout(function () { if (live) big(); }, fresh >= 0 ? 1900 : 0); return; }
+      if (fresh >= 0 && (at < 0 || at === fresh)) { at = -1; buzz([60, 40, 60]); hall(fresh); return; }
+      var l = t.bl; if (l && l[0] === api.me && !l[2] && (!o.bl || o.bl[3] !== l[3])) { clearTimeout(wt); buzz(200); wait = 6; if (at >= 0) one(); var h = setInterval(function () { if (!live || --wait <= 0) { clearInterval(h); wait = 0; } if (live && at >= 0) one(); }, 1000); }
+      else if (at < 0) hall();
+    }
+    hall(); return { stop: function () { live = 0; clearTimeout(wt); }, up: up };
   }
-  return { race: race, river: river, lock: lock, power: power, face: face };
+  // «اللمبي 8 كيلووات»: one phone is the back of the board (switches with no names), the others are the plant. They must talk
+  var ICO = { fan: '<svg viewBox="0 0 40 40"><g fill="#0b1633"><circle cx="20" cy="20" r="4"/><path d="M20 17C13 12 14 3 21 4c5 1 4 8-1 13zM23 20c5-7 14-6 13 1-1 5-8 4-13-1zM20 23c7 5 6 14-1 13-5-1-4-8 1-13zM17 20c-5 7-14 6-13-1 1-5 8-4 13 1z"/></g></svg>', motor: '<svg viewBox="0 0 40 40"><path fill="#0b1633" fill-rule="evenodd" d="M17 3h6l1 5 4 2 5-3 4 5-4 4 1 4 5 2-2 6h-5l-3 3 1 5-6 3-4-4h-4l-3 4-6-3 1-5-3-4-5-1v-6l5-2 1-4-3-4 4-5 5 2 4-2zm3 11a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>', heat: '', lamp: '' };
+  function plant(L, on, o) { return '<div class="plant"><img src="art/plant.webp" alt="المصنع من فوق">' + L.map(function (l, i) { return '<i data-l="' + i + '" class="ld ' + l.t + (on[i] ? ' on' : '') + (o && o.ring && on[i] ? ' keep' : '') + '" style="left:' + l.x + '%;top:' + l.y + '%">' + ICO[l.t] + '</i>'; }).join('') + '</div>'; }
+  function lit(root, on, ids) { Array.from(root.querySelectorAll('[data-l]')).forEach(function (e) { var i = +e.dataset.l, c = !!on[i]; if (e.classList.contains('on') !== c) { e.classList.toggle('on', c); if (ids) { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } } }); }
+  function power(box, q, api, cap, T0) {
+    var L = q.L, n = L.length, live = 1, on = L.map(function () { return 1; }), v = L.map(function () { return 1; }), kw = 8, solo = T0 && T0.ids.length < 2, tab = cap ? 'sw' : 'map', seen = null, mine = 0;
+    function parse(s) { return s.split('').map(Number); }
+    if (T0 && T0.pw) { v = parse(T0.pw); on = parse(T0.pl); kw = T0.kw; }
+    function meter() { return '<div class="mtr' + (kw <= 4.001 ? ' ok' : '') + '"><b class="osw">' + kw.toFixed(2) + '</b><span>kW · الهدف 4 أو أقل</span></div>'; }
+    function draw() {
+      var tabs = cap && solo ? '<div class="tabs"><button data-t="sw" class="' + (tab === 'sw' ? 'on' : '') + '">المفاتيح</button><button data-t="map" class="' + (tab === 'map' ? 'on' : '') + '">المصنع</button></div>' : '';
+      if (tab === 'sw') box.innerHTML = '<div class="pnl">' + tabs + '<div class="bulb"></div>' + meter() + '<p class="say">' + (solo ? 'اقلب المفتاح وبُص على المصنع.' : 'إنت مش شايف المصنع.. اسمع كلام زمايلك.') + '</p><div class="sws">' + v.map(function (x, i) { return '<button data-s="' + i + '" role="switch" aria-checked="' + !!x + '" aria-label="مفتاح ' + (i + 1) + '" class="' + (x ? 'up' : '') + '"><em>تشغيل</em><i></i><em>قفل</em></button>'; }).join('') + '</div><div class="bulb"></div></div>';
+      else box.innerHTML = '<div class="map">' + tabs + '<p class="sub ctr">' + (solo ? 'لف الموبايل بالعرض عشان تكبر.' : 'إنت شايف المصنع. قول لزميلك اللي على المفاتيح إيه اللي طفى، وإيه اللازم يرجع. لف الموبايل بالعرض عشان تكبر.') + '</p>' + plant(L, on) + meter() + '<div class="rms">' + q.R.map(function (r, i) { return '<div><b>' + esc(r.n) + '</b><small>' + esc(r.s) + '</small><p>' + L.map(function (l, j) { return l.r === i ? '<span data-l="' + j + '" class="' + (on[j] ? 'on' : '') + '">' + esc(l.t === 'lamp' ? 'لمبة ' + l.n.split(' ')[1] : l.n.replace(' ' + r.n, '')) + '</span>' : ''; }).join('') + '</p></div>'; }).join('') + '</div>' + (cap ? '' : '<button class="btn o" data-cap>أنا همسك المفاتيح</button>') + '</div>';
+      Array.from(box.querySelectorAll('[data-t]')).forEach(function (b) { b.onclick = function () { tab = b.dataset.t; draw(); }; });
+      Array.from(box.querySelectorAll('[data-s]')).forEach(function (b) { b.onclick = function () { if (!live) return; var i = +b.dataset.s; v[i] = v[i] ? 0 : 1; mine = Date.now(); b.classList.toggle('up', !!v[i]); b.setAttribute('aria-checked', !!v[i]); buzz(25); api.put(v.slice(), 1); }; });
+      var c = box.querySelector('[data-cap]'); if (c) c.onclick = function () { c.disabled = true; api.cap(); };
+    }
+    function up(t) {
+      if (!t || !t.pw) return; if (t.ids.length < 2 !== solo) { solo = t.ids.length < 2; if (!solo && cap) tab = 'sw'; seen = null; draw(); } if (t.pw === seen) return; seen = t.pw; on = parse(t.pl); kw = t.kw;
+      if (Date.now() - mine > 2500) { v = parse(t.pw); Array.from(box.querySelectorAll('[data-s]')).forEach(function (b, i) { b.classList.toggle('up', !!v[i]); }); }
+      lit(box, on, 1); var m = box.querySelector('.mtr'); if (m) m.outerHTML = meter();
+    }
+    draw(); return { stop: function () { live = 0; }, up: up };
+  }
+  return { race: race, river: river, quest: quest, power: power, face: face, chest: chest, plant: plant, KEY: KEY, AN: AN };
 })();
