@@ -41,13 +41,16 @@ Phone numbers never leave the sheet: the public scoreboard shows names and the l
 Every page of the 22 Dec festival loads `js/gate.js` first; without the passcode it goes to `gate.html` (passcode in the festival's Drive folder, not here). Not encryption: the repo is public.
 Untouched copy of the code as it ran on the day: branch `archive/festival-22-dec-2026` (never merge into it or delete it). Its data stays in the Score Center sheet; the live edition never writes there.
 
-## Live edition (`live/`, v1.15.0, 30 Dec 2026)
-70 associates who missed the day, 2 slots × 5 teams × 7, all on one big screen. `live/?host=1` = the presenter's laptop (passcode; also in the Drive guide), the QR on it = the phones.
-- No server and no sheet: the laptop is the referee and keeps names, answers and scores in its own localStorage (reload-safe). Use the same laptop and browser all day. Export: «الفرق» › «نزّل كشف الحضور والنتيجة».
+## Live edition (`live/`, v1.16.0, 30 Dec 2026)
+70 associates who missed the day: 10 teams × 7. Teams 1–5 play here 10–12 while 6–10 are with Quality, then they swap 1–3. `live/?host=1` = the presenter's laptop (passcode; also in the Drive guide), the QR on it = the phones. One QR and one score sheet for the whole day (`lvG2_D` in localStorage); rehearsals are a separate game (`lvG2_T`).
+- No server and no sheet: the laptop is the referee and keeps names, mobile numbers, answers and scores in its own localStorage (reload-safe). Use the same laptop and browser all day. Mobile numbers are never sent back to phones. Export: «الفرق والنقط» › «نزّل كشف الحضور والنتيجة».
 - Phones ↔ laptop over the same two public MQTT brokers as the buzzers, AES-encrypted with the secret in the QR.
+- The clock starts when the question appears. Space / arrow = next, P = pause. «✕ خروج» leaves at any time, nothing is lost.
+- `core.js` rules · `games.js` games on the phone (bin race, river, padlock, 8 kW) · `live.js` phone + presenter. Kinds of question: mcq, multi, order, lock, power = the captain's phone; buzz = first press; vote, race, river = every phone.
+- `story/` = the incident films: picture + voice (AI voices made for the characters) + captions; the texts, camera moves and caption times are in the bank. Replace a voice = same file name, then rebuild the bank so the captions match.
 - Questions: `live/bank.enc.json`, encrypted with the passcode because this repo is public. Never commit the plain bank; source: Drive › OCT Film Festival Live Edition.
 - No internet: the presenter clicks a team at the bottom of the screen and types its answer.
-- Tests: `node tests/live.test.js [bank.json]`; `python3 tests/ui_live.test.py OUT PASSCODE bank.json A` (serve on 8765 + `tests/nazer_broker.js`).
+- Tests: `node tests/live.test.js [bank.json]`; `python3 tests/ui_live.test.py OUT PASSCODE bank.json A|B` (serve on 8765 + `tests/nazer_broker.js`).
 
 ## Files
 - `index.html`, `css/`, `js/`, `assets/`, `fonts/` — the app (static, GitHub Pages).
