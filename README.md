@@ -1,4 +1,4 @@
-# مهرجان OCT السينمائي · OCT Film Festival app (v1.14.2)
+# مهرجان OCT السينمائي · OCT Film Festival app (v1.15.0)
 
 The festival app for the Mars OCT HSE Day (Tue 22 Dec 2026). Built by BGS Group / Evexía (Abkarino).
 One link for everyone: associates register, play «جحيم تحت الماء», and follow the scoreboard;
@@ -36,6 +36,14 @@ stations 40 · Got Talent 30 · posters 10 · team members' own points 20, plus 
 **Best associate** = the person's own points (QR + games).
 
 Phone numbers never leave the sheet: the public scoreboard shows names and the last 3 digits only.
+
+## Live edition (`live/`, v1.15.0, 30 Dec 2026)
+70 associates who missed the day, 2 slots × 5 teams × 7, all on one big screen. `live/?host=1` = the presenter's laptop (passcode; also in the Drive guide), the QR on it = the phones.
+- No server and no sheet: the laptop is the referee and keeps names, answers and scores in its own localStorage (reload-safe). Use the same laptop and browser all day. Export: «الفرق» › «نزّل كشف الحضور والنتيجة».
+- Phones ↔ laptop over the same two public MQTT brokers as the buzzers, AES-encrypted with the secret in the QR.
+- Questions: `live/bank.enc.json`, encrypted with the passcode because this repo is public. Never commit the plain bank; source: Drive › OCT Film Festival Live Edition.
+- No internet: the presenter clicks a team at the bottom of the screen and types its answer.
+- Tests: `node tests/live.test.js [bank.json]`; `python3 tests/ui_live.test.py OUT PASSCODE bank.json A` (serve on 8765 + `tests/nazer_broker.js`).
 
 ## Files
 - `index.html`, `css/`, `js/`, `assets/`, `fonts/` — the app (static, GitHub Pages).
