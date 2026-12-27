@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مهرجان OCT السينمائي</title>
+<meta name="theme-color" content="#0a1228">
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="css/fonts.css?v=1.15.0">
+<link rel="stylesheet" href="live/live.css?v=1.15.0">
+</head>
+<body>
+<div class="ph">
+  <img src="assets/lockup-primary.png" alt="مهرجان OCT السينمائي · كل يوم فيلم.. ونهايته سعيدة" style="width:190px;margin:22px auto 6px;display:block">
+  <div class="card ctr"><p class="big">جاي للنسخة اللايف؟</p><p class="sub">امسح الـQR اللي على الشاشة الكبيرة في القاعة.</p></div>
+  <form class="card" id="f">
+    <p class="big">نسخة 22 ديسمبر</p><p class="sub">محفوظة ومقفولة برقم سري.</p>
+    <label for="pw">الرقم السري</label><input id="pw" type="password" inputmode="numeric" dir="ltr" autocomplete="off">
+    <p class="err" id="er" role="alert"></p><button class="btn" id="in" style="width:100%">افتح</button>
+  </form>
+</div>
+<script>
+(function () {
+  var S = 'FZiHuvekdd8tZB5Lm/hwMg==', H = '/2FmtwoWQ5aRw9/js9zuBgmSmRQI2febSyDqF+OwE2c=', $ = function (i) { return document.getElementById(i); };
+  function b(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  $('f').onsubmit = function (e) {
+    e.preventDefault(); $('in').disabled = true; $('er').textContent = '';
+    var pw = $('pw').value.trim().replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; });
+    crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits'])
+      .then(function (k) { return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b(S), iterations: 600000, hash: 'SHA-256' }, k, 256); })
+      .then(function (r) {
+        if (btoa(String.fromCharCode.apply(null, new Uint8Array(r))) !== H) throw 0;
+        try { localStorage.setItem('oct22_open', '1'); } catch (x) {}
+        // only ever go back to a page of this site
+        var to = new URLSearchParams(location.search).get('to') || 'index.html', base = new URL('./', location.href).href, u = new URL(to, base);
+        location.replace(u.href.indexOf(base) === 0 && !/gate\.html/.test(u.pathname) ? u.href : base + 'index.html');
+      }).catch(function () { $('er').textContent = 'الرقم السري غلط.'; $('in').disabled = false; });
+  };
+})();
+</script>
+</body>
+</html>
