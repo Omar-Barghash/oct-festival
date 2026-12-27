@@ -1,4 +1,4 @@
-# مهرجان OCT السينمائي · OCT Film Festival app (v1.15.0)
+# مهرجان OCT السينمائي · OCT Film Festival app (v1.15.1)
 
 The festival app for the Mars OCT HSE Day (Tue 22 Dec 2026). Built by BGS Group / Evexía (Abkarino).
 One link for everyone: associates register, play «جحيم تحت الماء», and follow the scoreboard;
@@ -36,6 +36,10 @@ stations 40 · Got Talent 30 · posters 10 · team members' own points 20, plus 
 **Best associate** = the person's own points (QR + games).
 
 Phone numbers never leave the sheet: the public scoreboard shows names and the last 3 digits only.
+
+## 22 Dec version = locked, kept separately (v1.15.1)
+Every page of the 22 Dec festival loads `js/gate.js` first; without the passcode it goes to `gate.html` (passcode in the festival's Drive folder, not here). Not encryption: the repo is public.
+Untouched copy of the code as it ran on the day: branch `archive/festival-22-dec-2026` (never merge into it or delete it). Its data stays in the Score Center sheet; the live edition never writes there.
 
 ## Live edition (`live/`, v1.15.0, 30 Dec 2026)
 70 associates who missed the day, 2 slots × 5 teams × 7, all on one big screen. `live/?host=1` = the presenter's laptop (passcode; also in the Drive guide), the QR on it = the phones.
