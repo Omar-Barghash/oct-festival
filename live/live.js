@@ -46,7 +46,7 @@
     }
     return { send: send, close: function () { clearInterval(sw); cl.forEach(function (c) { c.end(true); }); cl = []; } };
   }
-  var EMO = ['👏', '😂', '🔥', '😱', '❤️'], GAME = { race: 1, river: 1, lock: 1, power: 1 };
+  var EMO = ['👏', '😂', '🔥', '😱', '❤️'], GAME = { race: 1, river: 1, quest: 1, power: 1 };
   function other(i) { return LV.SES.A.indexOf(i) >= 0 ? 'A' : 'B'; }
 
   // =============================================================== phone
@@ -77,22 +77,22 @@
     setInterval(function () {
       if (!live()) { draw(); if (N) ch.send({ k: 'hi', id: P.id }); return; }
       if (P.want != null && mine() < 0) ch.send({ k: 'reg', id: P.id, name: P.name, no: P.no, team: P.want });
-      if (S.ph === 'open' || S.ph === 'shut') { if (sent && !sent.done && S.q && S.q.id === sent.q && S.q.t !== 'lock') push(); if (gm && gm.v && gm.n < 3) { gm.n++; ch.send({ k: gm.k, id: P.id, q: gm.q, g: gm.g, v: gm.v, ms: gm.ms }); } }
+      if (S.ph === 'open' || S.ph === 'shut') { if (sent && !sent.done && S.q && S.q.id === sent.q && S.q.t !== 'quest') push(); if (gm && gm.v && gm.n < 3) { gm.n++; ch.send({ k: gm.k, id: P.id, q: gm.q, g: gm.g, v: gm.v, ms: gm.ms }); } }
       draw();
     }, 900);
     setInterval(function () { if (live() && mine() >= 0) ch.send({ k: 'hb', id: P.id }); }, 8000);
     function unmount() { if (gm) { gm.stop(); gm = null; } }
     function mount(q, cap) {
-      var g = { key: qk() + cap, q: q.id, g: q.go, k: LV.MODE[q.t] === 'cap' ? 'drf' : 'ind', v: null, n: 9, ms: 0, stop: function () {} }; gm = g;
-      g.stop = LVG[q.t]($('#gm'), q, { el: el, put: function (v, fin) { if (gm !== g) return; if (q.t === 'lock') { ch.send({ k: 'ans', id: P.id, q: q.id, g: q.go, v: v, ms: el() }); return; } var now = Date.now(); g.v = v; g.ms = el(); g.n = 0; if (fin || now - (g.at || 0) > 900) { g.at = now; ch.send({ k: g.k, id: P.id, q: g.q, g: g.g, v: v, ms: g.ms }); } } }, cap);
+      var g = { key: qk() + (q.t === 'quest' ? '' : cap), q: q.id, g: q.go, k: LV.MODE[q.t] === 'cap' ? 'drf' : 'ind', v: null, n: 9, ms: 0, stop: function () {} }; gm = g;
+      var r = LVG[q.t]($('#gm'), q, { el: el, me: me8, cap: function () { ch.send({ k: 'cap', id: P.id }); }, put: function (v, fin) { if (gm !== g) return; if (q.t === 'quest') { ch.send({ k: 'bx', id: P.id, q: q.id, g: q.go, b: v.b, v: v.v, ms: el() }); return; } var now = Date.now(); g.v = v; g.ms = el(); g.n = 0; if (fin || now - (g.at || 0) > 900) { g.at = now; ch.send({ k: g.k, id: P.id, q: g.q, g: g.g, v: v, ms: g.ms }); } } }, cap, S.t[mine()]); g.stop = r.stop || r; g.up = r.up; if (g.up) g.up(S.t[mine()]);
     }
     function draw(force) {
       var me = mine(), q = S && S.q, T = me >= 0 && S.t[me], cap = T && T.cap === me8, on = q && S.ph === 'open' && T && here(me), b = $('.bar b');
       if (b && q) b.style.transform = 'scaleX(' + (S.ph === 'open' && t0 ? Math.max(0, 1 - el() / 1000 / q.T) : 0) + ')';
       if (on && GAME[q.t] && !(LV.MODE[q.t] === 'cap' && T.a)) {   // the game keeps its own screen; the show's updates must not redraw it
-        if (gm && gm.key === qk() + cap && $('#gm')) return; unmount(); last = '';
-        $app.innerHTML = '<div class="ph"><div class="bar"><b></b></div><p class="big" style="font-size:18px">' + esc(q.q) + '</p>' + (q.d ? '<p class="sub">' + esc(q.d) + '</p>' : '') + '<div id="gm"></div>' + (q.t === 'power' && cap ? '<button class="btn push" id="fin">خلصنا، ثبّتها</button>' : '') + '</div>';
-        mount(q, cap); if ($('#fin')) $('#fin').onclick = function () { if (gm && gm.v) answer(gm.v); else toast('اقفل حاجة الأول'); }; return;
+        if (gm && gm.key === qk() + (q.t === 'quest' ? '' : cap) && $('#gm')) { if (gm.up) gm.up(T); return; } unmount(); last = '';
+        $app.innerHTML = '<div class="ph g_' + q.t + '"><div class="bar"><b></b></div><p class="big" style="font-size:18px">' + esc(q.q) + '</p>' + (q.d ? '<p class="sub">' + esc(q.d) + '</p>' : '') + '<div id="gm"></div>' + (q.t === 'power' && cap ? '<button class="btn push" id="fin">خلصنا، ثبّتها</button>' : '') + '</div>';
+        mount(q, cap); if ($('#fin')) $('#fin').onclick = function () { if (gm && gm.v) answer(gm.v); else toast('اقلب مفتاح الأول'); }; return;
       }
       unmount();
       var key = JSON.stringify([!!live(), N > 0, me, S && [S.ep, S.ph, S.ses, S.r, S.t, q && [q.id, q.go, q.bz, q.out, q.pz]], sel, sent && [sent.done, sent.v], err, form, P.want]), ae = document.activeElement;
@@ -124,7 +124,7 @@
     }
     function result(q, T) {
       var g = T.l, R = S.rv, t = 'ما وصلتش إجابة', ok = g && g.h && g.h[0];
-      if (g) t = q.t === 'race' ? 'متوسط فريقكم ' + g.avg + ' ✓' : q.t === 'vote' ? g.h[0] + ' من ' + g.h[1] + ' صوّتوا صح' : q.t === 'river' ? (g.h[1] === 1 ? 'عدّيتوا! 👏' : 'وصّلتوا ' + g.h[0] + ' من 6') : q.t === 'power' ? g.h[0] + ' من ' + g.h[1] + ' نقطة' : g.h[0] === g.h[1] ? 'صح! 👏' : g.h[0] ? g.h[0] + ' من ' + g.h[1] + ' صح' : 'مش دي';
+      if (g) t = q.t === 'race' ? 'متوسط فريقكم ' + g.avg + ' ✓' : q.t === 'vote' ? g.h[0] + ' من ' + g.h[1] + ' صوّتوا صح' : q.t === 'river' ? (g.h[1] === 1 ? 'عدّيتوا! 👏' : 'وصّلتوا ' + g.h[0] + ' من 6') : q.t === 'power' ? g.h[0] + ' من ' + g.h[1] + ' نقطة' : q.t === 'quest' ? (g.h[0] === 3 ? 'فتحتوا الكنز! 👑' : 'فتحتوا ' + g.h[0] + ' من 3 صناديق') : g.h[0] === g.h[1] ? 'صح! 👏' : g.h[0] ? g.h[0] + ' من ' + g.h[1] + ' صح' : 'مش دي';
       return '<div class="card ctr" style="border-color:' + (ok ? 'var(--ok)' : '#ff6b5e') + '"><p class="big">' + t + (g && g.p ? ' <span class="osw" style="color:var(--gold)">+' + g.p + '</span>' : '') + '</p><p class="sub">' + esc(R.e) + '</p></div>';
     }
     function question(q, T, cap, me) {
@@ -165,43 +165,43 @@
 
   // =============================================================== presenter's laptop = the big screen
   function host() {
-    var BANK = lget('lvBank2'), game = null, ses = 'A', G = null, N = 0, ch = null, steps = [], lastTick = 0, hb = {}, FM = null, press = null, BOT = {}, saveT = 0, castT = 0, MED = {}, SESN = { A: 'الفترة الأولى · 10 لـ 12 · فرق 1 لـ 5', B: 'الفترة التانية · 1 لـ 3 · فرق 6 لـ 10' };
+    var BANK = lget('lvBank3'), game = null, ses = 'A', G = null, N = 0, ch = null, steps = [], lastTick = 0, hb = {}, FM = null, press = null, BOT = {}, QS = '', saveT = 0, castT = 0, MED = {}, SESN = { A: 'الفترة الأولى · 10 لـ 12 · فرق 1 لـ 5', B: 'الفترة التانية · 1 لـ 3 · فرق 6 لـ 10' };
     function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
     function login(msg) {
       $app.innerHTML = '<div class="ph"><div class="card"><p class="ru" style="font-size:30px;color:var(--gold)">شاشة المقدّم</p><p class="sub">افتحها على اللابتوب اللي على الشاشة الكبيرة بس.</p><label for="pw">الرقم السري</label><input id="pw" type="password" inputmode="numeric" dir="ltr" autocomplete="off"><p class="err">' + esc(msg || '') + '</p><button class="btn" id="in" style="width:100%">دخول</button></div></div>';
       function go() {
         var pw = $('#pw').value.trim(); $('#in').disabled = true;
-        fetch('bank.enc.json?v=1.16.0').then(function (r) { return r.json(); }).then(function (f) {
+        fetch('bank.enc.json?v=1.17.0').then(function (r) { return r.json(); }).then(function (f) {
           return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']).then(function (k) { return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(f.salt), iterations: f.it, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); })
-            .then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(f.iv) }, k, b64(f.data)); }).then(function (d) { BANK = JSON.parse(new TextDecoder().decode(d)); lset('lvBank2', BANK); pick(); });
+            .then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(f.iv) }, k, b64(f.data)); }).then(function (d) { BANK = JSON.parse(new TextDecoder().decode(d)); lset('lvBank3', BANK); pick(); });
         }).catch(function (e) { login(e && e.name === 'OperationError' ? 'الرقم السري غلط.' : 'مفيش نت. اتأكد من الاتصال وجرّب تاني.'); });
       }
       $('#in').onclick = go; $('#pw').onkeydown = function (e) { if (e.key === 'Enter') go(); }; $('#pw').focus();
     }
-    function mk() { var g = { ep: Date.now(), n: 0, sec: rid(9), pos: { A: 0, B: 0 }, ph: 'lobby', go: 0, d: {}, res: {}, ans: {}, ind: {}, dr: {}, half: {}, out: [], t: [] }; for (var i = 0; i < LV.TEAMS; i++) g.t.push({ n: 'فريق ' + (i + 1), m: [], cap: '', adj: 0, qs: 0 }); return g; }
+    function mk() { var g = { ep: Date.now(), n: 0, sec: rid(9), pos: { A: 0, B: 0 }, ph: 'lobby', go: 0, d: {}, res: {}, ans: {}, ind: {}, dr: {}, bx: {}, half: {}, out: [], t: [] }; for (var i = 0; i < LV.TEAMS; i++) g.t.push({ n: 'فريق ' + (i + 1), m: [], cap: '', adj: 0, qs: 0 }); return g; }
     function pick() {
-      var D = lget('lvG2_D'), T = lget('lvG2_T'), cnt = function (g, s) { return g ? LV.SES[s].reduce(function (a, i) { return a + g.t[i].m.length; }, 0) : 0; };
+      var D = lget('lvG3_D'), T = lget('lvG3_T'), cnt = function (g, s) { return g ? LV.SES[s].reduce(function (a, i) { return a + g.t[i].m.length; }, 0) : 0; };
       var b = function (g, s, G0, t) { var on = G0 && (cnt(G0, s) || G0.pos[s]); return '<button class="btn" data-g="' + g + '" data-s="' + s + '" style="width:100%;margin-top:10px">' + t + (on ? '<div style="font-size:14px;font-weight:700">كمّل من مكانك · ' + cnt(G0, s) + ' متسجلين</div>' : '') + '</button>'; };
       $app.innerHTML = '<div class="ph"><div class="card"><p class="ru" style="font-size:30px;color:var(--gold)">يوم الحفلة</p><p class="sub">الـ10 فرق بيسجّلوا مرة واحدة، بنفس الـQR للفترتين.</p>' + b('D', 'A', D, SESN.A) + b('D', 'B', D, SESN.B) + '</div><div class="card"><p class="ru" style="font-size:30px;color:var(--gold)">بروفة</p><p class="sub">جرّب براحتك، ما بتأثرش على اليوم. زرار «خروج» تحت على الشمال في أي وقت.</p><div class="row">' + b('T', 'A', T, 'بروفة الأولى') + b('T', 'B', T, 'بروفة التانية') + '</div>' + (T ? '<button class="btn o" id="rT" style="width:100%;margin-top:10px">امسح البروفة القديمة</button>' : '') + '</div><p class="sub">قبل ما الناس تدخل: F11 لملء الشاشة، وعلّي صوت اللابتوب.</p></div>';
-      all('[data-g]').forEach(function (x) { x.onclick = function () { start(x.dataset.g, x.dataset.s); }; }); if ($('#rT')) $('#rT').onclick = function () { lset('lvG2_T', null); pick(); }; media();
+      all('[data-g]').forEach(function (x) { x.onclick = function () { start(x.dataset.g, x.dataset.s); }; }); if ($('#rT')) $('#rT').onclick = function () { lset('lvG3_T', null); pick(); }; media();
     }
     function media() { if (media.d) return; media.d = 1; BANK.A.forEach(function (r) { r.qs.forEach(function (q) { (q.story ? q.story.sc : []).forEach(function (s) { new Image().src = 'story/' + s.img; if (!s.au || MED[s.au]) return; MED[s.au] = 'story/' + s.au; fetch('story/' + s.au).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { MED[s.au] = URL.createObjectURL(b); }).catch(function () {}); }); }); }); }
     function act() { return LV.SES[ses]; }
     function start(g, s) {
-      game = g; ses = s; G = lget('lvG2_' + g) || mk(); G.ep = Date.now(); hb = {};
+      game = g; ses = s; G = lget('lvG3_' + g) || mk(); G.ep = Date.now(); hb = {};
       steps = [{ k: 'lobby' }];
-      BANK[s].forEach(function (r) { steps.push({ k: 'intro', r: r }); r.qs.forEach(function (q, i) { if (q.story && (!i || r.qs[i - 1].story.name !== q.story.name)) steps.push({ k: 'story', r: r, q: q }); steps.push({ k: 'q', r: r, q: q, i: i }); }); if (r.x) steps.push({ k: 'board', r: r }); });
+      BANK[s].forEach(function (r) { steps.push({ k: 'intro', r: r }); r.qs.forEach(function (q, i) { if (q.story && (!i || r.qs[i - 1].story.name !== q.story.name)) steps.push({ k: 'story', r: r, q: q }); steps.push({ k: 'q', r: r, q: q, i: i }); }); r.qs.forEach(function (q) { if (q.t === 'quest') steps.push({ k: 'keys', r: r, q: q }); }); if (r.x) steps.push({ k: 'board', r: r }); });
       steps.push({ k: 'final' }); if (s === 'B') steps.push({ k: 'day' });
       G.pos[s] = Math.min(G.pos[s] || 0, steps.length - 1); var c = st();
       if (c.k !== 'q') G.ph = c.k; else if (G.res[c.q.id]) G.ph = 'show'; else if (G.ph === 'open' || G.ph === 'shut') { G.ph = 'open'; G.t0 = Date.now(); G.pz = null; G.bz = null; } else opn();
       save(); ch = Channel(G.sec, 'h', msg, function (n) { N = n; if (n) cast(); net(); });
-      if (!start.once) { start.once = 1; setInterval(beat, 250); setInterval(cast, 2500); document.addEventListener('keydown', keys); addEventListener('resize', function () { if (G) draw(); }); addEventListener('pagehide', function () { if (G) lset('lvG2_' + game, G); }); }
+      if (!start.once) { start.once = 1; setInterval(beat, 250); setInterval(cast, 2500); document.addEventListener('keydown', keys); addEventListener('resize', function () { if (G) draw(); }); addEventListener('pagehide', function () { if (G) lset('lvG3_' + game, G); }); }
       draw();
     }
-    function quit() { stopFilm(); clearTimeout(saveT); clearTimeout(castT); castT = 0; if (G) lset('lvG2_' + game, G); if (ch) ch.close(); ch = null; G = null; var c = $('#cf'); if (c) c.remove(); pick(); toast('كل حاجة محفوظة. تقدر تكمّل من نفس المكان.'); }
+    function quit() { stopFilm(); clearTimeout(saveT); clearTimeout(castT); castT = 0; if (G) lset('lvG3_' + game, G); if (ch) ch.close(); ch = null; G = null; var c = $('#cf'); if (c) c.remove(); pick(); toast('كل حاجة محفوظة. تقدر تكمّل من نفس المكان.'); }
     function st() { return steps[G.pos[ses]]; }
-    function save() { G.n++; clearTimeout(saveT); lset('lvG2_' + game, G); }
-    function soon() { G.n++; clearTimeout(saveT); saveT = setTimeout(function () { if (G) lset('lvG2_' + game, G); }, 600); if (!castT) castT = setTimeout(function () { castT = 0; cast(); }, 300); }
+    function save() { G.n++; clearTimeout(saveT); lset('lvG3_' + game, G); }
+    function soon(w) { G.n++; clearTimeout(saveT); saveT = setTimeout(function () { if (G) lset('lvG3_' + game, G); }, 600); if (!castT) castT = setTimeout(function () { castT = 0; cast(); }, w || 300); }
     function dealt(q) { if (!G.d[q.id]) G.d[q.id] = LV.deal(q, Math.random); return G.d[q.id]; }
     function score(i) { return LV.total(G.res, i) + (G.t[i].adj || 0); }
     function elap() { return G.pz != null ? G.pz : Date.now() - G.t0; }
@@ -209,14 +209,16 @@
     function online(i) { return BOT.on && !phones(i) ? G.t[i].m.length : G.t[i].m.filter(function (x) { return x.id && Date.now() - (hb[x.id] || 0) < 26000; }).length; }
     function phones(i) { return G.t[i].m.filter(function (x) { return x.id; }).length; }
     function pool(q, i) { var I = G.ind[q.id] || {}; return Object.keys(I).filter(function (k) { return I[k].t === i; }).map(function (k) { return I[k]; }); }
-    function tally(q) { var A = Object.assign({}, G.ans[q.id]); if (LV.MODE[q.t] === 'all') { act().forEach(function (i) { if (A[i] && A[i].man) return; var r = LV.team(q, dealt(q).key, pool(q, i), online(i)); if (r) A[i] = r; else delete A[i]; }); if (q.t === 'race') LV.race(A); } if (q.t === 'power') act().forEach(function (i) { var v = (G.dr[q.id] || {})[i]; if (!A[i] && v) A[i] = { v: v, ms: null, h: LV.hits(q, dealt(q).key, v) }; }); return A; }
+    function tally(q) { var A = Object.assign({}, G.ans[q.id]); if (LV.MODE[q.t] === 'all') { act().forEach(function (i) { if (A[i] && A[i].man) return; var r = LV.team(q, dealt(q).key, pool(q, i), online(i)); if (r) A[i] = r; else delete A[i]; }); if (q.t === 'race') LV.race(A); } if (q.t === 'quest') act().forEach(function (i) { var b = (G.bx[q.id] || {})[i]; if (!A[i] && b) A[i] = { h: [b.o[0] + b.o[1] + b.o[2], 3], ms: b.ms, n: b.n }; }); if (q.t === 'power') act().forEach(function (i) { var v = (G.dr[q.id] || {})[i]; if (!A[i] && v) A[i] = { v: v, ms: null, h: LV.hits(q, dealt(q).key, v) }; }); return A; }
     function half(i, q) { if (G.half[i] !== q.id) return null; var k = dealt(q).key; return [k, k ? 0 : 1].sort(); }
     function cast() {
       if (!ch || !G) return; var s = st(), q = s.k === 'q' ? s.q : null, D = q && dealt(q), A = q && (G.ans[q.id] || {}), show = G.ph === 'show', p = q ? Object.assign({ id: q.id, go: G.go || 0, t: q.t, q: q.q, T: dur(q), el: elap(), pz: G.pz != null ? 1 : 0, half: q.half, out: G.out, bz: G.bz ? { t: G.bz.t, id: G.bz.id.slice(0, 8), n: G.bz.n } : null, ak: q.t === 'vote' ? Object.keys(G.ind[q.id] || {}).map(function (x) { return x.slice(0, 8); }) : [] }, D.pub) : null;
       ch.send({ k: 'st', s: { ep: G.ep, n: G.n, ses: ses, ph: q ? G.ph : s.k, r: s.r && s.r.n, rd: s.k === 'intro' ? s.r.d : '',
-        t: G.t.map(function (t, i) { return { n: t.n, m: t.m.map(function (x) { return x.n; }), ids: t.m.map(function (x) { return x.id.slice(0, 8); }).filter(Boolean), cap: t.cap.slice(0, 8), ci: t.m.findIndex(function (x) { return x.id && x.id === t.cap; }), s: score(i), a: q && A[i] && (q.t !== 'lock' || A[i].h[0] === 3) ? 1 : 0, hu: G.half[i] ? 1 : 0, hf: q ? half(i, q) : null, l: show && G.res[q.id] && G.res[q.id][i] ? { h: G.res[q.id][i].h, avg: G.res[q.id][i].avg, p: G.res[q.id][i].p } : null }; }),
-        q: p, rv: show && q ? { k: q.t === 'power' ? null : D.key, e: q.e } : null } });
+        t: G.t.map(function (t, i) { return { n: t.n, m: t.m.map(function (x) { return x.n; }), ids: t.m.map(function (x) { return x.id.slice(0, 8); }).filter(Boolean), cap: t.cap.slice(0, 8), ci: t.m.findIndex(function (x) { return x.id && x.id === t.cap; }), s: score(i), a: q && A[i] ? 1 : 0, bx: q && q.t === 'quest' ? qbox(q, i).o : undefined, bl: q && q.t === 'quest' ? qbox(q, i).l : undefined, pw: q && q.t === 'power' && act().indexOf(i) >= 0 ? sw(q, i).join('') : undefined, pl: q && q.t === 'power' && act().indexOf(i) >= 0 ? LV.loads(D.key, sw(q, i)).join('') : undefined, kw: q && q.t === 'power' ? Math.round(LV.kw(D.pub.L, LV.loads(D.key, sw(q, i))) * 100) / 100 : undefined, hu: G.half[i] ? 1 : 0, hf: q ? half(i, q) : null, l: show && G.res[q.id] && G.res[q.id][i] ? { h: G.res[q.id][i].h, avg: G.res[q.id][i].avg, p: G.res[q.id][i].p } : null }; }),
+        q: p, rv: show && q ? { k: q.t === 'power' || q.t === 'quest' ? null : D.key, e: q.e } : null } });
     }
+    function qbox(q, i) { var b = G.bx[q.id] = G.bx[q.id] || {}; return b[i] = b[i] || { o: [0, 0, 0], n: 0, l: null, ms: null }; }
+    function sw(q, i) { var a = (G.ans[q.id] || {})[i]; return (a && a.v) || (G.dr[q.id] || {})[i] || q.L.map(function () { return 1; }); }
     function up() { save(); cast(); draw(); }
     function teamOf(id) { return G.t.findIndex(function (t) { return t.m.some(function (x) { return x.id && x.id === id; }); }); }
     function msg(m) {
@@ -237,22 +239,27 @@
       if (m.k === 'bz' && q.t === 'buzz' && !G.bz && G.pz == null && G.out.indexOf(t) < 0) {   // presses that land within 0.35 s are compared by each phone's own clock
         var ms = LV.took(m.ms, el), P = { t: t, id: id, ms: ms, n: G.t[t].m.filter(function (x) { return x.id === id; })[0].n }; if (press) { if (ms < press.ms) press = P; return; } press = P; var go0 = G.go; setTimeout(function () { var p = press; press = null; if (G && G.go === go0 && G.ph === 'open' && !G.bz) buzzed(p); }, 350); return;
       }
-      if (!LV.valid(q, D.pub, m.v, el)) return; ms = LV.took(m.ms, el);
+      ms = LV.took(m.ms, el); if (m.k === 'bx') { if (q.t === 'quest') box(q, t, id, +m.b, m.v, ms); return; } if (!LV.valid(q, D.pub, m.v, el)) return;
       if (m.k === 'ans') {
         if (q.t === 'buzz') { if (G.bz && G.bz.id === id) settle(m.v); return; }
         if (q.t === 'vote') { var I = G.ind[q.id] = G.ind[q.id] || {}; if (!I[id]) { I[id] = { t: t, v: m.v, ms: ms }; tone(660, 0, .06, .12); full(q); } return soon(); }
         if (mode === 'cap' && G.t[t].cap === id) put(t, m.v, ms);
       }
-      if (m.k === 'drf' && q.t === 'power' && G.t[t].cap === id && !(G.ans[q.id] || {})[t]) { (G.dr[q.id] = G.dr[q.id] || {})[t] = m.v; soon(); }
+      if (m.k === 'drf' && q.t === 'power' && G.t[t].cap === id && !(G.ans[q.id] || {})[t]) { (G.dr[q.id] = G.dr[q.id] || {})[t] = m.v; soon(80); }
       if (m.k === 'ind' && mode === 'all') { I = G.ind[q.id] = G.ind[q.id] || {}; var o = I[id]; if (o && o.v[1] && q.t === 'river') return; I[id] = { t: t, v: m.v, ms: ms }; if (q.t === 'river' && m.v[1]) { tone(880, 0, .3); full(q); } soon(); }
     }
     function busy() { var a = act().filter(function (i) { return G.t[i].m.length; }); return a.length ? a : act(); }
     // everyone is done: close early
     function full(q) { if (G.ph !== 'open') return; if (q.t === 'vote' ? busy().every(function (i) { return pool(q, i).length >= Math.max(1, online(i)); }) : busy().every(function (i) { return pool(q, i).some(function (p) { return p.v[1]; }); })) { G.ph = 'shut'; up(); } }
     function put(t, v, ms, h) {
-      var q = st().q, D = dealt(q), A = G.ans[q.id] = G.ans[q.id] || {}, o = A[t]; if (q.t === 'lock' ? o && o.h[0] === 3 : o && !h) { cast(); return; }
-      A[t] = { v: v, ms: ms, h: h || LV.hits(q, D.key, v) }; if (h) A[t].man = 1; if (q.t === 'lock') { A[t].n = (o ? o.n : 0) + 1; if (o && o.h[0] > A[t].h[0]) A[t].h = o.h; if (A[t].h[0] === 3) SND.show(); else tone(220, 0, .25); } else tone(660, 0, .12);
-      if (G.ph === 'open' && busy().every(function (i) { return A[i] && (q.t !== 'lock' || A[i].h[0] === 3); })) G.ph = 'shut'; up();
+      var q = st().q, D = dealt(q), A = G.ans[q.id] = G.ans[q.id] || {}, o = A[t]; if (o && !h) { cast(); return; }
+      A[t] = { v: v, ms: ms, h: h || LV.hits(q, D.key, v) }; if (h) A[t].man = 1; tone(660, 0, .12);
+      if (G.ph === 'open' && busy().every(function (i) { return A[i]; })) G.ph = 'shut'; up();
+    }
+    function box(q, t, id, b, v, ms) {
+      var x = qbox(q, t), ok; if (!(b >= 0 && b < 3) || !Array.isArray(v) || x.o[b]) return cast(); ok = LV.opens(dealt(q).key, b, v); x.l = [id.slice(0, 8), b, ok ? 1 : 0, (x.l ? x.l[3] : 0) + 1];
+      if (ok) { x.o[b] = 1; SND.show(); if (x.o[0] + x.o[1] + x.o[2] === 3) x.ms = ms; } else { x.n++; tone(220, 0, .25); }
+      var g0 = G.go; if (ok && G.ph === 'open' && busy().every(function (i) { return qbox(q, i).ms != null; })) setTimeout(function () { if (G && G.ph === 'open' && G.go === g0) { G.ph = 'shut'; up(); } }, 9000); soon(80);   // leave the phones time to open the big chest
     }
     function buzzed(p) { G.pz = Date.now() - G.t0; G.bz = p; G.bz.at = Date.now(); SND.open(); up(); }
     function settle(v) {   // v = the option, or null when time ran out
@@ -260,12 +267,12 @@
       if (v === D.key) return reveal(); G.out.push(b.t); tone(196, 0, .5); G.t0 = Date.now() - G.pz; G.pz = null; if (busy().every(function (i) { return G.out.indexOf(i) >= 0; })) G.ph = 'shut'; up();
     }
     function award() {
-      var s = st(), q = s.q, A = tally(q), R = {}; act().forEach(function (i) { var a = A[i]; if (a) R[i] = { h: a.h, avg: a.avg, p: s.r.x ? Math.max(0, LV.points(a.h, a.ms, dur(q), s.r.x) - (q.t === 'lock' ? Math.max(0, (a.n || 1) - 1) * 10 * s.r.x : 0)) : 0 }; }); G.res[q.id] = R;
+      var s = st(), q = s.q, A = tally(q), R = {}; act().forEach(function (i) { var a = A[i]; if (a) R[i] = { h: a.h, avg: a.avg, p: s.r.x ? Math.max(0, LV.points(a.h, a.ms, dur(q), s.r.x) - (q.t === 'quest' ? (a.n || 0) * 10 : 0)) : 0 }; }); G.res[q.id] = R;
     }
     function reveal() { G.bz = null; G.pz = null; award(); G.ph = 'show'; SND.show(); up(); }
     // the clock starts the moment the question is on the screen
-    function opn() { var q = st().q; dealt(q); G.ph = 'open'; G.t0 = Date.now(); G.T = 0; G.pz = null; G.bz = null; G.out = []; press = null; G.go = (G.go || 0) + 1; G.ans[q.id] = {}; G.ind[q.id] = {}; G.dr[q.id] = {}; Object.keys(G.half).forEach(function (i) { if (G.half[i] === q.id) delete G.half[i]; }); SND.open(); }
-    function go(at) { stopFilm(); G.pos[ses] = Math.max(0, Math.min(steps.length - 1, at)); var s = st(); G.pz = null; G.bz = null; if (s.k !== 'q') G.ph = s.k; else if (G.res[s.q.id]) G.ph = 'show'; else opn(); if (s.k === 'final' || s.k === 'day') { SND.win(); confetti(); } up(); }
+    function opn() { var q = st().q; dealt(q); G.ph = 'open'; G.t0 = Date.now(); G.T = 0; G.pz = null; G.bz = null; G.out = []; press = null; G.go = (G.go || 0) + 1; G.ans[q.id] = {}; G.ind[q.id] = {}; G.dr[q.id] = {}; G.bx[q.id] = {}; Object.keys(G.half).forEach(function (i) { if (G.half[i] === q.id) delete G.half[i]; }); SND.open(); }
+    function go(at) { stopFilm(); all('#cf').forEach(function (c) { c.remove(); }); G.pos[ses] = Math.max(0, Math.min(steps.length - 1, at)); var s = st(); G.pz = null; G.bz = null; if (s.k !== 'q') G.ph = s.k; else if (G.res[s.q.id]) G.ph = 'show'; else opn(); if (s.k === 'final' || s.k === 'day') { SND.win(); confetti(); } up(); }
     function next() { var s = st(); if (s.k === 'q') { if (G.ph === 'open') { if (G.bz) return; G.ph = 'shut'; SND.end(); return up(); } if (G.ph === 'shut') return reveal(); } if (G.pos[ses] < steps.length - 1) go(G.pos[ses] + 1); }
     function redo() { var s = st(); if (s.k !== 'q') return; delete G.res[s.q.id]; opn(); up(); }
     function pause() { if (G.ph !== 'open' || G.bz) return; if (G.pz == null) G.pz = Date.now() - G.t0; else { G.t0 = Date.now() - G.pz; G.pz = null; } up(); }
@@ -290,16 +297,16 @@
     function board(idx, day) { var R = LV.rank(G.t, G.res, idx, day), mx = Math.max(1, R[0].s), qs = day && G.t.some(function (t) { return t.qs; }); return '<div class="brd' + (R.length > 5 ? ' ten' : '') + '">' + R.map(function (x, i) { return '<div><s style="width:' + Math.max(0, x.s / mx * 100) + '%"></s><i class="osw">' + (i + 1) + '</i><span>' + esc(G.t[x.i].n) + (qs ? ' <small>سيفتي ' + score(x.i) + ' + كواليتي ' + (G.t[x.i].qs || 0) + '</small>' : '') + '</span><b class="osw">' + x.s + '</b></div>'; }).join('') + '</div>'; }
     var A0 = '../assets/agenda/', POST = { warm: '../assets/lockup-primary.png', nazer: A0 + 'nazer.jpg', kenz: A0 + 'kenz.jpg', haram: A0 + 'haram.jpg', lemby: A0 + 'lemby.jpg', gaheem: '../assets/huw-icon.jpg', tank: A0 + 'tank.jpg', zeinab: '../assets/zb/poster.jpg', hadsa: A0 + 'hadsa.jpg', million: '../assets/mil/studio.jpg' };
     function champ(i, t) { var w = G.t[i]; return '<div class="intro" style="gap:calc(var(--u)*3)"><div class="win" style="flex:1"><img src="../assets/lockup-primary.png" alt=""><p class="mm">' + t + '</p><p class="nm ru">' + esc(w.n) + '</p><p class="mm">' + esc(w.m.map(function (x) { return x.n; }).join(' · ')) + '</p></div><div style="flex:1.1">'; }
-    function lane(i, pic) { return '<div class="lane" data-l="' + i + '"><span>' + esc(G.t[i].n) + '</span><div class="trk"><u></u>' + (pic ? '<img src="' + pic + '" alt="">' : '') + '</div><b class="osw"></b></div>'; }
+    function lane(i, pic) { return '<div class="lane" data-l="' + i + '"><span>' + esc(G.t[i].n) + '</span>' + (st().q.t === 'quest' ? '<div class="kss">' + [0, 1, 2].map(function () { return '<i class="ks">' + LVG.KEY + '</i>'; }).join('') + '</div>' : '<div class="trk"><u></u>' + (pic ? '<img src="' + pic + '" alt="">' : '') + '</div>') + '<b class="osw"></b></div>'; }
     function lanes() {
       var q = st().q, on = G.ph !== 'show'; if (q.t === 'vote') { var c = $('#vc'), n = 0, m = 0; if (c) { act().forEach(function (i) { n += pool(q, i).length; m += Math.max(online(i), pool(q, i).length); }); c.textContent = 'صوّت ' + n + ' من ' + m; } return; }
       if (!$('.lane')) return; var A = tally(q), mx = 0; act().forEach(function (i) { if (A[i] && A[i].avg > mx) mx = A[i].avg; });
       act().forEach(function (i) {
-        var e = $('[data-l="' + i + '"]'), a = A[i], f = 0, t = '—'; if (!e) return;
+        var e = $('.lane[data-l="' + i + '"]'), a = A[i], f = 0, t = '—'; if (!e) return;
         if (q.t === 'race') { f = a ? a.avg / Math.max(18, mx * 1.12) : 0; t = a ? a.avg : 0; }
         if (q.t === 'river') { f = a ? (a.won ? 1 : a.h[0] / 6) : 0; t = a ? (a.won ? '✓ ' + a.won : a.h[0] + '/6') : '0/6'; }
-        if (q.t === 'power') { var v = a && a.v; f = v ? LV.kw(dealt(q).pub.L, v) / 8 : 1; if (a && !v) f = 0; t = (f * 8).toFixed(1); e.classList.toggle('ok', f <= .5); }
-        if (q.t === 'lock') { f = a ? (a.h[0] === 3 ? 1 : on ? .12 : a.h[0] / 3) : 0; t = a ? (a.h[0] === 3 ? '🔓' : '🔒 ' + (a.n || 1)) : '🔒'; e.classList.toggle('ok', f === 1); }
+        if (q.t === 'power') { f = a && a.man ? 0 : LV.kw(dealt(q).pub.L, LV.loads(dealt(q).key, sw(q, i))) / 8; t = (f * 8).toFixed(1); e.classList.toggle('ok', f <= .5001); }
+        if (q.t === 'quest') { var x = a && a.man ? [0, 1, 2].map(function (k) { return k < a.h[0]; }) : qbox(q, i).o; all('.ks', e).forEach(function (k, z) { k.classList.toggle('has', !!x[z]); }); t = x[0] && x[1] && x[2] ? '👑' : ''; }
         e.style.setProperty('--f', Math.max(0, Math.min(1, f))); $('b', e).textContent = t;
       });
     }
@@ -308,6 +315,7 @@
       if (s.k === 'lobby') { var col = function (x, t) { return '<div class="lt"><p>' + t + '</p>' + LV.SES[x].map(function (i) { var t = G.t[i]; return '<div><b>' + esc(t.n) + '</b><em>' + esc(t.m.map(function (y) { return y.n.split(' ')[0]; }).join('، ') || 'مستنيين…') + '</em><span class="osw">' + t.m.length + '/' + LV.SEATS + '</span></div>'; }).join('') + '</div>'; }; return '<div class="lob"><div><div class="qr">' + qr() + '</div></div><div><h1 class="ru">امسح، سجّل، واختار فريقك</h1><p>بالاسم ورقم الموبايل. 7 في كل فريق، وأول واحد يسجّل هو الكابتن ★. زميلك من غير موبايل؟ ضيفه من عندك.</p><div class="lt2">' + col('A', 'سيفتي الأول، وكواليتي بعد البريك') + col('B', 'كواليتي الأول، وسيفتي بعد البريك') + '</div></div></div>'; }
       if (s.k === 'intro') return '<div class="intro">' + (s.r.id === 'hindi' ? '' : '<img src="' + POST[s.r.id] + '" alt="">') + '<div><h1 class="ru">' + esc(s.r.n) + '</h1><p>' + esc(s.r.d) + '</p>' + (s.r.id === 'hindi' ? '<br><div class="bd">' + badge('water') + badge('land') + badge('climate') + '</div>' : '') + '</div></div>';
       if (s.k === 'story') return '<div class="film"><div class="fr"></div><p class="cap" aria-live="polite"></p><div class="ttl"><b class="ru"></b><span></span></div><i class="pg"></i></div>';
+      if (s.k === 'keys') { var kd = dealt(q); return '<p class="h1 ru">إجابات الصناديق التلاتة</p><div class="kans">' + kd.pub.bx.map(function (b, i) { return '<div><b class="ru">الصندوق ' + LVG.AN[i] + '</b>' + b.qs.map(function (x, z) { return '<p>' + esc(x.q) + '<em>' + esc(x.o[kd.key[i][z]]) + '</em></p>'; }).join('') + '</div>'; }).join('') + '</div>'; }
       if (s.k === 'board') return '<p class="h1 ru">الترتيب بعد «' + esc(s.r.n) + '»</p>' + board(L);
       if (s.k === 'final') return champ(LV.rank(G.t, G.res, L)[0].i, 'بطل الفترة') + board(L) + '</div></div>';
       if (s.k === 'day') return champ(LV.rank(G.t, G.res, null, 1)[0].i, 'بطل اليوم من الـ10 فرق') + board(null, 1) + '</div></div>';
@@ -315,29 +323,31 @@
       h = '<div class="qh">' + badge(q.b) + '<h2>' + esc(q.q) + '</h2>' + (show ? '' : '<div class="clk osw" style="--p:0"><b></b></div>') + '</div>';
       if (q.t === 'race') { h += (q.d ? '<p class="qd">' + esc(q.d) + (q.lim ? '' : ' الغلطة بتخصم واحدة.') + '</p>' : '') + '<div class="lns z">' + L.map(function (i) { return lane(i, '../assets/zb/p_walk.png'); }).join('') + '<img class="zz" src="../assets/zb/' + (show ? 'z_calm' : q.lim ? 'z_run' : 'z_angry') + '.png" alt=""></div>'; }
       else if (q.t === 'river') h += '<div class="rvw"><div class="dr">' + HUWRULES.ALL.map(function (k) { return '<span>' + LVG.face(k) + '</span>'; }).join('') + '</div></div><div class="lns">' + L.map(function (i) { return lane(i); }).join('') + '</div>';
-      else if (q.t === 'power') h += '<div class="two"><div class="pg3">' + D.pub.L.map(function (l, i) { return '<div class="' + (show ? 'k' + K[i][0] + ' ' + K[i][1] : '') + '"><span>' + esc(l.n) + '</span>' + (show ? '<b>' + ['يتقفل', 'نص', 'يفضل شغال'][K[i][0]] + '</b>' : '') + '</div>'; }).join('') + '</div><div class="lns pwr">' + L.map(function (i) { return lane(i); }).join('') + '<p class="sub">كيلووات لكل فريق. الهدف 4 أو أقل.</p></div></div>';
-      else if (q.t === 'lock') h += '<div class="two"><div class="lq">' + D.pub.qs.map(function (x, i) { return '<div><b class="osw">' + (show ? K[i] + 1 : '؟') + '</b><p>' + esc(x.q) + (show ? '<em>' + esc(x.o[K[i]]) + '</em>' : '') + '</p></div>'; }).join('') + (show ? '' : '<p class="sub">الاختيارات على الموبايلات. رقم الإجابة الصح = رقم في القفل.</p>') + '</div><div class="lns">' + L.map(function (i) { return lane(i); }).join('') + '</div></div>';
+      else if (q.t === 'power') h += '<div class="two pw2"><div>' + LVG.plant(D.pub.L, show ? LV.best(q) : D.pub.L.map(function () { return 1; }), { ring: show }) + '</div><div class="lns pwr">' + L.map(function (i) { return lane(i); }).join('') + '<p class="sub">' + (show ? 'المنوّر على الخريطة هو اللي لازم يفضل شغال.' : 'كيلووات لكل فريق. الكابتن على المفاتيح، وزمايله شايفين المصنع.') + '</p></div></div>';
+      else if (q.t === 'quest') h += show ? '<div class="two q2"><div class="bigc" id="qc">' + LVG.chest({ m: 1 }) + '<div class="turn">' + [0, 1, 2].map(function () { return '<i>' + LVG.KEY + '</i>'; }).join('') + '</div></div><div class="lns">' + L.map(function (i) { return lane(i); }).join('') + '</div></div>' : '<div class="q3">' + [0, 1, 2].map(function (i) { return LVG.chest({ n: i }); }).join('') + '</div><div class="lns">' + L.map(function (i) { return lane(i); }).join('') + '</div>';
       else {
         if (q.t === 'buzz' && !show) h += G.bz ? '<div class="bzz"><b>' + esc(G.t[G.bz.t].n) + '</b> · ' + esc(G.bz.n) + ' بيجاوب <span class="osw" id="bzc">12</span></div>' : '<p class="qd">' + (G.ph === 'shut' ? 'محدش جاوب صح.' : G.out.length ? 'غلط! البازر مفتوح لباقي الفرق.' : 'اللي يعرف يدوس البازر على موبايله.') + '</p>';
         if (q.t === 'vote' && !show) h += '<p class="qd" id="vc"></p>'; if (q.t === 'vote' && show) { n = [0, 0]; L.forEach(function (i) { pool(q, i).forEach(function (p) { n[p.v]++; }); }); }
         var o = show && q.t === 'order' ? K.map(function (i) { return D.pub.o[i]; }) : D.pub.o;
         h += '<div class="so n' + o.length + (q.t === 'order' && show ? ' ord' : '') + '">' + o.map(function (x, i) { var y = q.t === 'multi' ? K.indexOf(i) >= 0 : q.t === 'order' ? true : K === i, c = q.t === 'mcq' || q.t === 'buzz' ? 'c' + i : q.t === 'vote' ? (i ? 'c0' : 'c2') : 'cn'; return '<div class="op ' + c + (show ? (y ? ' yes' : ' no') : '') + '"><i>' + (q.t === 'order' ? (show ? i + 1 : '•') : q.t === 'vote' ? (i ? '✗' : '✓') : LET[i]) + '</i>' + esc(x) + (n && n[0] + n[1] ? ' <span class="osw">' + Math.round(n[i] / (n[0] + n[1]) * 100) + '%</span>' : '') + '</div>'; }).join('') + '</div>';
       }
-      return h + (show ? '<p class="ex">' + esc(q.e) + '</p>' : '');
+      return h + (show && q.t !== 'quest' ? '<p class="ex">' + esc(q.e) + '</p>' : '');
     }
     function goText(s) { return s.k === 'lobby' ? 'يلا نبدأ' : s.k === 'story' ? 'ابدأ التحقيق' : s.k === 'q' ? { open: 'اقفل الوقت', shut: 'اكشف الإجابة', show: 'اللي بعده' }[G.ph] : G.pos[ses] === steps.length - 1 ? '' : 'كمّل'; }
     function draw() {
-      if (!G || $('dialog')) return; var s = st(); if (s.k === 'story' && FM && FM.at === G.pos[ses]) return net(); var q = s.k === 'q' ? s.q : null, A = q ? G.ans[q.id] || {} : {}, R = q && G.ph === 'show' ? G.res[q.id] || {} : null, plain = !q;
-      $app.innerHTML = '<div class="st' + (s.k === 'story' ? ' dark' : '') + '">' + (game === 'T' ? '<div class="reh"><b>بروفة</b> ما بتأثرش على اليوم <button id="xt">اخرج من البروفة</button></div>' : '') + '<div class="bulbs"></div><div class="sthead"><img src="../assets/lockup-horizontal.png" alt="مهرجان OCT السينمائي"><span class="rn ru">' + (s.r && s.k !== 'intro' ? esc(s.r.n) + (q && s.r.qs.length > 1 ? ' · ' + (s.i + 1) + ' من ' + s.r.qs.length : '') + (s.r.x === 2 && q ? ' · دوبل' : '') : '') + '</span><span class="mv"><img src="../assets/mars-evexia.png" alt="Mars Snacking · Evexίa"></span></div><div class="main">' + stage(s) + '</div>' +
-        (plain ? '' : '<div class="foot">' + act().map(function (i) { var t = G.t[i]; return '<button class="tm' + (A[i] && (q.t !== 'lock' || A[i].h[0] === 3) && q.t !== 'buzz' ? ' in' : '') + (G.ph !== 'show' && G.out.indexOf(i) >= 0 ? ' out' : '') + (G.bz && G.bz.t === i ? ' now' : '') + '" data-tm="' + i + '"><span>' + esc(t.n) + '</span><b class="osw">' + (R ? (R[i] ? '+' + R[i].p : '0') : score(i)) + '</b></button>'; }).join('') + '</div>') +
+      if (!G || $('dialog')) return; var s = st(); if (QS === G.go + 'show' + G.pos[ses] && G.ph === 'show' && $('#qc')) return net(); QS = ''; if (s.k === 'story' && FM && FM.at === G.pos[ses]) return net(); var q = s.k === 'q' ? s.q : null, A = q ? G.ans[q.id] || {} : {}, R = q && G.ph === 'show' ? G.res[q.id] || {} : null, plain = !q;
+      $app.innerHTML = '<div class="st' + (s.k === 'story' ? ' dark' : '') + '">' + (game === 'T' ? '<div class="reh"><b>بروفة</b> ما بتأثرش على اليوم <button id="xt">اخرج من البروفة</button></div>' : '') + '<div class="bulbs"></div><div class="sthead"><img src="../assets/lockup-horizontal.png" alt="مهرجان OCT السينمائي"><span class="rn ru">' + (s.r && s.k !== 'intro' ? esc(s.r.n) + (q && s.r.qs.length > 1 ? ' · ' + (s.i + 1) + ' من ' + s.r.qs.length : '') + (s.r.x === 2 && q ? ' · دوبل' : s.r.x === 3 && q ? ' · النقط ×3' : '') : '') + '</span><span class="mv"><img src="../assets/mars-evexia.png" alt="Mars Snacking · Evexίa"></span></div><div class="main">' + stage(s) + '</div>' +
+        (plain ? '' : '<div class="foot">' + act().map(function (i) { var t = G.t[i]; return '<button class="tm' + (A[i] && q.t !== 'buzz' ? ' in' : '') + (G.ph !== 'show' && G.out.indexOf(i) >= 0 ? ' out' : '') + (G.bz && G.bz.t === i ? ' now' : '') + '" data-tm="' + i + '"><span>' + esc(t.n) + '</span><b class="osw">' + (R ? (R[i] ? '+' + R[i].p : '0') : score(i)) + '</b></button>'; }).join('') + '</div>') +
         '<div class="bulbs"></div><div class="ctl"><button class="go" id="nx"' + (goText(s) ? '' : ' hidden') + '>' + goText(s) + '</button><button id="bk">رجوع</button>' + (s.k === 'story' ? '<button id="fp">وقّف / شغّل</button><button id="fr">عيد الفيديو</button>' : '') + (q ? (G.ph === 'open' ? '<button id="pz">' + (G.pz != null && !G.bz ? 'كمّل الوقت' : 'وقّف الوقت') + '</button>' : '') + '<button id="p30">+30 ثانية</button><button id="rd">عيد السؤال</button>' : '') + '<button id="jm">الأفلام</button><button id="tms">الفرق والنقط</button>' + (game === 'T' ? '<button id="bt">' + (BOT.on ? 'وقّف اللاعبين الوهميين' : 'لاعبين وهميين') + '</button>' : '') + '<span class="sp"></span><span id="now"></span><span class="net">' + netHtml() + '</span><button id="cp">انسخ اللينك</button><button id="xx" class="x">✕ خروج</button></div></div>';
       var on = function (i, f) { var e = $('#' + i); if (e) e.onclick = function () { e.blur(); f(); }; };
       on('nx', next); on('bk', function () { go(G.pos[ses] - 1); }); on('jm', jump); on('tms', teams); on('xx', quit); on('xt', quit); on('pz', pause); on('rd', redo); on('fp', playFilm); on('fr', function () { stopFilm(); film(); }); on('bt', function () { botsOn(!BOT.on); });
       on('p30', function () { G.T = (G.T || q.T) + 30; if (G.ph === 'shut') G.ph = 'open'; up(); }); on('cp', function () { navigator.clipboard.writeText(link()).then(function () { toast('اللينك اتنسخ'); }, function () { prompt('اللينك', link()); }); });
-      all('[data-tm]').forEach(function (b) { b.onclick = function () { manual(+b.dataset.tm); }; }); beat(); if (s.k === 'story') film(); else fit();
+      all('[data-tm]').forEach(function (b) { b.onclick = function () { manual(+b.dataset.tm); }; }); beat(); if (s.k === 'story') film(); else fit(); if (q && q.t === 'quest' && G.ph === 'show') { QS = G.go + 'show' + G.pos[ses]; treasure(); }
     }
     // everything on the stage is sized in --u: shrink it until the screen holds it
     function fit() { var m = $('.main'), r = $('.st'), u = Math.min(innerWidth / 100, innerHeight * .0162), i = 0; if (!m) return; while (m.scrollHeight - m.clientHeight > 1 && i++ < 16) { u *= .97; m.style.setProperty('--u', u + 'px'); } }
+    // key after key, then the chest opens on the message
+    function treasure() { var c = $('#qc'), K = all('.turn i', c); K.forEach(function (k, i) { setTimeout(function () { if (!c.isConnected) return; k.classList.add('go'); tone(520 + i * 130, .35, .3); tone(200, .5, .12, .3); }, 700 + i * 1300); }); setTimeout(function () { if (!c.isConnected) return; $('.cx', c).classList.add('open', 'now'); $('.qh h2').textContent = 'الكنز الحقيقي… إنك ترجع بيتك سليم'; $('.qh h2').classList.add('ru', 'tre'); c.classList.add('done'); SND.win(); confetti(); }, 4900); }
     // ---- the incident films: pictures, voice and captions, played here so they work with no internet
     function stopFilm() { if (!FM) return; clearInterval(FM.h); if (FM.a) { FM.a.pause(); FM.a.src = ''; } FM = null; }
     function film() { stopFilm(); FM = { at: G.pos[ses], sc: st().q.story.sc, i: -1 }; scene(0); FM.h = setInterval(tickFilm, 100); }
@@ -366,7 +376,8 @@
         var b = BOT.t[i], I = G.ind[q.id]; if (phones(i) || !G.t[i].m.length) return false;
         if (q.t === 'race') { if (el > 3) G.t[i].m.forEach(function (x, j) { I['b' + i + j] = { t: i, v: [Math.floor((el - 3) * b.sp), Math.floor((el - 3) * .07)], ms: el * 1000 }; }); return false; }
         if (q.t === 'river') { I['b' + i] = { t: i, v: [Math.min(5, Math.floor(el / 8 * b.sp * 2)), null], ms: el * 1000 }; return false; }
-        if (q.t === 'power') { G.dr[q.id][i] = D.pub.L.map(function (l, j) { return el > b.at + j * 1.5 ? (Math.random() < .002 ? 2 : D.key[j][0]) : 2; }); return false; }
+        if (q.t === 'power') { var g = LV.best(q); G.dr[q.id][i] = D.key.perm.map(function (l, z) { return el > b.at + z * 1.6 && (b.ok || z < 17) ? g[l] : 1; }); return false; }
+        if (q.t === 'quest') { var z = Math.floor(el * b.sp / 9) - 1; if (z >= 0 && z < 3 && !qbox(q, i).o[z]) box(q, i, 'bot' + i, z, D.key[z], el * 1000); return false; }
         if (el < b.at) return false;
         if (q.t === 'buzz') { if (G.out.indexOf(i) >= 0) return false; buzzed({ t: i, id: 'bot', ms: el * 1000, n: G.t[i].m[0].n, bot: 1 }); return true; }
         if (q.t === 'vote') { if (I['b' + i + '0']) return false; G.t[i].m.forEach(function (x, j) { I['b' + i + j] = { t: i, v: Math.random() < .7 ? D.key : 1 - D.key, ms: el * 1000 }; }); full(q); return G.ph !== 'open'; }
@@ -376,14 +387,14 @@
     function dlg(html) { var d = document.createElement('dialog'); d.innerHTML = html + '<div class="row"><button data-x>قفل</button></div>'; document.body.appendChild(d); d.addEventListener('close', function () { d.remove(); draw(); }); $('[data-x]', d).onclick = function () { d.close(); }; d.showModal(); return d; }
     // no internet, or a phone died: type the team's answer here
     function manual(t) {
-      var s = st(); if (s.k !== 'q') return; var q = s.q, D = dealt(q), one = q.t === 'mcq' || q.t === 'buzz', n = { multi: (q.ok || []).length, vote: 7, race: 10, power: 10, river: 6 }[q.t] || (D.key || []).length, ask = { vote: 'كام واحد جاوب صح؟ (من 7)', race: 'قيّم أداء الفريق من 10', power: 'قيّم أداء الفريق من 10', river: 'وصّلوا كام واحد؟ (من 6)' }[q.t] || 'كام واحدة صح؟ (من ' + n + ')', h = '<h3>إجابة ' + esc(G.t[t].n) + '</h3><p class="sub">' + (one ? 'اختار اللي الفريق قاله:' : ask) + '</p><div class="grid">';
+      var s = st(); if (s.k !== 'q') return; var q = s.q, D = dealt(q), one = q.t === 'mcq' || q.t === 'buzz', n = { multi: (q.ok || []).length, vote: 7, race: 10, power: 10, river: 6, quest: 3 }[q.t] || (D.key || []).length, ask = { vote: 'كام واحد جاوب صح؟ (من 7)', race: 'قيّم أداء الفريق من 10', power: 'قيّم أداء الفريق من 10', river: 'وصّلوا كام واحد؟ (من 6)', quest: 'فتحوا كام صندوق؟' }[q.t] || 'كام واحدة صح؟ (من ' + n + ')', h = '<h3>إجابة ' + esc(G.t[t].n) + '</h3><p class="sub">' + (one ? 'اختار اللي الفريق قاله:' : ask) + '</p><div class="grid">';
       if (one) h += D.pub.o.map(function (o, i) { return '<button data-v="' + i + '">' + LET[i] + '</button>'; }).join(''); else for (var i = 0; i <= n; i++) h += '<button data-v="' + i + '">' + i + '</button>';
       var d = dlg(h + '<button data-v="x">من غير إجابة</button></div>');
       all('[data-v]', d).forEach(function (b) { b.onclick = function () {
         var A = G.ans[q.id] = G.ans[q.id] || {}, v = +b.dataset.v; d.remove();
         if (b.dataset.v === 'x') { delete A[t]; Object.keys(G.ind[q.id] || {}).forEach(function (k) { if (G.ind[q.id][k].t === t) delete G.ind[q.id][k]; }); if (G.ph === 'show') award(); return up(); }
         if (q.t === 'buzz' && G.ph === 'open') { G.bz = { t: t, id: '', ms: elap(), n: '', at: Date.now() }; if (G.pz == null) G.pz = Date.now() - G.t0; return settle(v); }
-        A[t] = { man: 1, v: null, ms: null, h: one ? [v === D.key ? 1 : 0, 1] : [v, n], n: 1 }; if (q.t === 'race') A[t].avg = v * 2; if (G.ph === 'show') award(); else if (G.ph === 'open' && busy().every(function (i) { return A[i]; })) G.ph = 'shut'; up();
+        A[t] = { man: 1, v: null, ms: null, h: one ? [v === D.key ? 1 : 0, 1] : [v, n], n: 0 }; if (q.t === 'race') A[t].avg = v * 2; if (G.ph === 'show') award(); else if (G.ph === 'open' && busy().every(function (i) { return A[i]; })) G.ph = 'shut'; up();
       }; });
     }
     function jump() { var d = dlg('<h3>روح لفيلم</h3><p class="sub">لو الوقت ضيّق، عدّي فيلم وروح للي بعده.</p><div class="grid">' + steps.map(function (s, i) { return s.k === 'intro' || s.k === 'lobby' || s.k === 'final' || s.k === 'day' ? '<button data-j="' + i + '">' + (s.k === 'intro' ? esc(s.r.n) : { lobby: 'التسجيل', final: 'بطل الفترة', day: 'بطل اليوم' }[s.k]) + '</button>' : ''; }).join('') + '</div>'); all('[data-j]', d).forEach(function (b) { b.onclick = function () { d.close(); go(+b.dataset.j); }; }); }
@@ -392,7 +403,7 @@
       all('[data-ad]', d).forEach(function (b) { b.onclick = function () { G.t[+b.dataset.ad].adj += +b.dataset.by; save(); cast(); d.close(); teams(); }; });
       all('[data-q]', d).forEach(function (b) { b.onchange = function () { G.t[+b.dataset.q].qs = Math.round(+b.value) || 0; save(); }; });
       all('[data-mm]', d).forEach(function (b) { b.onclick = function () { d.close(); members(+b.dataset.mm); }; }); $('#csv', d).onclick = csv;
-      $('#rst', d).onclick = function () { if (confirm(game === 'T' ? 'هتتمسح البروفة. متأكد؟' : 'هيتمسح تسجيل ونقط الـ10 فرق في الفترتين. متأكد؟')) { d.close(); quit(); lset('lvG2_' + game, null); pick(); } };
+      $('#rst', d).onclick = function () { if (confirm(game === 'T' ? 'هتتمسح البروفة. متأكد؟' : 'هيتمسح تسجيل ونقط الـ10 فرق في الفترتين. متأكد؟')) { d.close(); quit(); lset('lvG3_' + game, null); pick(); } };
     }
     function members(i) {
       var t = G.t[i], d = dlg('<h3>' + esc(t.n) + '</h3>' + t.m.map(function (x, j) { return '<div class="row" style="align-items:center"><span style="flex:3">' + (x.id && x.id === t.cap ? '★ ' : '') + esc(x.n) + ' <small dir="ltr">' + esc(x.no) + '</small></span><button data-rm="' + j + '">شيل</button></div>'; }).join('') + '<div class="row"><button id="ad">＋ ضيف اسم</button></div>');
@@ -410,7 +421,7 @@
       for (var i = 0; i < 160; i++) P.push([Math.random() * c.width, -Math.random() * c.height, 2 + Math.random() * 4, ['#ffd24a', '#d63a46', '#2b7fe0', '#35c878', '#fff'][i % 5], Math.random() * 6]);
       (function f() { x.clearRect(0, 0, c.width, c.height); P.forEach(function (p) { p[1] += p[2]; p[4] += .08; x.fillStyle = p[3]; x.fillRect(p[0] + Math.sin(p[4]) * 14, p[1], 9, 14 * Math.abs(Math.cos(p[4])) + 2); if (p[1] > c.height) p[1] = -20; }); if (Date.now() - t0 < 9000) requestAnimationFrame(f); else c.remove(); })();
     }
-    if (BANK && BANK.v === 2) pick(); else login();
+    if (BANK && BANK.v === 3) pick(); else login();
   }
   if (HOST) host(); else phone();
 })();

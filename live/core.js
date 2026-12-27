@@ -1,8 +1,8 @@
 // Live edition rules — pure functions, tested by tests/live.test.js.
 var LV = (function () {
   var SEATS = 7, TEAMS = 10, PTS = 100, FAST = 50, GRACE = 4000, SES = { A: [0, 1, 2, 3, 4], B: [5, 6, 7, 8, 9] };
-  // cap = the captain's phone answers · buzz = first phone to press · vote/race/river = every phone plays
-  var MODE = { mcq: 'cap', multi: 'cap', order: 'cap', lock: 'cap', power: 'cap', buzz: 'buzz', vote: 'all', race: 'all', river: 'all' };
+  // cap = the captain's phone answers · buzz = first phone to press · vote/race/river = every phone plays · quest = any phone of the team
+  var MODE = { mcq: 'cap', multi: 'cap', order: 'cap', power: 'cap', quest: 'any', buzz: 'buzz', vote: 'all', race: 'all', river: 'all' };
   var HR = typeof HUWRULES !== 'undefined' ? HUWRULES : null;
   function shuffle(a, rnd) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function range(n) { var o = []; for (var i = 0; i < n; i++) o.push(i); return o; }
@@ -13,8 +13,9 @@ var LV = (function () {
     if (q.t === 'vote') return { pub: { o: ['صح', 'فيلم هندي'] }, key: q.a ? 0 : 1 };
     if (q.t === 'order') { do p = shuffle(range(q.o.length), rnd); while (p.every(function (x, i) { return x === i; })); return { pub: { o: p.map(function (i) { return q.o[i]; }) }, key: range(q.o.length).map(function (i) { return p.indexOf(i); }) }; }
     if (q.t === 'multi') { o = q.ok.concat(q.no); p = shuffle(range(o.length), rnd); return { pub: { o: p.map(function (i) { return o[i]; }), k: q.ok.length }, key: range(o.length).filter(function (j) { return p[j] < q.ok.length; }) }; }
-    if (q.t === 'lock') { var k = []; return { pub: { qs: q.qs.map(function (x) { var s = shuffle(range(x.o.length), rnd); k.push(s.indexOf(x.k)); return { q: x.q, o: s.map(function (i) { return x.o[i]; }) }; }) }, key: k }; }
-    if (q.t === 'power') return { pub: { L: q.L.map(function (l) { return { n: l.n, c: l.c, w: l.w, l: l.l }; }) }, key: q.L.map(function (l) { return [l.k, l.y]; }) };
+    if (q.t === 'quest') { var k = []; return { pub: { bx: q.bx.map(function (b, i) { k.push([]); return { qs: b.qs.map(function (x) { var s = shuffle(range(x.o.length), rnd); k[i].push(s.indexOf(x.k)); return { q: x.q, o: s.map(function (j) { return x.o[j]; }) }; }) }; }) }, key: k }; }
+    // «اللمبي»: the switches carry no names — perm[switch] = the load it really works
+    if (q.t === 'power') return { pub: { L: q.L.map(function (l) { return { n: l.n, r: l.r, w: l.w, t: l.t, x: l.x, y: l.y }; }), R: q.R.map(function (r) { return { n: r.n, s: r.s }; }) }, key: { perm: shuffle(range(q.L.length), rnd) } };
     if (q.t === 'race') return { pub: { bins: q.bins, sh: q.sh, lim: q.lim, d: q.d }, key: null };
     return { pub: {}, key: null };
   }
@@ -23,8 +24,7 @@ var LV = (function () {
     var n = (pub.o || []).length;
     if (q.t === 'mcq' || q.t === 'buzz' || q.t === 'vote') return int(v, n);
     if (!Array.isArray(v)) return false;
-    if (q.t === 'lock') return v.length === 3 && v.every(function (x, i) { return int(x, pub.qs[i].o.length); });
-    if (q.t === 'power') return v.length === pub.L.length && v.every(function (x, i) { return int(x, 3) && (x !== 1 || pub.L[i].l); });
+    if (q.t === 'power') return v.length === pub.L.length && v.every(function (x) { return x === 0 || x === 1; });
     if (q.t === 'race') return v.length === 2 && int(v[0], 999) && int(v[1], 999) && v[0] + v[1] <= (el || 0) / 180 + 5;
     if (q.t === 'river') return v.length === 2 && int(v[0], 7) && (v[1] === null || (Array.isArray(v[1]) && HR.replay(v[1]).ok));
     if (v.length > n) return false;
@@ -33,11 +33,21 @@ var LV = (function () {
   // how many parts are right, out of how many
   function hits(q, key, v) {
     if (q.t === 'mcq' || q.t === 'buzz' || q.t === 'vote') return [v === key ? 1 : 0, 1];
-    if (q.t === 'order' || q.t === 'lock') return [key.filter(function (k, i) { return v[i] === k; }).length, key.length];
-    if (q.t === 'power') return [Math.max(0, key.reduce(function (s, k, i) { return s + (v[i] === k[0] ? 10 : k[1] === 'hyg' || k[1] === 'safe' ? -25 : k[1] === 'dim' && v[i] === 0 ? -15 : 0); }, 0)), key.length * 10];
+    if (q.t === 'order') return [key.filter(function (k, i) { return v[i] === k; }).length, key.length];
+    if (q.t === 'power') return [Math.max(0, power(q, loads(key, v))), 180];
     var ok = v.filter(function (x) { return key.indexOf(x) >= 0; }).length; return [Math.max(0, ok - (v.length - ok)), key.length];
   }
-  function kw(L, v) { return L.reduce(function (s, l, i) { return s + l.w * v[i] / 2; }, 0) * .08; }
+  function loads(key, v) { var o = []; key.perm.forEach(function (l, s) { o[l] = v[s]; }); return o; }   // switch order → load order
+  function kw(L, on) { return L.reduce(function (s, l, i) { return s + (on[i] ? l.w : 0); }, 0); }
+  // 10 for each of the 10 loads and 8 rooms of lamps; −25 for a hygiene or safety load off, −15 for a dark room where people walk
+  function power(q, on) {
+    var s = 0; q.L.forEach(function (l, i) { if (l.t !== 'lamp') s += on[i] === l.k ? 10 : l.h === 'hyg' ? -25 : 0; });
+    q.R.forEach(function (r, i) { var c = 0; q.L.forEach(function (l, j) { if (l.t === 'lamp' && l.r === i) c += on[j]; }); s += r.c.indexOf(c) >= 0 ? 10 : r.y === 'safe' ? -25 : r.y === 'dim' && !c ? -15 : 0; });
+    return s;
+  }
+  // the right state of the plant: needed loads on, the first c lamps of each room on
+  function best(q) { var seen = {}; return q.L.map(function (l) { if (l.t !== 'lamp') return l.k; seen[l.r] = (seen[l.r] || 0) + 1; return seen[l.r] <= q.R[l.r].c[0] ? 1 : 0; }); }
+  function opens(key, b, v) { return Array.isArray(v) && !!key[b] && key[b].every(function (k, i) { return v[i] === k; }); }
   // rounds where everyone plays: one team result out of its phones. P = [{v, ms}], on = phones of the team that are connected
   function team(q, key, P, on) {
     if (!P.length) return null; var n = Math.max(P.length, on || 0), s = 0, ms = 0, w;
@@ -67,6 +77,6 @@ var LV = (function () {
     T.m.push({ id: m.id || '', n: name, no: no, at: m.at || 0 }); if (m.id && !T.cap) T.cap = m.id;
     return 'ok';
   }
-  return { SEATS: SEATS, TEAMS: TEAMS, GRACE: GRACE, SES: SES, MODE: MODE, deal: deal, valid: valid, hits: hits, kw: kw, team: team, race: race, took: took, points: points, total: total, rank: rank, seat: seat, drop: drop, mobile: mobile, shuffle: shuffle };
+  return { SEATS: SEATS, TEAMS: TEAMS, GRACE: GRACE, SES: SES, MODE: MODE, deal: deal, valid: valid, hits: hits, kw: kw, loads: loads, best: best, opens: opens, team: team, race: race, took: took, points: points, total: total, rank: rank, seat: seat, drop: drop, mobile: mobile, shuffle: shuffle };
 })();
 if (typeof module !== 'undefined') module.exports = LV;

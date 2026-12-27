@@ -15,7 +15,7 @@ async def main():
             g = await c.new_page(); g.on('pageerror', lambda e: errs.append(str(e))); g.on('dialog', lambda d: asyncio.ensure_future(d.accept())); return g
         h = await page(1366, 768); await h.goto(B + '?host=1&' + WS); await h.fill('#pw', '1'); await h.click('#in'); await h.wait_for_function("document.querySelector('.err')?.textContent.includes('غلط')", timeout=20000)
         await h.fill('#pw', PW); await h.click('#in'); await h.wait_for_selector('[data-g=D]', timeout=20000); await h.click(f'[data-g=D][data-s={SES}]'); await h.wait_for_selector('.qr svg')
-        async def G(): await h.wait_for_timeout(650); return await h.evaluate("JSON.parse(localStorage.getItem('lvG2_D'))")
+        async def G(): await h.wait_for_timeout(650); return await h.evaluate("JSON.parse(localStorage.getItem('lvG3_D'))")
         url = B + '?' + WS + '#' + (await G())['sec']; P = []
         async def reg(g, name, no, team):
             await g.goto(url); await g.wait_for_selector('#nm0', timeout=15000); await g.fill('#nm0', name); await g.fill('#no0', no); await g.click(f'[data-t="{team}"]'); await g.click('#go')
@@ -34,7 +34,7 @@ async def main():
         async def fit(name):
             o = await h.evaluate("(()=>{const m=document.querySelector('.main');return [m.scrollHeight-m.clientHeight,document.documentElement.scrollWidth-innerWidth]})()")
             if o[0] > 1 or o[1] > 1: errs.append(f'overflow {name} {o}')
-        ph = lambda s: h.wait_for_function(f"JSON.parse(localStorage.getItem('lvG2_D')).ph==='{s}'", timeout=9000)
+        ph = lambda s: h.wait_for_function(f"JSON.parse(localStorage.getItem('lvG3_D')).ph==='{s}'", timeout=9000)
         for step in range(400):
             await h.click('#nx'); g = await G(); st = g['ph']
             if st == 'final': break
@@ -65,19 +65,29 @@ async def main():
                 await shot('')
                 for i, f in enumerate(W): await f.click(f'[data-o="{key if i < 4 else 1-key}"]')
                 await ph('shut')
-            elif t == 'lock':
-                for d, k in enumerate(key): await P[0].click(f'[data-d="{d}"]'); await P[0].click(f'[data-v="{(k+1)%6}"]')
-                await P[0].click('[data-open]'); await P[0].wait_for_function("document.body.textContent.includes('ما فتحش')"); assert await m.locator('[data-open]').count() == 0
-                for i, f in enumerate(P):
-                    for d, k in enumerate(key): await f.click(f'[data-d="{d}"]'); await f.click(f'[data-v="{k}"]')
-                    if i == 1: await shot('')
-                    await f.locator('[data-open]:not([disabled])').click(timeout=9000)
-                await ph('shut')
+            elif t == 'quest':
+                async def openb(f, b, off=0):
+                    await f.locator(f'[data-b="{b}"]:not([disabled])').click()
+                    for d in range(3): await f.click(f'[data-d="{d}"]'); await f.click(f'[data-v="{(key[b][d] + off) % 6}"]')
+                    await f.locator('[data-open]:not([disabled])').click()
+                await shot(''); await openb(P[0], 0, 1); await P[0].wait_for_function("document.body.textContent.includes('ما فتحش')"); await P[0].click('[data-back]')
+                await openb(m, 0); await P[0].wait_for_function("document.querySelectorAll('.ring .has').length===1"); await openb(P[0], 1); await openb(m, 2)   # two phones of one team share the boxes
+                for f in P[1:4]:
+                    for bx in range(3): await openb(f, bx); await f.wait_for_function(f"document.querySelectorAll('.ring .has').length==={bx+1}||document.querySelector('.turn')"); await f.wait_for_timeout(200)
+                await openb(P[4], 2)
+                await P[1].wait_for_selector('.turn button')
+                for k in range(3): await P[1].locator(f'[data-k="{k}"]:not([disabled])').click()
+                await P[1].wait_for_selector('.cx.open .mir'); await h.click('#nx')
             elif t == 'power':
+                L = q['L']; seen = {}; best = []
+                for l in L:
+                    if l['t'] != 'lamp': best.append(l['k'])
+                    else: seen[l['r']] = seen.get(l['r'], 0) + 1; best.append(1 if seen[l['r']] <= q['R'][l['r']]['c'][0] else 0)
+                assert await m.locator('.plant').count() == 1 and await m.locator('.sws').count() == 0 and await P[0].locator('.sws').count() == 1 and await P[0].locator('.plant').count() == 0   # one phone the switches, the other the plant
                 for i, f in enumerate(P):
-                    for j, k in enumerate(key):
-                        for _ in range((2 - k[0]) if q['L'][j]['l'] else (1 if k[0] == 0 else 0)):
-                            if right(i) or j < 6: await f.click(f'[data-i="{j}"]')
+                    for s, l in enumerate(key['perm']):
+                        if not best[l] and (right(i) or s < 8): await f.click(f'[data-s="{s}"]')
+                    if i == 0: await m.wait_for_function("(n)=>document.querySelectorAll('.plant .on').length===n", arg=sum(best) if right(0) else 26 - sum(1 for s in range(8) if not best[key['perm'][s]])); await m.screenshot(path=f'{OUT}/p_power_map.png')
                     if i == 1: await shot('')
                     if i < 3: await f.click('#fin')
                 await h.wait_for_timeout(1500); await h.click('#nx')
@@ -97,12 +107,12 @@ async def main():
                         await f.wait_for_function("document.querySelector('.rci') && document.querySelector('.rci').className==='rci'"); k = int(await f.get_attribute('.rci', 'data-bin')); await f.locator(f'[data-b="{k}"]' if z >= bad else f'.rcb button:not([data-b="{k}"])').first.dispatch_event('pointerdown'); await f.wait_for_timeout(30)
                 await asyncio.gather(*[play(f, [6, 9, 4, 5, 3, 6][i], 1 if i == 4 else 0) for i, f in enumerate(W)]); await P[1].screenshot(path=f'{OUT}/p_race_{done}.png'); await h.wait_for_timeout(1300); await h.screenshot(path=f'{OUT}/h_race_{done}.png'); await h.click('#nx')
             if t != 'buzz': await h.wait_for_timeout(100); await h.click('#nx')
-            await h.wait_for_selector('.ex'); await fit('show ' + qid); done += 1; g = await G(); R = g['res'][qid]
+            await h.wait_for_selector('#qc' if t == 'quest' else '.ex'); await fit('show ' + qid); done += 1; g = await G(); R = g['res'][qid]
             if t in ('mcq', 'order', 'multi'): assert len(R) == 5, (qid, R)
             if t == 'mcq' and r['x']: assert all((R[str(T0 + i)]['p'] > 0) == ((i + done - 1) % 5 != 0) or q.get('half') for i in range(5)), (qid, R)
             if t == 'buzz': assert R[str(T0 if (done - 1) % 3 == 2 else T0 + 3)]['p'] > 100 and sum(1 for v in R.values() if v['p']) == 1, (qid, R)
             if t == 'vote': assert R[str(T0 + 1)]['p'] > 100 and R[str(T0 + 4)]['p'] == 0 and R[str(T0)]['p'] == 50, (qid, R)
-            if t == 'lock': assert all(v['p'] > 85 for v in R.values()) and R[str(T0)]['p'] < R[str(T0 + 1)]['p'], (qid, R)
+            if t == 'quest': assert all(R[str(T0 + i)]['p'] > 400 for i in range(4)) and R[str(T0 + 4)]['p'] == 100 and R[str(T0)]['p'] < 445, (qid, R)
             if t == 'power': assert R[str(T0 + 1)]['h'] == ([180, 180] if (done) % 5 != 0 else R[str(T0 + 1)]['h']) and len(R) == 5, (qid, R)
             if t == 'river': assert R[str(T0 + 1)]['p'] > 200, (qid, R)
             if t == 'race': assert R[str(T0 + 1)]['p'] == 100 and R[str(T0)]['p'] == round(100 * 6 / 9) and R[str(T0 + 4)]['avg'] == 1, (qid, R)
