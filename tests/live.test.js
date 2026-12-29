@@ -22,6 +22,16 @@ if (process.argv[2]) {
 if (q.t === 'power') { const n = d.pub.L.length, all1 = Array(n).fill(1), sw = on => d.key.perm.map(l => on[l]), B0 = LV.best(q), off = i => sw(B0.map((x, j) => j === i ? 0 : x)); a.equal(n, 26); a(Math.abs(LV.kw(d.pub.L, all1) - 8) < 1e-9); a(LV.kw(d.pub.L, B0) <= 4); a(!/hyg|safe|"k"/.test(JSON.stringify(d.pub))); a.deepEqual(d.key.perm.slice().sort((x, y) => x - y), all1.map((_, i) => i)); a.equal(LV.hits(q, d.key, off(0))[0], 180 - 35); a.equal(LV.hits(q, d.key, off(q.L.findIndex(l => l.t === 'lamp' && l.r === 6)))[0], 180 - 35); a.equal(LV.hits(q, d.key, off(q.L.findIndex(l => l.t === 'lamp' && l.r === 0)))[0], 180 - 25); }
     if (q.t === 'quest') d.key.forEach((b, i) => { a.equal(b.length, 3); a(b.every((k, j) => d.pub.bx[i].qs[j].o[k] === q.bx[i].qs[j].o[q.bx[i].qs[j].k])); });
     (q.story ? q.story.sc : []).forEach(c => { a(fs.existsSync(L + 'story/' + c.img) && fs.existsSync(L + 'story/' + c.au), c.img); a.equal(c.cue.length, c.cap.length); a(c.cue.every((x, i) => !i || x > c.cue[i - 1])); });
-  })); console.log('bank', Object.keys(ids).length);
+  }));
+  // Quality room: pictures exist, answers score full, both rooms take about as long
+  const pics = o => typeof o === 'string' ? (/^([hc]\d\d|i_\w+|gawdat|face|chain|water|gasket|board)$/.test(o) ? [o] : []) : o && typeof o === 'object' ? Object.values(o).flatMap(pics) : [], len = k => B[k].reduce((s, r) => s + r.qs.reduce((x, q) => x + q.T + (LV.RUN[q.t] ? 3 : 0) + 12, 0), 0);
+  a(B.hs.length > 20); for (const k of ['QA', 'QB']) B[k].forEach(r => { a(fs.existsSync(L + 'q/' + r.img + '.webp'), r.id); r.qs.forEach(q => {
+    a(!ids[q.id]); ids[q.id] = 1; a(q.e && q.T && LV.MODE[q.t], q.id); pics(q).forEach(p => a(fs.existsSync(L + 'q/' + p + '.webp'), p)); const d = LV.deal(q, rnd);
+    if (d.pub.o) a.equal(new Set(d.pub.o.map(String)).size, d.pub.o.length, q.id); if (LV.RUN[q.t]) return a(LV.valid(q, d.pub, [3, 1], 9000) && !LV.valid(q, d.pub, [900, 0], 9000));
+    const v = q.t === 'sort' ? d.key.map(k => k[0]) : d.key, h = LV.hits(q, d.key, v); a(LV.valid(q, d.pub, v), q.id); a.equal(h[0], h[1], q.id);
+    if (q.t === 'path') { a.deepEqual(d.key.map(i => d.pub.o[i]), q.ok); a.equal(LV.hits(q, d.key, [d.key[0], null, null, null, null, null])[0], 1); a(!LV.valid(q, d.pub, [1, 1, null, null, null, null])); a(!('ok' in d.pub)); }
+    if (q.t === 'spot') { a(!JSON.stringify(d.pub).includes('82.6')); a.equal(LV.hits(q, d.key, [[50, 5], q.h[0], q.h[0]])[0], 1); a.equal(LV.hits(q, d.key, q.h.map(p => [p[0] + 1.5, p[1] - 1]))[0], 5); }
+  }); }); for (const s of ['A', 'B']) a(Math.abs(len('Q' + s) - len(s) - 331) < 300, 'the rooms should end together ' + [len('Q' + s), len(s)]);
+  a.deepEqual(LV.now('Q', 'A'), LV.SES.B); a.deepEqual(LV.now('S', 'A'), LV.SES.A); console.log('bank', Object.keys(ids).length);
 }
 console.log('live rules OK');
