@@ -2,7 +2,9 @@
 var LV = (function () {
   var SEATS = 7, TEAMS = 10, PTS = 100, FAST = 50, GRACE = 4000, SES = { A: [0, 1, 2, 3, 4], B: [5, 6, 7, 8, 9] };
   // cap = the captain's phone answers · buzz = first phone to press · vote/race/river = every phone plays · quest = any phone of the team
-  var MODE = { mcq: 'cap', multi: 'cap', order: 'cap', power: 'cap', quest: 'any', buzz: 'buzz', vote: 'all', race: 'all', river: 'all' };
+  var MODE = { mcq: 'cap', multi: 'cap', order: 'cap', power: 'cap', quest: 'any', buzz: 'buzz', vote: 'all', race: 'all', river: 'all', path: 'cap', sort: 'cap', spot: 'all', erase: 'all', bins: 'all' };
+  var RUN = { race: 1, erase: 1, bins: 1 };   // games of speed: every phone scores right − wrong, teams are ranked by the average
+  function now(room, s) { return SES[room === 'Q' ? (s === 'A' ? 'B' : 'A') : s]; }   // the teams in this room: Quality has the other five
   var HR = typeof HUWRULES !== 'undefined' ? HUWRULES : null;
   function shuffle(a, rnd) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function range(n) { var o = []; for (var i = 0; i < n; i++) o.push(i); return o; }
@@ -16,6 +18,11 @@ var LV = (function () {
     if (q.t === 'quest') { var k = []; return { pub: { bx: q.bx.map(function (b, i) { k.push([]); return { qs: b.qs.map(function (x) { var s = shuffle(range(x.o.length), rnd); k[i].push(s.indexOf(x.k)); return { q: x.q, o: s.map(function (j) { return x.o[j]; }) }; }) }; }) }, key: k }; }
     // «اللمبي»: the switches carry no names — perm[switch] = the load it really works
     if (q.t === 'power') return { pub: { L: q.L.map(function (l) { return { n: l.n, r: l.r, w: l.w, t: l.t, x: l.x, y: l.y }; }), R: q.R.map(function (r) { return { n: r.n, s: r.s }; }) }, key: { perm: shuffle(range(q.L.length), rnd) } };
+    // Quality: path = six places on the board, ten cards · sort = causes on the fishbone, some fit two bones · spot = taps on a picture
+    if (q.t === 'path') { o = q.ok.concat(q.no); p = shuffle(range(o.length), rnd); return { pub: { o: p.map(function (i) { return o[i]; }), sl: q.sl, d: q.d }, key: q.ok.map(function (x, i) { return p.indexOf(i); }) }; }
+    if (q.t === 'sort') { p = shuffle(range(q.c.length), rnd); return { pub: { o: p.map(function (i) { return q.c[i][0]; }), cat: q.cat, d: q.d }, key: p.map(function (i) { return q.c[i][1]; }) }; }
+    if (q.t === 'spot') return { pub: { img: q.img, a: q.a, k: q.h.length, d: q.d }, key: q.h };
+    if (q.t === 'erase' || q.t === 'bins') return { pub: { it: q.it, cat: q.cat, lim: q.lim, d: q.d }, key: null };
     if (q.t === 'race') return { pub: { bins: q.bins, sh: q.sh, lim: q.lim, d: q.d }, key: null };
     return { pub: {}, key: null };
   }
@@ -25,7 +32,10 @@ var LV = (function () {
     if (q.t === 'mcq' || q.t === 'buzz' || q.t === 'vote') return int(v, n);
     if (!Array.isArray(v)) return false;
     if (q.t === 'power') return v.length === pub.L.length && v.every(function (x) { return x === 0 || x === 1; });
-    if (q.t === 'race') return v.length === 2 && int(v[0], 999) && int(v[1], 999) && v[0] + v[1] <= (el || 0) / 180 + 5;
+    if (q.t === 'path') { var u = {}; return v.length === pub.sl.length && v.every(function (x) { if (x === null) return true; if (!int(x, n) || u[x]) return false; u[x] = 1; return true; }); }
+    if (q.t === 'sort') return v.length === n && v.every(function (x) { return x === null || int(x, pub.cat.length); });
+    if (q.t === 'spot') return v.length <= pub.k && v.every(function (x) { return Array.isArray(x) && x.length === 2 && x.every(function (y) { return typeof y === 'number' && y >= 0 && y <= 100; }); });
+    if (RUN[q.t]) return v.length === 2 && int(v[0], 999) && int(v[1], 999) && v[0] + v[1] <= (el || 0) / 180 + 5;
     if (q.t === 'river') return v.length === 2 && int(v[0], 7) && (v[1] === null || (Array.isArray(v[1]) && HR.replay(v[1]).ok));
     if (v.length > n) return false;
     var s = {}; return v.every(function (x) { if (!int(x, n) || s[x]) return false; s[x] = 1; return true; }) && (q.t !== 'order' || v.length === n);
@@ -34,9 +44,14 @@ var LV = (function () {
   function hits(q, key, v) {
     if (q.t === 'mcq' || q.t === 'buzz' || q.t === 'vote') return [v === key ? 1 : 0, 1];
     if (q.t === 'order') return [key.filter(function (k, i) { return v[i] === k; }).length, key.length];
+    if (q.t === 'path') return [key.filter(function (k, i) { return v[i] === k; }).length, key.length];
+    if (q.t === 'sort') return [key.filter(function (k, i) { return k.indexOf(v[i]) >= 0; }).length, key.length];
+    if (q.t === 'spot') return [spots(q, v), key.length];
     if (q.t === 'power') return [Math.max(0, power(q, loads(key, v))), 180];
     var ok = v.filter(function (x) { return key.indexOf(x) >= 0; }).length; return [Math.max(0, ok - (v.length - ok)), key.length];
   }
+  // each tap takes the nearest thing still free, within 8% of the picture's width
+  function spots(q, v) { var D = [], T = {}, H = {}, c = 0; v.forEach(function (p, i) { q.h.forEach(function (h, j) { var d = Math.hypot(p[0] - h[0], (p[1] - h[1]) / q.a); if (d <= 8) D.push([d, i, j]); }); }); D.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (x) { if (T[x[1]] || H[x[2]]) return; T[x[1]] = H[x[2]] = 1; c++; }); return c; }
   function loads(key, v) { var o = []; key.perm.forEach(function (l, s) { o[l] = v[s]; }); return o; }   // switch order → load order
   function kw(L, on) { return L.reduce(function (s, l, i) { return s + (on[i] ? l.w : 0); }, 0); }
   // 10 for each of the 10 loads and 8 rooms of lamps; −25 for a hygiene or safety load off, −15 for a dark room where people walk
@@ -52,7 +67,8 @@ var LV = (function () {
   function team(q, key, P, on) {
     if (!P.length) return null; var n = Math.max(P.length, on || 0), s = 0, ms = 0, w;
     if (q.t === 'vote') { w = P.filter(function (p) { return p.v === key; }); w.forEach(function (p) { ms += p.ms; }); return { h: [w.length, n], ms: w.length ? ms / w.length : null }; }
-    if (q.t === 'race') { P.forEach(function (p) { s += Math.max(0, p.v[0] - p.v[1]); }); return { avg: Math.round(s / n * 10) / 10, h: null, ms: null }; }
+    if (q.t === 'spot') { P.forEach(function (p) { s += spots(q, p.v); }); return { h: [s, n * key.length], ms: null }; }
+    if (RUN[q.t]) { P.forEach(function (p) { s += Math.max(0, p.v[0] - p.v[1]); }); return { avg: Math.round(s / n * 10) / 10, h: null, ms: null }; }
     w = P.filter(function (p) { return p.v[1]; }); if (w.length) return { h: [1, 1], ms: Math.min.apply(0, w.map(function (p) { return p.ms; })), won: w.length };
     return { h: [Math.max.apply(0, P.map(function (p) { return p.v[0]; })), 12], ms: null, won: 0 };
   }
@@ -77,6 +93,6 @@ var LV = (function () {
     T.m.push({ id: m.id || '', n: name, no: no, at: m.at || 0 }); if (m.id && !T.cap) T.cap = m.id;
     return 'ok';
   }
-  return { SEATS: SEATS, TEAMS: TEAMS, GRACE: GRACE, SES: SES, MODE: MODE, deal: deal, valid: valid, hits: hits, kw: kw, loads: loads, best: best, opens: opens, team: team, race: race, took: took, points: points, total: total, rank: rank, seat: seat, drop: drop, mobile: mobile, shuffle: shuffle };
+  return { SEATS: SEATS, TEAMS: TEAMS, GRACE: GRACE, SES: SES, MODE: MODE, RUN: RUN, now: now, deal: deal, valid: valid, hits: hits, kw: kw, loads: loads, best: best, opens: opens, team: team, race: race, took: took, points: points, total: total, rank: rank, seat: seat, drop: drop, mobile: mobile, shuffle: shuffle };
 })();
 if (typeof module !== 'undefined') module.exports = LV;

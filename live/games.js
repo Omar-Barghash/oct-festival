@@ -116,5 +116,80 @@ var LVG = (function () {
     }
     draw(); return { stop: function () { live = 0; }, up: up };
   }
-  return { race: race, river: river, quest: quest, power: power, face: face, chest: chest, plant: plant, KEY: KEY, AN: AN };
+  // ---- Quality room
+  // one round of a speed game: clue or picture → tap; right − wrong. o = {draw(card), hit(answer) → is it right, html}
+  function speed(box, q, api, deck, o) {
+    var ok = 0, no = 0, pool = [], cur = null, lock = 0, lim = 0, live = 1;
+    var stop = count(box, api, function () { box.innerHTML = '<div class="rc"><div class="rcs"><b class="g">✓ <span id="rok">0</span></b><b class="r">✗ <span id="rno">0</span></b></div>' + (q.lim ? '<div class="lim"><b></b></div>' : '') + o.html + '</div>'; o.start(hit); next(); });
+    function next() {
+      if (!live) return; if (!pool.length) { pool = LV.shuffle(deck, Math.random); if (pool[pool.length - 1] === cur) pool.reverse(); if (o.fresh) o.fresh(); } cur = pool.pop(); o.draw(cur);
+      if (q.lim) { clearTimeout(lim); lim = setTimeout(function () { hit(null); }, q.lim * 1000); var b = box.querySelector('.lim b'); b.style.transition = 'none'; b.style.transform = 'scaleX(1)'; void b.offsetWidth; b.style.transition = 'transform ' + q.lim + 's linear'; b.style.transform = 'scaleX(0)'; }
+    }
+    function hit(a) {
+      if (!live || lock) return; lock = 1; clearTimeout(lim); var g = a === o.key(cur); if (g) ok++; else { no++; buzz(120); }
+      box.querySelector('#rok').textContent = ok; box.querySelector('#rno').textContent = no; o.mark(cur, a, g); api.put([ok, no]);
+      setTimeout(function () { lock = 0; if (!live) return; o.clear(cur, g); next(); }, g ? 180 : 750);
+    }
+    return function () { live = 0; stop(); clearTimeout(lim); };
+  }
+  function pic(n) { return 'q/' + n + '.webp'; }
+  // «إقصاء الصور»: read the clue, knock its picture off the board
+  function erase(box, q, api) {
+    var by = function (n) { return box.querySelector('[data-p="' + n + '"]'); };
+    return speed(box, q, api, q.it, {
+      html: '<div class="clue" role="status"></div><div class="eg n' + q.it.length + '"></div>', key: function (c) { return c[0]; },
+      start: function (hit) { var g = box.querySelector('.eg'); g.innerHTML = LV.shuffle(q.it, Math.random).map(function (c) { return '<button data-p="' + c[0] + '" aria-label="' + esc(c[2]) + '"><img src="' + pic(c[0]) + '" alt=""></button>'; }).join(''); Array.from(g.children).forEach(function (b) { b.onclick = function () { if (!b.classList.contains('gone')) hit(b.dataset.p); }; }); },
+      fresh: function () { Array.from(box.querySelectorAll('.gone')).forEach(function (b) { b.classList.remove('gone'); }); },
+      draw: function (c) { box.querySelector('.clue').textContent = c[1]; }, mark: function (c, a, g) { by(c[0]).classList.add(g ? 'good' : 'was'); if (!g && a) by(a).classList.add('bad'); },
+      clear: function (c) { Array.from(box.querySelectorAll('.eg button')).forEach(function (b) { b.classList.remove('good', 'was', 'bad'); }); by(c[0]).classList.add('gone'); }
+    });
+  }
+  // «صنّف الخطر»: four kinds of hazard
+  function bins(box, q, api) {
+    return speed(box, q, api, q.it, {
+      html: '<div class="rci"></div><div class="kb">' + q.cat.map(function (c, i) { return '<button class="c' + i + '" data-c="' + i + '">' + esc(c) + '</button>'; }).join('') + '</div>', key: function (c) { return c[2]; },
+      start: function (hit) { Array.from(box.querySelectorAll('[data-c]')).forEach(function (b) { b.onclick = function () { hit(+b.dataset.c); }; }); },
+      draw: function (c) { var r = box.querySelector('.rci'); r.innerHTML = '<div class="pop"><img src="' + pic(c[0]) + '" alt="' + esc(c[1]) + '">' + (c[0][0] === 'c' ? '' : '<span>' + esc(c[1]) + '</span>') + '</div>'; r.dataset.bin = c[2]; }, mark: function (c, a, g) { box.querySelector('.rci').className = 'rci ' + (g ? 'good' : 'bad'); if (!g) box.querySelector('[data-c="' + c[2] + '"]').classList.add('was'); },
+      clear: function () { box.querySelector('.rci').className = 'rci'; Array.from(box.querySelectorAll('.was')).forEach(function (b) { b.classList.remove('was'); }); }
+    });
+  }
+  // «جودت»: tap what must not go into production. The phone does not know the right places
+  function spot(box, q, api) {
+    var v = [];
+    box.innerHTML = '<div class="spw"><p class="sub ctr" id="spn"></p><div class="spt" style="aspect-ratio:' + q.a + '"><img src="' + pic(q.img) + '" alt="جودت بهدوم الشغل"><div></div></div></div>'; draw();
+    function draw() { box.querySelector('#spn').textContent = v.length < q.k ? 'فاضل ' + (q.k - v.length) + '. دوس على العلامة عشان تشيلها.' : 'علّمت الـ' + q.k + ' ✓ دوس على علامة عشان تغيّرها.'; box.querySelector('.spt div').innerHTML = v.map(function (p, i) { return '<button data-m="' + i + '" style="left:' + p[0] + '%;top:' + p[1] + '%" aria-label="شيل العلامة">' + (i + 1) + '</button>'; }).join(''); Array.from(box.querySelectorAll('[data-m]')).forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); v.splice(+b.dataset.m, 1); draw(); api.put(v.slice(), 1); }; }); }
+    box.querySelector('.spt').onclick = function (e) { if (v.length >= q.k) return; var r = this.getBoundingClientRect(), f = function (x) { return Math.round(Math.max(0, Math.min(100, x)) * 10) / 10; }; v.push([f((e.clientX - r.left) / r.width * 100), f((e.clientY - r.top) / r.height * 100)]); buzz(25); draw(); api.put(v.slice(), 1); };
+    return function () {};
+  }
+  // the captain fills the board, his team watches it fill on their own phones. o = {n: places, draw(v, cap)}
+  function board(box, api, cap, T0, n, draw) {
+    var v = T0 && T0.dv ? T0.dv.slice() : Array(n).fill(null), mine = 0, seen = JSON.stringify(v);
+    function put() { mine = Date.now(); seen = JSON.stringify(v); api.put(v.slice(), 1); show(); }
+    function show() { draw(v, put); if (!cap) { var b = document.createElement('div'); b.className = 'ctr'; b.innerHTML = '<p class="sub">ناقشوا سوا. الكابتن ★ هو اللي بيحط الكروت.</p><button class="btn o">أنا هبقى الكابتن</button>'; b.lastChild.onclick = function () { this.disabled = true; api.cap(); }; box.firstElementChild.appendChild(b); } }
+    show(); return { stop: function () {}, up: function (t) { if (!t || !t.dv || Date.now() - mine < 2500) return; var k = JSON.stringify(t.dv); if (k === seen) return; seen = k; v = t.dv.slice(); show(); } };
+  }
+  // «اقطع طريق التلوث»
+  function path(box, q, api, cap, T0) {
+    var at = -1;
+    return board(box, api, cap, T0, q.sl.length, function (v, put) {
+      var f = at >= 0 && v[at] == null ? at : v.indexOf(null);
+      box.innerHTML = '<div class="pth"><div class="sls">' + q.sl.map(function (s, i) { var c = v[i]; return '<button data-s="' + i + '" class="' + (i > 2 ? 'fx' : '') + (cap && i === f ? ' on' : '') + '"' + (cap ? '' : ' disabled') + '><b>' + esc(s) + '</b>' + (c == null ? '<i>' + (cap && i === f ? 'اختار كارت' : '') + '</i>' : '<img src="' + pic(q.o[c][1]) + '" alt="' + esc(q.o[c][0]) + '">') + '</button>'; }).join('') + '</div><div class="cds">' + q.o.map(function (c, i) { return v.indexOf(i) >= 0 ? '' : '<button data-k="' + i + '" aria-label="' + esc(c[0]) + '"' + (cap ? '' : ' disabled') + '><img src="' + pic(c[1]) + '" alt=""></button>'; }).join('') + '</div></div>';
+      if (!cap) return;
+      Array.from(box.querySelectorAll('[data-s]')).forEach(function (b) { b.onclick = function () { at = +b.dataset.s; v[at] = null; put(); }; });
+      Array.from(box.querySelectorAll('[data-k]')).forEach(function (b) { b.onclick = function () { if (f < 0) return; v[f] = +b.dataset.k; at = -1; buzz(25); put(); }; });
+    });
+  }
+  // «Fishbone»
+  var BC = ['#d31145', '#2b7fe0', '#15916a', '#b86a00', '#7a4fd0', '#0f8b9a'];
+  function sort(box, q, api, cap, T0) {
+    var at = -1;
+    return board(box, api, cap, T0, q.o.length, function (v, put) {
+      var c = at >= 0 ? at : v.indexOf(null);
+      box.innerHTML = '<div class="srt">' + (c >= 0 ? '<div class="now"><small>سبب ' + (v.filter(function (x) { return x != null; }).length + 1 > q.o.length ? q.o.length : v.filter(function (x) { return x != null; }).length + 1) + ' من ' + q.o.length + '</small>' + esc(q.o[c]) + '</div>' : '<div class="now"><small>خلصتوا الكروت ✓</small>دوس على سبب تحت لو عايز تغيّره</div>') + '<div class="bn">' + q.cat.map(function (n, i) { return '<button data-c="' + i + '" style="background:' + BC[i] + '"' + (cap && c >= 0 ? '' : ' disabled') + '>' + esc(n) + '</button>'; }).join('') + '</div><div class="dn">' + q.o.map(function (o, i) { return v[i] == null ? '' : '<button data-r="' + i + '" style="border-color:' + BC[v[i]] + '"' + (cap ? '' : ' disabled') + '><span>' + esc(o) + '</span><b>' + esc(q.cat[v[i]]) + '</b></button>'; }).join('') + '</div></div>';
+      if (!cap) return;
+      Array.from(box.querySelectorAll('[data-c]')).forEach(function (b) { b.onclick = function () { v[c] = +b.dataset.c; at = -1; buzz(25); put(); }; });
+      Array.from(box.querySelectorAll('[data-r]')).forEach(function (b) { b.onclick = function () { at = +b.dataset.r; v[at] = null; put(); }; });
+    });
+  }
+  return { erase: erase, bins: bins, spot: spot, path: path, sort: sort, pic: pic, BC: BC, race: race, river: river, quest: quest, power: power, face: face, chest: chest, plant: plant, KEY: KEY, AN: AN };
 })();
