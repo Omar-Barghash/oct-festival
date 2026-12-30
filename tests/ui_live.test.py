@@ -3,7 +3,7 @@
 import asyncio, sys, os, json
 from playwright.async_api import async_playwright
 OUT, PW, BANK = sys.argv[1], sys.argv[2], json.load(open(sys.argv[3])); os.makedirs(OUT, exist_ok=True)
-SES = sys.argv[4] if len(sys.argv) > 4 else 'A'; NQ = sum(len(r['qs']) for r in BANK[SES]); T0 = 0 if SES == 'A' else 5
+SES = sys.argv[4] if len(sys.argv) > 4 else 'A'; NQ = sum(len(r['qs']) for r in BANK[SES]); T0 = 0 if SES == 'A' else 6
 B = 'http://127.0.0.1:8765/live/'; WS = 'ws=ws://127.0.0.1:9001,ws://127.0.0.1:9002'
 WIN = [["R","V"],["R"],["P","W"],["V"],["R","S"],["R","P"],["R","G"],["W"],["V","P"],["R"],["R","W"]]
 async def main():
@@ -25,7 +25,7 @@ async def main():
                 await reg(g, 'كابتن', '123', T0); assert 'رقم الموبايل' in await g.inner_text('.err'); await g.screenshot(path=f'{OUT}/p_reg.png', full_page=True)
             await reg(g, f'كابتن رقم {i+1}', f'0100000000{i}', T0 + i); await g.wait_for_selector('#mt')
         m = await page(375, 667); await reg(m, 'زميل بموبايل', '٠١٠٠٠٠٠٠٠١٠'[:11], T0); await m.wait_for_selector('#mkcap')
-        aw = await page(375, 667); await reg(aw, 'من الكواليتي', '01200000001', 5 - T0); await aw.wait_for_selector('#mt')
+        assert await m.locator('#mkcap').count(); aw = await page(375, 667); await aw.goto(url); await aw.wait_for_selector('[data-t]'); assert await aw.locator('[data-t]').count() == 6 and await aw.locator(f'[data-t="{6-T0}"]').count() == 0, 'only the six teams of this room'
         for n in ['أحمد', 'محمود', 'سارة', 'كريم', 'منى']: await P[0].fill('#mt', n); await P[0].click('#mtb'); await P[0].wait_for_function(f"document.querySelector('.mem').textContent.includes('{n}')")
         x = await page(375, 667); await x.goto(url); await x.wait_for_selector('#nm0'); assert await x.locator(f'[data-t="{T0}"]').is_disabled(), 'team of 7 is closed'
         body = await P[1].evaluate('document.body.innerHTML'); assert '0100000000' not in body.replace('01000000001', ''), 'numbers never reach other phones'
@@ -43,7 +43,6 @@ async def main():
             if st != 'open': await fit(st); continue
             r, q = next((r, q) for r in BANK[SES] for q in r['qs'] if q['id'] == next(k for k in reversed(list(g['ans'])) if not g['res'].get(k) and k in g['ans'])); qid = q['id']; key = g['d'][qid]['key']; t = q['t']; first = t not in types; types.add(t); await fit('open ' + qid)
             assert int((await h.inner_text('.clk')).replace(':', '') or 0) > 0, 'the clock runs by itself'
-            if done == 0: await aw.wait_for_function("document.body.textContent.includes('مع الكواليتي')"); await aw.screenshot(path=f'{OUT}/p_away.png')
             for f in P: await f.wait_for_function("(a)=>document.body.textContent.includes(a)", arg=q['q'][:25], timeout=6000); assert '"key"' not in await f.evaluate('document.body.innerHTML')
             right = lambda i: (i + done) % 5 != 0
             async def shot(n):
@@ -130,7 +129,7 @@ async def main():
         for i in range(5): await h.click(f'[data-tm="{T0+i}"]'); await h.click('dialog [data-v="1"]'); await h.wait_for_selector('dialog', state='detached')
         await ph('shut'); await h.click('#nx'); await h.wait_for_selector('.ex')
         async with h.expect_download() as dl: await h.click('#tms'); await h.click('#csv')
-        f = await (await dl.value).path(); t = open(f, encoding='utf-8-sig').read(); assert 'سارة' in t and '01000000001' in t and t.count('\n') == 12, t
+        f = await (await dl.value).path(); t = open(f, encoding='utf-8-sig').read(); assert 'سارة' in t and '01000000001' in t and t.count('\n') == 11, t
         await h.click('dialog [data-x]'); await h.click('#xx'); await h.wait_for_selector('[data-g=T]'); assert 'متسجلين' in await h.inner_text(f'[data-g=D][data-s={SES}]')
         assert not errs, errs; print('ui live OK', SES, done, sorted(types)); await b.close()
 asyncio.run(main())
