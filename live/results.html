@@ -1,0 +1,26 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>النتائج</title><link rel="stylesheet" href="live.css?v=1.19.1">
+<style>
+html,body{height:100%;margin:0}body{display:grid;place-items:center;overflow:hidden;text-align:center;color:#fff;background:radial-gradient(circle at 50% 30%,#1b3f9a,#050b22 75%);font-family:Cairo,sans-serif}
+#set{background:#0008;border:2px solid #ffc94d;border-radius:20px;padding:24px;display:grid;gap:12px;width:min(92vw,640px)}#set div{display:grid;grid-template-columns:90px 1fr 130px;gap:10px;align-items:center;font-weight:900;font-size:20px}#set input{font:700 20px Cairo,sans-serif;padding:10px;border-radius:10px;border:0;color:#111;background:#fff;min-width:0;width:100%;box-sizing:border-box}#set button{font:900 26px Cairo,sans-serif;padding:14px;border:0;border-radius:14px;background:#ffc94d;color:#2a1a00;cursor:pointer}
+#show{display:none;width:100vw;height:100vh;cursor:pointer;align-content:center;justify-items:center;gap:2vh}#show.on{display:grid}
+.md{font-size:20vh;line-height:1.1}.pl{font-size:7vh;font-weight:900;color:#ffc94d}.nm{font-size:13vh;font-weight:900;line-height:1.3;max-width:94vw;text-shadow:0 0 6vh #ffc94d88}.pt{font-size:7vh;font-weight:900}.first .nm{font-size:16vh;color:#ffe28a}
+.in{animation:in .8s cubic-bezier(.2,1.6,.4,1)}@keyframes in{from{transform:scale(.2);opacity:0}}
+.cf{position:fixed;top:-5vh;width:1.6vh;height:2.6vh;animation:f linear forwards;pointer-events:none}@keyframes f{to{transform:translateY(115vh) rotate(900deg)}}
+</style></head><body>
+<form id="set"><h2 style="margin:0">راجع التلاتة الأوائل</h2><div><span>الأول</span><input id="n0"><input id="p0" inputmode="numeric"></div><div><span>التاني</span><input id="n1"><input id="p1" inputmode="numeric"></div><div><span>التالت</span><input id="n2"><input id="p2" inputmode="numeric"></div><small id="src"></small><button>اعرض النتائج</button></form>
+<div id="show"></div>
+<script>
+var $=function(i){return document.getElementById(i)},g=null,at=-1,ac;
+['lvG3_D','lvG3_QD'].forEach(function(k){try{var x=JSON.parse(localStorage.getItem(k));if(!g&&x&&Object.keys(x.res).length)g=x}catch(e){}});
+if(g){g.t.map(function(t,i){var s=(t.adj||0)+(t.qs||0);Object.keys(g.res).forEach(function(q){var r=g.res[q][i];if(r)s+=r.p});return{n:t.n,s:s}}).sort(function(a,b){return b.s-a.s}).slice(0,3).forEach(function(x,i){$('n'+i).value=x.n;$('p'+i).value=x.s});$('src').textContent='محسوبين من اللابتوب ده: نقط الأوضتين مع بعض. تقدر تعدّل أي اسم أو رقم.'}else $('src').textContent='مفيش نقط على المتصفح ده. اكتب الأسامي بإيدك.';
+var P=[['🥇','الفريق الأول'],['🥈','الفريق التاني'],['🥉','الفريق التالت']];
+function tone(f,t,d){try{ac=ac||new AudioContext();var o=ac.createOscillator(),v=ac.createGain();o.type='triangle';o.frequency.value=f;o.connect(v);v.connect(ac.destination);v.gain.setValueAtTime(.25,ac.currentTime+t);v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t+d);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+d)}catch(e){}}
+function conf(n){for(var i=0;i<n;i++){var c=document.createElement('i');c.className='cf';c.style.cssText='left:'+Math.random()*100+'vw;background:'+['#ffc94d','#d31145','#5b9be6','#fff','#38c172'][i%5]+';animation-duration:'+(2.5+Math.random()*3)+'s;animation-delay:'+Math.random()*1.5+'s';document.body.appendChild(c);setTimeout(function(c){c.remove()},8000,c)}}
+function draw(){var b=$('show');b.innerHTML='';b.className='on'+(at===3?' first':'');function a(c,t){var d=document.createElement('div');d.className=c+' in';d.textContent=t;b.appendChild(d)}
+ if(!at){a('md','🏆');a('nm','النتائج');return}var i=3-at;a('md',P[i][0]);a('pl',P[i][1]);a('nm',$('n'+i).value);if($('p'+i).value)a('pt',Number($('p'+i).value).toLocaleString('en')+' نقطة');
+ (at===3?[523,659,784,1047,1319]:[392,523,659]).forEach(function(f,j){tone(f,j*.15,.6)});conf(at===3?220:50)}
+function go(d){var n=Math.max(0,Math.min(3,at+d));if(n!==at){at=n;draw()}}
+$('set').onsubmit=function(e){e.preventDefault();this.style.display='none';at=0;draw();try{document.documentElement.requestFullscreen().catch(function(){})}catch(x){}};
+$('show').onclick=function(){go(1)};
+addEventListener('keydown',function(e){if(at<0)return;if([' ','Enter','ArrowLeft','PageDown'].indexOf(e.key)>=0){e.preventDefault();go(1)}if(['ArrowRight','PageUp','Backspace'].indexOf(e.key)>=0){e.preventDefault();go(-1)}});
+</script></body></html>
