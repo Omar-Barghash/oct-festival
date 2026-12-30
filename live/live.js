@@ -1,5 +1,5 @@
 // مهرجان OCT السينمائي — live digital edition (30 Dec 2026): one laptop on the screen runs the show, phones register, answer and play.
-// 10 teams: 1–5 are here in session A while 6–10 are with Quality, then they swap. One QR and one score sheet for the whole day.
+// 12 teams: in session A teams 1–6 register and play in Safety, 7–12 in Quality. In session B they swap: the laptops hand the names over and the phones move by themselves.
 // No server: the laptop is the referee and keeps everything (names, scores). Messages travel over two public MQTT brokers at once,
 // AES-encrypted with the secret in the QR code. The question bank is in this public repo only as an encrypted file (bank.enc.json).
 (function () {
@@ -64,11 +64,13 @@
     function mine() { if (!S) return -1; for (var i = 0; i < S.t.length; i++) if (S.t[i].ids.indexOf(me8) >= 0) return i; return -1; }
     function el() { return S && S.q && S.q.pz ? S.q.el : Date.now() - t0; }
     function qk() { return S && S.q ? S.q.id + '|' + S.q.go : ''; }
-    function here(i) { return !S.ses || LV.now(S.rm, S.ses).indexOf(i) >= 0; }
+    function here(i) { return !S.ses || (S.act || [[0, 1, 2, 3, 4], [5, 6, 7, 8, 9]][S.ses === 'A' ? 0 : 1]).indexOf(i) >= 0; }
+    // session B: this team now plays in the other room. Same person, same id, the other laptop already has the name
+    function hop() { var i = mine(); if (i < 0 || S.ses !== 'B' || here(i) || !S.o || S.o === secret || hop.on) return; hop.on = 1; var k = 'lvP_' + S.o, o = lget(k); if (!o || !o.name) lset(k, { id: P.id, name: P.name, no: P.no, want: i, kn: 1 }); location.hash = S.o; location.reload(); }
     // the same person in the other room: one scan is enough, no typing (same day, same kind of game)
-    function known() { var m = lget('lvMe'); if (P.name || P.want != null || !m || !S || m.g !== S.g || m.d !== new Date().toDateString()) return; P.name = form.name = m.name; P.no = form.no = m.no; P.want = m.team; lset(sk, P); ch.send({ k: 'reg', id: P.id, name: P.name, no: P.no, team: P.want }); }
+    function known() { var m = lget('lvMe'); if (P.name || P.want != null || !m || !S || m.g !== S.g || m.d !== new Date().toDateString()) return; P.name = form.name = m.name; P.no = form.no = m.no; P.want = m.team; P.kn = 1; lset(sk, P); ch.send({ k: 'reg', id: P.id, name: P.name, no: P.no, team: P.want, kn: 1 }); }
     var ch = Channel(secret, 'p', function (m) {
-      if (m.k === 'full' && m.id === P.id) { P.want = null; lset(sk, P); err = 'الفريق ده كمل. اختار فريق تاني.'; form.team = null; draw(true); return; }
+      if (m.k === 'full' && m.id === P.id) { P.want = null; lset(sk, P); P.kn = 0; lset(sk, P); err = m.w === 1 ? 'الفريق ده بيسجّل في الأوضة التانية.' : m.w === 2 ? 'الرقم ده مش متسجّل من الفترة الأولى. راجع الرقم، أو خلّي زميل من فريقك يضيفك من موبايله.' : 'الفريق ده كمل. اختار فريق تاني.'; form.team = null; draw(true); return; }
       if (m.k !== 'st' || (S && m.s.ep === S.ep && m.s.n < S.n)) return;
       var k0 = qk(), ph0 = S && S.ph; S = m.s; at = Date.now(); skin(S.rm); known();
       if (qk() !== k0) { sel = null; sent = null; t0 = 0; }
@@ -76,14 +78,14 @@
       if (S.ph === 'open' && (ph0 !== 'open' || qk() !== k0)) try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
       var i = mine(); if (P.want != null && i >= 0) { P.want = null; lset(sk, P); } if (i >= 0 && P.name && known.t !== i) { known.t = i; lset('lvMe', { name: P.name, no: P.no, team: i, g: S.g, d: new Date().toDateString() }); }
       if (sent && S.q) { if (LV.MODE[S.q.t] === 'cap' ? S.t[i] && S.t[i].a : S.q.t === 'buzz' ? !S.q.bz || S.q.bz.id !== me8 : (S.q.ak || []).indexOf(me8) >= 0) sent.done = 1; if (S.q.t === 'buzz' && sent.done && S.ph === 'open') sent = sel = null; }   // the buzzer may come back to this phone
-      draw();
+      hop(); draw();
     }, function (n) { N = n; if (n) ch.send({ k: 'hi', id: P.id }); draw(true); });
     function push() { if (sent) ch.send({ k: 'ans', id: P.id, q: sent.q, g: sent.g, v: sent.v, ms: sent.ms }); }
     function answer(v) { if (!S.q) return; sent = { q: S.q.id, g: S.q.go, v: v, ms: el(), done: 0 }; push(); draw(true); }
     // everything is repeated until the screen shows it arrived
     setInterval(function () {
       if (!live()) { draw(); if (N) ch.send({ k: 'hi', id: P.id }); return; }
-      if (P.want != null && mine() < 0) ch.send({ k: 'reg', id: P.id, name: P.name, no: P.no, team: P.want });
+      if (P.want != null && mine() < 0) ch.send({ k: 'reg', id: P.id, name: P.name, no: P.no, team: P.want, kn: P.kn ? 1 : 0 });
       if (S.ph === 'open' || S.ph === 'shut') { if (sent && !sent.done && S.q && S.q.id === sent.q && S.q.t !== 'quest') push(); if (gm && gm.v && gm.n < 3) { gm.n++; ch.send({ k: gm.k, id: P.id, q: gm.q, g: gm.g, v: gm.v, ms: gm.ms }); } }
       draw();
     }, 900);
@@ -108,19 +110,19 @@
       if (!S) { $app.innerHTML = h + '<div class="card ctr push" style="margin-bottom:auto"><p class="big">ثانية واحدة…</p><p class="sub">بنوصّلك بالشاشة الكبيرة. سيب الصفحة مفتوحة.</p></div></div>'; return; }
       if (me < 0) { reg(h); return; }
       h += '<div class="top" style="font-weight:700"><b style="color:var(--gold)">' + esc(T.n) + '</b><span class="osw" style="font-size:24px;color:var(--gold)">' + T.s + '</span></div>';
-      if (S.ses && S.ph !== 'lobby' && !here(me)) h += away(me, T); else if (q) h += question(q, T, cap, me); else h += lobby(T, cap);
+      if (S.ses && !here(me)) h += away(me, T); else if (q) h += question(q, T, cap, me); else h += lobby(T, cap);
       $app.innerHTML = h + '</div>'; bind(q);
     }
     function reg(h) {
-      var ae = document.activeElement, foc = ae && ae.id, grp = function (s, t) { return '<p class="gl">' + t + '</p>' + LV.SES[s].map(function (i) { var t = S.t[i], f = t.m.length >= LV.SEATS; return '<button data-t="' + i + '" class="' + (form.team === i ? 'on' : '') + '"' + (f ? ' disabled' : '') + '><span>' + esc(t.n) + '</span><span class="osw">' + (f ? 'كامل' : t.m.length + '/' + LV.SEATS) + '</span></button>'; }).join(''); };
-      h += '<div class="card"><p class="ru" style="font-size:28px;color:var(--gold)">سجّل واختار فريقك</p>' + (P.want != null ? '<p class="big">بنسجّلك…</p>' : '<label for="nm0">اسمك</label><input id="nm0" maxlength="40" autocomplete="name" value="' + esc(form.name) + '"><label for="no0">رقم موبايلك</label><input id="no0" type="tel" inputmode="tel" autocomplete="tel" maxlength="17" dir="ltr" placeholder="01xxxxxxxxx" value="' + esc(form.no) + '"><label>فريقك</label><div class="pick">' + grp('A', 'سيفتي 10 لـ 12، وكواليتي 1 لـ 3') + grp('B', 'كواليتي 10 لـ 12، وسيفتي 1 لـ 3') + '</div><p class="err" role="alert">' + esc(err) + '</p><button class="btn" id="go" style="width:100%">سجّلني</button>') + '</div><p class="sub ctr">رقمك بيتحفظ على لابتوب المنظمين بس، ومش بيظهر لحد تاني.</p></div>';
+      var ae = document.activeElement, foc = ae && ae.id, grp = function (s, t) { return '<p class="gl">' + t + '</p>' + (S.act || LV.SES[s]).map(function (i) { var t = S.t[i], f = t.m.length >= LV.SEATS; return '<button data-t="' + i + '" class="' + (form.team === i ? 'on' : '') + '"' + (f ? ' disabled' : '') + '><span>' + esc(t.n) + '</span><span class="osw">' + (f ? 'كامل' : t.m.length + '/' + LV.SEATS) + '</span></button>'; }).join(''); };
+      h += '<div class="card"><p class="ru" style="font-size:28px;color:var(--gold)">' + (S.cl ? 'ارجع لفريقك' : 'سجّل واختار فريقك') + '</p>' + (S.cl && P.want == null ? '<p class="sub">التسجيل كان في الفترة الأولى. اكتب نفس الرقم اللي سجّلت بيه.</p>' : '') + (P.want != null ? '<p class="big">بنسجّلك…</p>' : '<label for="nm0">اسمك</label><input id="nm0" maxlength="40" autocomplete="name" value="' + esc(form.name) + '"><label for="no0">رقم موبايلك</label><input id="no0" type="tel" inputmode="tel" autocomplete="tel" maxlength="17" dir="ltr" placeholder="01xxxxxxxxx" value="' + esc(form.no) + '">' + (S.cl ? '' : '<label>فريقك</label><div class="pick">' + (S.act ? grp('A', 'فرق أوضة ' + ROOM[S.rm === 'Q' ? 'Q' : 'S']) : grp('A', 'سيفتي 10 لـ 12') + grp('B', 'كواليتي 10 لـ 12')) + '</div>') + '<p class="err" role="alert">' + esc(err) + '</p><button class="btn" id="go" style="width:100%">سجّلني</button>') + '</div><p class="sub ctr">رقمك بيتحفظ على لابتوب المنظمين بس، ومش بيظهر لحد تاني.</p></div>';
       $app.innerHTML = h; if (!$('#nm0')) return;
       $('#nm0').oninput = function () { form.name = this.value; }; $('#no0').oninput = function () { form.no = this.value; };
       if (foc && $('#' + foc) && ae.tagName === 'INPUT') { var x = $('#' + foc); x.focus(); try { x.setSelectionRange(99, 99); } catch (e) {} }
       all('[data-t]').forEach(function (b) { b.onclick = function () { form.team = +b.dataset.t; err = ''; draw(true); }; });
-      $('#go').onclick = function () { var no = LV.mobile(form.no); if (form.name.trim().length < 2) err = 'اكتب اسمك الأول.'; else if (!no) err = 'رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 01.'; else if (form.team == null) err = 'اختار فريقك.'; else { P.name = form.name.trim(); P.no = no; P.want = form.team; lset(sk, P); err = ''; ch.send({ k: 'reg', id: P.id, name: P.name, no: no, team: P.want }); } draw(true); };
+      $('#go').onclick = function () { var no = LV.mobile(form.no); if (form.name.trim().length < 2) err = 'اكتب اسمك الأول.'; else if (!no) err = 'رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 01.'; else if (form.team == null && !S.cl) err = 'اختار فريقك.'; else { P.name = form.name.trim(); P.no = no; P.want = S.cl ? S.act[0] : form.team; lset(sk, P); err = ''; ch.send({ k: 'reg', id: P.id, name: P.name, no: no, team: P.want }); } draw(true); };
     }
-    function away(me, T) { return '<div class="card ctr"><p class="big">دلوقتي فريقكم مع ' + ROOM[S.rm === 'Q' ? 'S' : 'Q'] + '</p><p class="sub">' + 'امسح الـQR اللي على شاشة ' + (S.rm === 'Q' ? 'السيفتي' : 'الكواليتي') + '، وهتدخل باسمك وفريقك على طول. نتيجتكم هنا محفوظة.' + '</p></div>' + crew(T); }
+    function away(me, T) { if (S.ses === 'A' && P.kn) return '<div class="card ctr"><p class="big">أهلاً في أوضة ' + ROOM[S.rm === 'Q' ? 'Q' : 'S'] + '</p><p class="sub">إنتوا متسجلين خلاص. استنوا الفترة التانية تبدأ، والشاشة دي هتفتح لوحدها.</p></div>' + crew(T); return '<div class="card ctr"><p class="big">دلوقتي فريقكم مع ' + ROOM[S.rm === 'Q' ? 'S' : 'Q'] + '</p><p class="sub">' + 'امسح الـQR اللي على شاشة ' + (S.rm === 'Q' ? 'السيفتي' : 'الكواليتي') + '، وهتدخل باسمك وفريقك على طول. نتيجتكم هنا محفوظة.' + '</p></div>' + crew(T); }
     function crew(T) { return '<div class="card"><div class="mem">' + T.m.map(function (n, i) { return '<span class="' + (T.ci === i ? 'cap' : '') + '">' + (T.ci === i ? '★ ' : '') + esc(n) + '</span>'; }).join('') + '</div></div>'; }
     function lobby(T, cap) {
       var end = S.ph === 'final' || S.ph === 'day', first = esc((P.name || '').split(' ')[0]);
@@ -172,14 +174,14 @@
 
   // =============================================================== presenter's laptop = the big screen
   function host() {
-    var BANK = lget('lvBank4'), room = Q.get('room') === 'q' ? 'Q' : lget('lvRoom') || 'S', HL = null, PEER = null, game = null, ses = 'A', G = null, N = 0, ch = null, steps = [], lastTick = 0, hb = {}, FM = null, press = null, BOT = {}, QS = '', saveT = 0, castT = 0, MED = {}, SESN = { SA: 'الفترة الأولى · 10 لـ 12 · فرق 1 لـ 5', SB: 'الفترة التانية · 1 لـ 3 · فرق 6 لـ 10', QA: 'الفترة الأولى · 10 لـ 12 · فرق 6 لـ 10', QB: 'الفترة التانية · 1 لـ 3 · فرق 1 لـ 5' };
+    var BANK = lget('lvBank4'), room = Q.get('room') === 'q' ? 'Q' : lget('lvRoom') || 'S', HL = null, PEER = null, game = null, ses = 'A', G = null, N = 0, ch = null, steps = [], lastTick = 0, hb = {}, FM = null, press = null, BOT = {}, QS = '', saveT = 0, castT = 0, MED = {}, SESN = { SA: 'الفترة الأولى · 10 لـ 12 · فرق 1 لـ 6', SB: 'الفترة التانية · 1 لـ 3 · فرق 7 لـ 12', QA: 'الفترة الأولى · 10 لـ 12 · فرق 7 لـ 12', QB: 'الفترة التانية · 1 لـ 3 · فرق 1 لـ 6' };
     function gk(g) { return 'lvG3_' + (room === 'Q' ? 'Q' : '') + g; }   // each room keeps its own game
     function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
     function login(msg) {
       $app.innerHTML = '<div class="ph"><div class="card"><p class="ru" style="font-size:30px;color:var(--gold)">شاشة المقدّم</p><p class="sub">افتحها على اللابتوب اللي على الشاشة الكبيرة بس.</p><label for="pw">الرقم السري</label><input id="pw" type="password" inputmode="numeric" dir="ltr" autocomplete="off"><p class="err">' + esc(msg || '') + '</p><button class="btn" id="in" style="width:100%">دخول</button></div></div>';
       function go() {
         var pw = $('#pw').value.trim(); $('#in').disabled = true;
-        fetch('bank.enc.json?v=1.18.0').then(function (r) { return r.json(); }).then(function (f) {
+        fetch('bank.enc.json?v=1.19.0').then(function (r) { return r.json(); }).then(function (f) {
           return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']).then(function (k) { return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(f.salt), iterations: f.it, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); })
             .then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(f.iv) }, k, b64(f.data)); }).then(function (d) { BANK = JSON.parse(new TextDecoder().decode(d)); lset('lvBank4', BANK); pick(); });
         }).catch(function (e) { login(e && e.name === 'OperationError' ? 'الرقم السري غلط.' : 'مفيش نت. اتأكد من الاتصال وجرّب تاني.'); });
@@ -187,19 +189,26 @@
       $('#in').onclick = go; $('#pw').onkeydown = function (e) { if (e.key === 'Enter') go(); }; $('#pw').focus();
     }
     function mk() { var g = { ep: Date.now(), n: 0, sec: rid(9), pos: { A: 0, B: 0 }, ph: 'lobby', go: 0, d: {}, res: {}, ans: {}, ind: {}, dr: {}, bx: {}, half: {}, out: [], t: [] }; for (var i = 0; i < LV.TEAMS; i++) g.t.push({ n: 'فريق ' + (i + 1), m: [], cap: '', adj: 0, qs: 0 }); return g; }
+    function ld(g) { var x = lget(gk(g)); if (x) while (x.t.length < LV.TEAMS) x.t.push({ n: 'فريق ' + (x.t.length + 1), m: [], cap: '', adj: 0, qs: 0 }); return x; }   // a game saved with ten teams gets the new two
     function pick() {
-      skin(room); var D = lget(gk('D')), T = lget(gk('T')), cnt = function (g, s) { return g ? LV.now(room, s).reduce(function (a, i) { return a + g.t[i].m.length; }, 0) : 0; };
+      skin(room); var D = ld('D'), T = ld('T'), cnt = function (g, s) { return g ? LV.now(room, s).reduce(function (a, i) { return a + g.t[i].m.length; }, 0) : 0; };
       var b = function (g, s, G0, t) { var on = G0 && (cnt(G0, s) || G0.pos[s]); return '<button class="btn" data-g="' + g + '" data-s="' + s + '" style="width:100%;margin-top:10px">' + t + (on ? '<div style="font-size:14px;font-weight:700">كمّل من مكانك · ' + cnt(G0, s) + ' متسجلين</div>' : '') + '</button>'; };
-      $app.innerHTML = '<div class="ph"><div class="tabs"><button data-rm="S" class="' + (room === 'S' ? 'on' : '') + '">أوضة السيفتي</button><button data-rm="Q" class="' + (room === 'Q' ? 'on' : '') + '">أوضة الكواليتي</button></div><div class="card"><p class="ru" style="font-size:30px;color:var(--gold)">' + (room === 'Q' ? 'يوم ثقافة الجودة' : 'يوم الحفلة') + '</p><p class="sub">لابتوب لكل أوضة. كل فريق بيمسح QR الأوضة اللي هو فيها، ولما يبدّلوا بيمسحوا التاني من غير تسجيل جديد.</p>' + b('D', 'A', D, SESN[room + 'A']) + b('D', 'B', D, SESN[room + 'B']) + '</div><div class="card"><p class="ru" style="font-size:30px;color:var(--gold)">بروفة</p><p class="sub">جرّب براحتك، ما بتأثرش على اليوم. زرار «خروج» تحت على الشمال في أي وقت.</p><div class="row">' + b('T', 'A', T, 'بروفة الأولى') + b('T', 'B', T, 'بروفة التانية') + '</div>' + (T ? '<button class="btn o" id="rT" style="width:100%;margin-top:10px">امسح البروفة القديمة</button>' : '') + '</div><p class="sub">قبل ما الناس تدخل: F11 لملء الشاشة، وعلّي صوت اللابتوب.</p></div>';
+      $app.innerHTML = '<div class="ph"><div class="tabs"><button data-rm="S" class="' + (room === 'S' ? 'on' : '') + '">أوضة السيفتي</button><button data-rm="Q" class="' + (room === 'Q' ? 'on' : '') + '">أوضة الكواليتي</button></div><div class="card"><p class="ru" style="font-size:30px;color:var(--gold)">' + (room === 'Q' ? 'يوم ثقافة الجودة' : 'يوم الحفلة') + '</p><p class="sub">لابتوب لكل أوضة. التسجيل في الفترة الأولى بس. في التانية الفرق بتبدّل، والموبايلات بتنقل لوحدها.</p>' + b('D', 'A', D, SESN[room + 'A']) + b('D', 'B', D, SESN[room + 'B']) + '</div><div class="card"><p class="ru" style="font-size:30px;color:var(--gold)">بروفة</p><p class="sub">جرّب براحتك، ما بتأثرش على اليوم. زرار «خروج» تحت على الشمال في أي وقت.</p><div class="row">' + b('T', 'A', T, 'بروفة الأولى') + b('T', 'B', T, 'بروفة التانية') + '</div>' + (T ? '<button class="btn o" id="rT" style="width:100%;margin-top:10px">امسح البروفة القديمة</button>' : '') + '</div><p class="sub">قبل ما الناس تدخل: F11 لملء الشاشة، وعلّي صوت اللابتوب.</p></div>';
       all('[data-g]').forEach(function (x) { x.onclick = function () { start(x.dataset.g, x.dataset.s); }; }); if ($('#rT')) $('#rT').onclick = function () { lset(gk('T'), null); pick(); }; all('[data-rm]').forEach(function (x) { x.onclick = function () { room = x.dataset.rm; lset('lvRoom', room); pick(); }; }); media();
     }
     function media() { if (room === 'Q') { if (!media.q) { media.q = 1; (function f(o) { if (typeof o === 'string') { if (/^([hc]\d\d|i_\w+|gawdat|face|chain|water|gasket|board)$/.test(o)) new Image().src = LVG.pic(o); } else if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { f(o[k]); }); })([BANK.QA, BANK.QB]); } return; } if (media.d) return; media.d = 1; BANK.A.forEach(function (r) { r.qs.forEach(function (q) { (q.story ? q.story.sc : []).forEach(function (s) { new Image().src = 'story/' + s.img; if (!s.au || MED[s.au]) return; MED[s.au] = 'story/' + s.au; fetch('story/' + s.au).then(function (r) { if (!r.ok) throw 0; return r.blob(); }).then(function (b) { MED[s.au] = URL.createObjectURL(b); }).catch(function () {}); }); }); }); }
+    function shut() { return ses === 'B' && !!G.rx; }   // no new names in session B, unless the other laptop never sent its list
     function act() { return LV.now(room, ses); }
     function part() { var a = 0, t = 0; steps.forEach(function (s, i) { if (s.k !== 'q') return; var d = s.q.T + 12; t += d; if (i < G.pos[ses] || (i === G.pos[ses] && G.ph === 'show')) a += d; }); return Math.round(a / t * 100); }
     // the two laptops tell each other their scores and how far they are; each room works alone if the other is off
-    function tell() { if (HL && G) { var s = st(); HL.send({ k: 'pr', ses: ses, p: part(), at: s.r ? s.r.n : s.k === 'lobby' ? 'التسجيل' : 'خلصوا', end: s.k === 'final' || s.k === 'day' ? 1 : 0, tot: G.t.map(function (t, i) { return score(i); }), nm: G.t.map(function (t) { return t.n; }) }); } }
+    function tell() { if (HL && G) { var s = st(); HL.send({ k: 'pr', ses: ses, p: part(), at: s.r ? s.r.n : s.k === 'lobby' ? 'التسجيل' : 'خلصوا', end: s.k === 'final' || s.k === 'day' ? 1 : 0, tot: G.t.map(function (t, i) { return score(i); }), nm: G.t.map(function (t) { return t.n; }), sec: G.sec, ro: LV.now(room, 'A').map(function (i) { return { i: i, cap: G.t[i].cap, m: G.t[i].m.map(function (x) { return [x.id, x.n, x.no, x.at]; }) }; }) }); } }
     function heard(m) {
-      if (!G || m.k !== 'pr' || !Array.isArray(m.tot)) return; PEER = { t: Date.now(), ses: m.ses, p: +m.p || 0, at: String(m.at || ''), end: m.end }; var c = 0;
+      if (!G || m.k !== 'pr' || !Array.isArray(m.tot)) return; PEER = { t: Date.now(), ses: m.ses, p: +m.p || 0, at: String(m.at || ''), end: m.end, sec: /^[\w-]{12,}$/.test(m.sec) ? m.sec : '' }; var c = 0;
+      // the teams that registered in the other room this morning: take over whoever is missing here
+      (Array.isArray(m.ro) ? m.ro : []).forEach(function (r) {
+        if (LV.now(room, 'B').indexOf(r.i) < 0 || !Array.isArray(r.m)) return; var T = G.t[r.i]; if (r.m.length && !G.rx) { G.rx = 1; c = 1; }
+        r.m.forEach(function (x) { var id = String(x[0] || '').slice(0, 24), no = String(x[2] || ''), nm = String(x[1] || ''); if (G.t.some(function (t) { return t.m.some(function (y) { return (id && y.id === id) || (no && y.no === no); }); }) || (!no && T.m.some(function (y) { return y.n === nm; }))) return; if (LV.seat(G.t, { id: id, name: nm, no: no, team: r.i, at: +x[3] || 0 }) === 'ok') { if (id && id === r.cap) T.cap = id; c = 1; } });
+      });
       if (m.tot.some(Boolean)) G.t.forEach(function (t, i) { var v = Math.round(+m.tot[i]) || 0; if (!t.qm && t.qs !== v) { t.qs = v; c = 1; } });
       G.t.forEach(function (t, i) { var n = String((m.nm || [])[i] || '').slice(0, 22), df = 'فريق ' + (i + 1); if (n && n !== df && t.n === df) { t.n = n; c = 1; } });
       if (c) { save(); cast(); if (st().k === 'day' || st().k === 'lobby') draw(); } net();
@@ -207,8 +216,9 @@
     function peer() { var o = ROOM[room === 'Q' ? 'S' : 'Q']; if (!PEER || Date.now() - PEER.t > 25000) return o + ': مش متصل'; if (PEER.ses !== ses) return o + ': فاتح الفترة التانية'.replace('التانية', PEER.ses === 'A' ? 'الأولى' : 'التانية'); return 'إحنا ' + part() + '% · ' + o + ' ' + (PEER.end ? 'خلصوا' : PEER.p + '% (' + PEER.at + ')'); }
     function gap() { return !!PEER && Date.now() - PEER.t < 25000 && PEER.ses === ses && Math.abs(part() - (PEER.end ? 100 : PEER.p)) > 10; }
     function start(g, s) {
-      game = g; ses = s; G = lget(gk(g)) || mk(); PEER = null; G.ep = Date.now(); hb = {};
+      game = g; ses = s; G = ld(g) || mk(); PEER = null; G.ep = Date.now(); hb = {};
       steps = [{ k: 'lobby' }]; Object.keys(G.d).forEach(function (id) { if (!G.res[id] && !(G.ans[id] && Object.keys(G.ans[id]).length)) delete G.d[id]; });   // questions not played yet follow the newest bank
+      BANK[(room === 'Q' ? 'Q' : '') + s].forEach(function (r) { var L = r.id === 'erase' && r.qs[2].it; if (L) r.qs.forEach(function (q) { q.mo = L.filter(function (c) { return !q.it.some(function (x) { return x[0] === c[0]; }); }); }); });   // «إقصاء الصور»: after the first nine come the others
       BANK[(room === 'Q' ? 'Q' : '') + s].forEach(function (r) { steps.push({ k: 'intro', r: r }); r.qs.forEach(function (q, i) { if (q.story && (!i || r.qs[i - 1].story.name !== q.story.name)) steps.push({ k: 'story', r: r, q: q }); steps.push({ k: 'q', r: r, q: q, i: i }); }); r.qs.forEach(function (q) { if (q.t === 'quest') steps.push({ k: 'keys', r: r, q: q }); }); if (r.x) steps.push({ k: 'board', r: r }); });
       steps.push({ k: 'final' }); if (s === 'B') steps.push({ k: 'day' });
       G.pos[s] = Math.min(G.pos[s] || 0, steps.length - 1); var c = st();
@@ -232,7 +242,7 @@
     function half(i, q) { if (G.half[i] !== q.id) return null; var k = dealt(q).key; return [k, k ? 0 : 1].sort(); }
     function cast() {
       if (!ch || !G) return; var s = st(), q = s.k === 'q' ? s.q : null, D = q && dealt(q), A = q && (G.ans[q.id] || {}), show = G.ph === 'show', p = q ? Object.assign({ id: q.id, go: G.go || 0, t: q.t, q: q.q, T: dur(q), el: elap(), pz: G.pz != null ? 1 : 0, half: q.half, img: q.img, no: G.no || [], out: G.out, bz: G.bz ? { t: G.bz.t, id: G.bz.id.slice(0, 8), n: G.bz.n } : null, ak: q.t === 'vote' ? Object.keys(G.ind[q.id] || {}).map(function (x) { return x.slice(0, 8); }) : [] }, D.pub) : null;
-      ch.send({ k: 'st', s: { ep: G.ep, n: G.n, ses: ses, rm: room, g: game, ph: q ? G.ph : s.k, r: s.r && s.r.n, rd: s.k === 'intro' ? s.r.d : '',
+      ch.send({ k: 'st', s: { ep: G.ep, n: G.n, ses: ses, rm: room, g: game, act: act(), cl: shut() ? 1 : 0, o: ses === 'B' && PEER && PEER.sec || undefined, ph: q ? G.ph : s.k, r: s.r && s.r.n, rd: s.k === 'intro' ? s.r.d : '',
         t: G.t.map(function (t, i) { return { n: t.n, m: t.m.map(function (x) { return x.n; }), ids: t.m.map(function (x) { return x.id.slice(0, 8); }).filter(Boolean), cap: t.cap.slice(0, 8), ci: t.m.findIndex(function (x) { return x.id && x.id === t.cap; }), s: score(i), a: q && A[i] ? 1 : 0, bx: q && q.t === 'quest' ? qbox(q, i).o : undefined, bl: q && q.t === 'quest' ? qbox(q, i).l : undefined, dv: q && (q.t === 'path' || q.t === 'sort') ? (A[i] && A[i].v) || (G.dr[q.id] || {})[i] : undefined, pw: q && q.t === 'power' && act().indexOf(i) >= 0 ? sw(q, i).join('') : undefined, pl: q && q.t === 'power' && act().indexOf(i) >= 0 ? LV.loads(D.key, sw(q, i)).join('') : undefined, kw: q && q.t === 'power' ? Math.round(LV.kw(D.pub.L, LV.loads(D.key, sw(q, i))) * 100) / 100 : undefined, hu: G.half[i] ? 1 : 0, hf: q ? half(i, q) : null, l: show && G.res[q.id] && G.res[q.id][i] ? { h: G.res[q.id][i].h, avg: G.res[q.id][i].avg, p: G.res[q.id][i].p } : null }; }),
         q: p, rv: show && q ? { k: GAME[q.t] ? null : D.key, e: q.e } : null } });
     }
@@ -244,7 +254,9 @@
       if (!G) return; var id = String(m.id || '').slice(0, 24), t = teamOf(id), s = st(), q = s.k === 'q' && G.ph === 'open' ? s.q : null, el; hb[id] = Date.now();
       if (m.k === 'hi') { if (!castT) castT = setTimeout(function () { castT = 0; cast(); }, 150); return; }
       if (m.k === 'hb') return;
-      if (m.k === 'reg') { if (id.length < 8) return; var r = LV.seat(G.t, { id: id, name: m.name, no: m.no, team: +m.team, at: Date.now() }); if (r === 'full') ch.send({ k: 'full', id: id }); else if (r === 'ok') up(); return; }
+      if (m.k === 'reg') { if (id.length < 8) return; var tm = +m.team, no = LV.mobile(m.no), old = no ? G.t.findIndex(function (x) { return x.m.some(function (y) { return y.no === no; }); }) : -1;
+        if (shut() && old >= 0) tm = old; else if (shut() && !m.kn) return ch.send({ k: 'full', id: id, w: 2 }); else if (act().indexOf(tm) < 0 && t < 0 && old < 0) return ch.send({ k: 'full', id: id, w: 1 });
+        var r = LV.seat(G.t, { id: id, name: m.name, no: m.no, team: tm, at: Date.now() }); if (r === 'full') ch.send({ k: 'full', id: id }); else if (r === 'ok') up(); return; }
       if (t < 0) return;
       if (m.k === 'mate' && LV.seat(G.t, { name: m.name, no: m.no, team: t, at: Date.now() }) === 'ok') up();
       if (m.k === 'cap' && G.t[t].cap !== id) { G.t[t].cap = id; up(); }
@@ -337,13 +349,13 @@
     }
     function stage(s) {
       var q = s.q, h = '', L = act();
-      if (s.k === 'lobby') { var col = function (x, t) { return '<div class="lt"><p>' + t + '</p>' + LV.SES[x].map(function (i) { var t = G.t[i]; return '<div><b>' + esc(t.n) + '</b><em>' + esc(t.m.map(function (y) { return y.n.split(' ')[0]; }).join('، ') || 'مستنيين…') + '</em><span class="osw">' + t.m.length + '/' + LV.SEATS + '</span></div>'; }).join('') + '</div>'; }; return '<div class="lob"><div><div class="qr">' + qr() + '</div></div><div><h1 class="ru">' + (room === 'Q' ? 'أهلاً في أوضة الكواليتي' : 'امسح، سجّل، واختار فريقك') + '</h1><p>بالاسم ورقم الموبايل. 7 في كل فريق، وأول واحد يسجّل هو الكابتن ★. زميلك من غير موبايل؟ ضيفه من عندك. سجّلت في الأوضة التانية؟ امسح وهتدخل على طول.</p><div class="lt2">' + (room === 'Q' ? col('B', 'كواليتي الأول، وسيفتي بعد البريك') + col('A', 'سيفتي الأول، وكواليتي بعد البريك') : col('A', 'سيفتي الأول، وكواليتي بعد البريك') + col('B', 'كواليتي الأول، وسيفتي بعد البريك')) + '</div></div></div>'; }
+      if (s.k === 'lobby') { var B2 = ses === 'B', me = ROOM[room], ot = ROOM[room === 'Q' ? 'S' : 'Q'], six = act(), col = function (L) { return '<div class="lt">' + L.map(function (i) { var t = G.t[i]; return '<div><b>' + esc(t.n) + '</b><em>' + esc(t.m.map(function (y) { return y.n.split(' ')[0]; }).join('، ') || 'مستنيين…') + '</em><span class="osw">' + t.m.length + '/' + LV.SEATS + '</span></div>'; }).join('') + '</div>'; }; return '<div class="lob"><div><div class="qr">' + qr() + '</div></div><div><h1 class="ru">' + (B2 ? 'أهلاً في أوضة ' + me : 'امسح، سجّل، واختار فريقك') + '</h1><p>' + (B2 ? 'مفيش تسجيل تاني. إنتوا متسجلين من الفترة الأولى، والموبايل بينقل لوحده. لو ما نقلش، امسح الـQR.' : 'فرق ' + (six[0] + 1) + ' لـ ' + (six[5] + 1) + ' بس، بالاسم ورقم الموبايل. 7 في كل فريق، وأول واحد يسجّل هو الكابتن ★. زميلك من غير موبايل؟ ضيفه من عندك.') + '</p><div class="lt2">' + col(six.slice(0, 3)) + col(six.slice(3)) + '</div></div></div>'; }
       if (s.k === 'intro') return '<div class="intro">' + (s.r.id === 'hindi' ? '' : '<img src="' + (s.r.img ? LVG.pic(s.r.img) : POST[s.r.id]) + '" alt="">') + '<div><h1 class="ru">' + esc(s.r.n) + '</h1><p>' + esc(s.r.d) + '</p>' + (s.r.id === 'hindi' ? '<br><div class="bd">' + badge('water') + badge('land') + badge('climate') + '</div>' : '') + '</div></div>';
       if (s.k === 'story') return '<div class="film"><div class="fr"></div><p class="cap" aria-live="polite"></p><div class="ttl"><b class="ru"></b><span></span></div><i class="pg"></i></div>';
       if (s.k === 'keys') { var kd = dealt(q); return '<p class="h1 ru">إجابات الصناديق التلاتة</p><div class="kans">' + kd.pub.bx.map(function (b, i) { return '<div><b class="ru">الصندوق ' + LVG.AN[i] + '</b>' + b.qs.map(function (x, z) { return '<p>' + esc(x.q) + '<em>' + esc(x.o[kd.key[i][z]]) + '</em></p>'; }).join('') + '</div>'; }).join('') + '</div>'; }
       if (s.k === 'board') return '<p class="h1 ru">الترتيب بعد «' + esc(s.r.n) + '»</p>' + board(L);
       if (s.k === 'final') return champ(LV.rank(G.t, G.res, L)[0].i, 'بطل الفترة') + board(L) + '</div></div>';
-      if (s.k === 'day') return champ(LV.rank(G.t, G.res, null, 1)[0].i, PEER && !PEER.end && Date.now() - PEER.t < 25000 ? 'لحد دلوقتي (' + ROOM[room === 'Q' ? 'S' : 'Q'] + ' لسه ما خلصوش)' : 'بطل اليوم من الـ10 فرق') + board(null, 1) + '</div></div>';
+      if (s.k === 'day') return champ(LV.rank(G.t, G.res, null, 1)[0].i, PEER && !PEER.end && Date.now() - PEER.t < 25000 ? 'لحد دلوقتي (' + ROOM[room === 'Q' ? 'S' : 'Q'] + ' لسه ما خلصوش)' : 'بطل اليوم من الـ12 فريق') + board(null, 1) + '</div></div>';
       var D = dealt(q), show = G.ph === 'show', K = D.key, n;
       h = '<div class="qh">' + badge(q.b) + (q.t === 'path' || q.t === 'order' && show ? '' : qimg(q)) + '<h2>' + esc(q.q) + '</h2>' + (show ? '' : '<div class="clk osw" style="--p:0"><b></b></div>') + '</div>';
       if (q.t === 'race') { h += (q.d ? '<p class="qd">' + esc(q.d) + (q.lim ? '' : ' الغلطة بتخصم واحدة.') + '</p>' : '') + '<div class="lns z">' + L.map(function (i) { return lane(i, '../assets/zb/p_walk.png'); }).join('') + '<img class="zz" src="../assets/zb/' + (show ? 'z_calm' : q.lim ? 'z_run' : 'z_angry') + '.png" alt=""></div>'; }
@@ -433,7 +445,7 @@
       all('[data-ad]', d).forEach(function (b) { b.onclick = function () { G.t[+b.dataset.ad].adj += +b.dataset.by; save(); cast(); d.close(); teams(); }; });
       all('[data-q]', d).forEach(function (b) { b.onchange = function () { var tq = G.t[+b.dataset.q]; tq.qs = Math.round(+b.value) || 0; tq.qm = b.value === '' ? 0 : 1; save(); }; });
       all('[data-mm]', d).forEach(function (b) { b.onclick = function () { d.close(); members(+b.dataset.mm); }; }); $('#csv', d).onclick = csv;
-      $('#rst', d).onclick = function () { if (confirm(game === 'T' ? 'هتتمسح البروفة. متأكد؟' : 'هيتمسح تسجيل ونقط الـ10 فرق في الفترتين. متأكد؟')) { d.close(); quit(); lset(gk(game), null); pick(); } };
+      $('#rst', d).onclick = function () { if (confirm(game === 'T' ? 'هتتمسح البروفة. متأكد؟' : 'هيتمسح تسجيل ونقط الـ12 فريق في الفترتين. متأكد؟')) { d.close(); quit(); lset(gk(game), null); pick(); } };
     }
     function members(i) {
       var t = G.t[i], d = dlg('<h3>' + esc(t.n) + '</h3>' + t.m.map(function (x, j) { return '<div class="row" style="align-items:center"><span style="flex:3">' + (x.id && x.id === t.cap ? '★ ' : '') + esc(x.n) + ' <small dir="ltr">' + esc(x.no) + '</small></span><button data-rm="' + j + '">شيل</button></div>'; }).join('') + '<div class="row"><button id="ad">＋ ضيف اسم</button></div>');

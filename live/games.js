@@ -119,12 +119,13 @@ var LVG = (function () {
   // ---- Quality room
   // one round of a speed game: clue or picture → tap; right − wrong. o = {draw(card), hit(answer) → is it right, html}
   function speed(box, q, api, deck, o) {
-    var ok = 0, no = 0, pool = [], cur = null, lock = 0, lim = 0, live = 1;
+    var ok = 0, no = 0, pool = LV.shuffle(deck, Math.random), cur = null, lock = 0, lim = 0, live = 1;
     var stop = count(box, api, function () { box.innerHTML = '<div class="rc"><div class="rcs"><b class="g">✓ <span id="rok">0</span></b><b class="r">✗ <span id="rno">0</span></b></div>' + (q.lim ? '<div class="lim"><b></b></div>' : '') + o.html + '</div>'; o.start(hit); next(); });
     function next() {
-      if (!live) return; if (!pool.length) { pool = LV.shuffle(deck, Math.random); if (pool[pool.length - 1] === cur) pool.reverse(); if (o.fresh) o.fresh(); } cur = pool.pop(); o.draw(cur);
+      if (!live) return; if (!pool.length) { var d = o.more && o.more(hit); if (!d) return done(); pool = LV.shuffle(d, Math.random); } cur = pool.pop(); o.draw(cur);
       if (q.lim) { clearTimeout(lim); lim = setTimeout(function () { hit(null); }, q.lim * 1000); var b = box.querySelector('.lim b'); b.style.transition = 'none'; b.style.transform = 'scaleX(1)'; void b.offsetWidth; b.style.transition = 'transform ' + q.lim + 's linear'; b.style.transform = 'scaleX(0)'; }
     }
+    function done() { live = 0; stop(); clearTimeout(lim); api.put([ok, no], 1); box.innerHTML = '<div class="rc"><div class="card ctr"><p class="big">خلصت كل الصور! 👏</p><p class="rcs" style="justify-content:center;gap:24px"><b class="g">✓ ' + ok + '</b><b class="r">✗ ' + no + '</b></p><p class="sub">استنى باقي زمايلك.</p></div></div>'; }
     function hit(a) {
       if (!live || lock) return; lock = 1; clearTimeout(lim); var g = a === o.key(cur); if (g) ok++; else { no++; buzz(120); }
       box.querySelector('#rok').textContent = ok; box.querySelector('#rno').textContent = no; o.mark(cur, a, g); api.put([ok, no]);
@@ -135,11 +136,11 @@ var LVG = (function () {
   function pic(n) { return 'q/' + n + '.webp'; }
   // «إقصاء الصور»: read the clue, knock its picture off the board
   function erase(box, q, api) {
-    var by = function (n) { return box.querySelector('[data-p="' + n + '"]'); };
+    var rest = LV.shuffle(q.mo || [], Math.random), grid = function (L, hit) { var g = box.querySelector('.eg'); g.className = 'eg n' + (L.length > 16 ? 25 : L.length > 9 ? 16 : 9); g.innerHTML = LV.shuffle(L, Math.random).map(function (c) { return '<button data-p="' + c[0] + '" aria-label="' + esc(c[2]) + '"><img src="' + pic(c[0]) + '" alt=""></button>'; }).join(''); Array.from(g.children).forEach(function (b) { b.onclick = function () { if (!b.classList.contains('gone')) hit(b.dataset.p); }; }); return L; }, by = function (n) { return box.querySelector('[data-p="' + n + '"]'); };
     return speed(box, q, api, q.it, {
       html: '<div class="clue" role="status"></div><div class="eg n' + q.it.length + '"></div>', key: function (c) { return c[0]; },
-      start: function (hit) { var g = box.querySelector('.eg'); g.innerHTML = LV.shuffle(q.it, Math.random).map(function (c) { return '<button data-p="' + c[0] + '" aria-label="' + esc(c[2]) + '"><img src="' + pic(c[0]) + '" alt=""></button>'; }).join(''); Array.from(g.children).forEach(function (b) { b.onclick = function () { if (!b.classList.contains('gone')) hit(b.dataset.p); }; }); },
-      fresh: function () { Array.from(box.querySelectorAll('.gone')).forEach(function (b) { b.classList.remove('gone'); }); },
+      start: function (hit) { grid(q.it, hit); (q.mo || []).forEach(function (c) { new Image().src = pic(c[0]); }); },
+      more: function (hit) { return rest.length ? grid(rest.splice(0, q.it.length), hit) : null; },
       draw: function (c) { box.querySelector('.clue').textContent = c[1]; }, mark: function (c, a, g) { by(c[0]).classList.add(g ? 'good' : 'was'); if (!g && a) by(a).classList.add('bad'); },
       clear: function (c) { Array.from(box.querySelectorAll('.eg button')).forEach(function (b) { b.classList.remove('good', 'was', 'bad'); }); by(c[0]).classList.add('gone'); }
     });

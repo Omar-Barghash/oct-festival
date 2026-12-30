@@ -1,10 +1,10 @@
 // Live edition rules — pure functions, tested by tests/live.test.js.
 var LV = (function () {
-  var SEATS = 7, TEAMS = 10, PTS = 100, FAST = 50, GRACE = 4000, SES = { A: [0, 1, 2, 3, 4], B: [5, 6, 7, 8, 9] };
+  var SEATS = 7, TEAMS = 12, PTS = 100, FAST = 50, GRACE = 4000, SES = { A: [0, 1, 2, 3, 4, 5], B: [6, 7, 8, 9, 10, 11] };
   // cap = the captain's phone answers · buzz = first phone to press · vote/race/river = every phone plays · quest = any phone of the team
   var MODE = { mcq: 'cap', multi: 'cap', order: 'cap', power: 'cap', quest: 'any', buzz: 'buzz', vote: 'all', race: 'all', river: 'all', path: 'cap', sort: 'cap', spot: 'all', erase: 'all', bins: 'all' };
   var RUN = { race: 1, erase: 1, bins: 1 };   // games of speed: every phone scores right − wrong, teams are ranked by the average
-  function now(room, s) { return SES[room === 'Q' ? (s === 'A' ? 'B' : 'A') : s]; }   // the teams in this room: Quality has the other five
+  function now(room, s) { return SES[room === 'Q' ? (s === 'A' ? 'B' : 'A') : s]; }   // the teams in this room: Quality has the other six
   var HR = typeof HUWRULES !== 'undefined' ? HUWRULES : null;
   function shuffle(a, rnd) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function range(n) { var o = []; for (var i = 0; i < n; i++) o.push(i); return o; }
@@ -22,7 +22,7 @@ var LV = (function () {
     if (q.t === 'path') { o = q.ok.concat(q.no); p = shuffle(range(o.length), rnd); return { pub: { o: p.map(function (i) { return o[i]; }), sl: q.sl, d: q.d }, key: q.ok.map(function (x, i) { return p.indexOf(i); }) }; }
     if (q.t === 'sort') { p = shuffle(range(q.c.length), rnd); return { pub: { o: p.map(function (i) { return q.c[i][0]; }), cat: q.cat, d: q.d }, key: p.map(function (i) { return q.c[i][1]; }) }; }
     if (q.t === 'spot') return { pub: { img: q.img, a: q.a, k: q.h.length, d: q.d }, key: q.h };
-    if (q.t === 'erase' || q.t === 'bins') return { pub: { it: q.it, cat: q.cat, lim: q.lim, d: q.d }, key: null };
+    if (q.t === 'erase' || q.t === 'bins') return { pub: { it: q.it, mo: q.mo, cat: q.cat, lim: q.lim, d: q.d }, key: null };
     if (q.t === 'race') return { pub: { bins: q.bins, sh: q.sh, lim: q.lim, d: q.d }, key: null };
     return { pub: {}, key: null };
   }
